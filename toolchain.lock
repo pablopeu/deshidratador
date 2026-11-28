@@ -1,0 +1,117 @@
+{
+  "cli": "1.5.1",
+  "core": "esp32:esp32",
+  "core_version": "3.3.12",
+  "index": "https://espressif.github.io/arduino-esp32/package_esp32_index.json",
+  "fqbn": "esp32:esp32:esp32:PartitionScheme=min_spiffs",
+  "ota_slot_bytes": 1966080,
+  "libraries": {
+    "ESP Rotary": "2.2.1",
+    "Button2": "2.7.0",
+    "OneWire": "2.3.8",
+    "DallasTemperature": "4.0.6",
+    "RTClib": "2.1.4",
+    "Adafruit BusIO": "1.17.4",
+    "WiFiManager": "2.0.17",
+    "AsyncTelegram2": "2.3.4",
+    "ArduinoJson": "7.4.3"
+  },
+  "lcd": {
+    "url": "https://github.com/markub3327/LiquidCrystal_I2C.git",
+    "commit": "0d5fcee8aa5d89b276e8f3c77ca3c7983ac5d7c6",
+    "version": "2.0.0"
+  },
+  "core_archive_sha256": "87401004f279a206781e368b66098a8383b7cf87cce7811a6afd0163503fa78f",
+  "core_tools": [
+    {
+      "packager": "esp32",
+      "name": "esp-x32",
+      "version": "2601"
+    },
+    {
+      "packager": "esp32",
+      "name": "xtensa-esp-elf-gdb",
+      "version": "17.1_20260402"
+    },
+    {
+      "packager": "esp32",
+      "name": "esp-rv32",
+      "version": "2601"
+    },
+    {
+      "packager": "esp32",
+      "name": "riscv32-esp-elf-gdb",
+      "version": "17.1_20260402"
+    },
+    {
+      "packager": "esp32",
+      "name": "openocd-esp32",
+      "version": "v0.12.0-esp32-20260424"
+    },
+    {
+      "packager": "esp32",
+      "name": "esptool_py",
+      "version": "5.3.1"
+    },
+    {
+      "packager": "esp32",
+      "name": "mkspiffs",
+      "version": "0.2.3"
+    },
+    {
+      "packager": "esp32",
+      "name": "mklittlefs",
+      "version": "4.0.2-db0513a"
+    },
+    {
+      "packager": "arduino",
+      "name": "dfu-util",
+      "version": "0.11.0-arduino5"
+    },
+    {
+      "packager": "esp32",
+      "name": "esp32-libs",
+      "version": "3.3.12"
+    },
+    {
+      "packager": "esp32",
+      "name": "esp32c3-libs",
+      "version": "3.3.12"
+    },
+    {
+      "packager": "esp32",
+      "name": "esp32c5-libs",
+      "version": "3.3.12"
+    },
+    {
+      "packager": "esp32",
+      "name": "esp32c6-libs",
+      "version": "3.3.12"
+    },
+    {
+      "packager": "esp32",
+      "name": "esp32h2-libs",
+      "version": "3.3.12"
+    },
+    {
+      "packager": "esp32",
+      "name": "esp32p4-libs",
+      "version": "3.3.12"
+    },
+    {
+      "packager": "esp32",
+      "name": "esp32p4_es-libs",
+      "version": "3.3.12"
+    },
+    {
+      "packager": "esp32",
+      "name": "esp32s2-libs",
+      "version": "3.3.12"
+    },
+    {
+      "packager": "esp32",
+      "name": "esp32s3-libs",
+      "version": "3.3.12"
+    }
+  ]
+}
