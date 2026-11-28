@@ -2,6 +2,7 @@
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <LiquidCrystal_I2C.h>  // https://github.com/markub3327/LiquidCrystal_I2C
 #include "OvenNetwork.h"
+#include "RtcClock.h"
 // All layout coordinates and text templates are in Display.cpp.
 class Display
 {
@@ -19,11 +20,17 @@ class Display
         Wifi,
         Status,
         StopConfirm,
-        FaultConfirm
+        FaultConfirm,
+        Clock,
+        Config,
+        Adjust
     };
     // Estado local de la UI. draft no modifica el setpoint hasta confirmar.
     Page page = Main;
     int focus = 0, draft = 0;
+    int configTop = 0, adjustKind = 0;
+    bool statusFromConfig = false;
+    ClockFields clockDraft;
     bool editing = false, pending = false;
     Action action = Action::Status;
     int value = 0;

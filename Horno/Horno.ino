@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v1.5.1
+// Horno de deshidratacion ESP32 - v1.5.2
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -14,6 +14,7 @@
 #include "Config.h"
 #include "Version.h"
 #include "CycleStorage.h"
+#include "RtcClock.h"
 #include "Oven.h"
 #include "Display.h"
 #include "Input.h"
@@ -28,6 +29,7 @@ OneWire ow(cfg::ONE_WIRE);
 DallasTemperature ds(&ow);
 // Indicadores de salud; distinguir RTC ausente, hora invalida, NVS y watchdog.
 bool rtcPresent = false, rtcOK = false, storageOK = false, watchdogOK = false, conversion = false;
+bool rtcManual = false;
 // Marcas de tiempo monotono en ms, excepto lastStamp/outageApprox (segundos RTC).
 uint32_t conversionStart = 0, lastRequest = 0, lastSave = 0, lastRTC = 0, lastStamp = 0,
          outageApprox = 0;
@@ -78,8 +80,12 @@ void applyRelay()
 // Copia del estado para LCD y cola de respuestas. No se comparte Oven entre nucleos.
 Snapshot snapshot()
 {
+    const time_t systemStamp = time(nullptr);
+    const uint32_t clockStamp = rtcOK ? lastStamp :
+        systemStamp >= CLOCK_MIN_STAMP && systemStamp < CLOCK_MAX_STAMP ? (uint32_t)systemStamp : 0;
     return {oven.temp,     oven.hours,    oven.actual, oven.elapsedMs, oven.phase,
-            physicalRelay, oven.sensorOK, rtcOK,       outageApprox};
+            physicalRelay, oven.sensorOK, rtcOK,       outageApprox,
+            clockStamp, rtcPresent};
 }
 
 // Consultar el RTC una vez por segundo. Sincronizar con la hora del sistema cuando es valida; el
@@ -90,20 +96,49 @@ void rtcService(uint32_t now)
         return;
     lastRTC = now;
     DateTime d = rtc.now();
-    rtcOK = !rtc.lostPower() && d.isValid() && d.year() >= 2024 && d.year() < 2099;
+    rtcOK = !rtc.lostPower() && d.isValid() && validClockStamp(d.unixtime());
     if (rtcOK)
         lastStamp = d.unixtime();
     else
         lastStamp = 0;
     // Si NTP corrige el reloj del sistema, actualizar tambien el DS3231.
     time_t sys = time(nullptr);
-    if (sys >= 1704067200LL && sys < 4070908800LL &&
-        (!rtcOK || llabs((long long)sys - lastStamp) > 5))
+    if (clockNeedsSync(rtcManual, rtcOK, lastStamp, sys))
     {
         rtc.adjust(DateTime((uint32_t)sys));
         lastStamp = (uint32_t)sys;
         rtcOK = true;
     }
+}
+
+// Ajuste local verificado, independiente de Oven y de su contador monotono.
+bool setClock(int utcMinutes)
+{
+    if (!rtcPresent || !storageOK || !validClockMinutes(utcMinutes))
+        return false;
+    // Recordar el ajuste manual para que NTP no lo deshaga al segundo siguiente.
+    // NTP sigue funcionando en el reloj de sistema usado por TLS/Telegram.
+    if (storage.putBool("rtc-manual", true) != 1 || !storage.getBool("rtc-manual", false))
+    {
+        Serial.println("[RTC] ERROR: no se pudo guardar el modo manual");
+        return false;
+    }
+    rtcManual = true;
+    const uint32_t stamp = (uint32_t)utcMinutes * 60u;
+    rtc.adjust(DateTime(stamp));
+    const DateTime check = rtc.now();
+    rtcOK = !rtc.lostPower() && check.isValid() && validClockStamp(check.unixtime()) &&
+            check.unixtime() >= stamp && check.unixtime() - stamp <= 1;
+    lastStamp = rtcOK ? check.unixtime() : 0;
+    lastRTC = millis();
+    const time_t systemStamp = time(nullptr);
+    if (rtcOK && (systemStamp < CLOCK_MIN_STAMP || systemStamp >= CLOCK_MAX_STAMP))
+    {
+        const timeval tv{(time_t)lastStamp, 0};
+        settimeofday(&tv, nullptr);
+    }
+    Serial.printf("[RTC] Ajuste manual %s UTC=%lu\n", rtcOK ? "OK" : "ERROR", (unsigned long)lastStamp);
+    return rtcOK;
 }
 
 // Guardar el registro completo con checksum. Si falla la escritura, inhibir la salida y registrar
@@ -231,6 +266,9 @@ bool execute(Action a, int v)
             networkPortal(false);
             ok = true;
             break;
+        case Action::SetClock:
+            ok = setClock(v);
+            break;
     }
     reconcile(now);
     return ok && (storageOK || a == Action::Status || a == Action::Stop || a == Action::PortalOn ||
@@ -269,7 +307,7 @@ void setup()
     if (rtcPresent)
     {
         DateTime d = rtc.now();
-        rtcOK = !rtc.lostPower() && d.isValid() && d.year() >= 2024 && d.year() < 2099;
+        rtcOK = !rtc.lostPower() && d.isValid() && validClockStamp(d.unixtime());
         if (rtcOK)
         {
             lastStamp = d.unixtime();
@@ -286,6 +324,10 @@ void setup()
     bool resumed = false;
     if (storageOK)
     {
+        rtcManual = storage.getBool("rtc-manual", false);
+        char clock[6];
+        formatClock(rtcOK ? lastStamp : 0, clock);
+        Serial.printf("[RTC] Local=%s modo=%s\n", clock, rtcManual ? "manual" : "automatico");
         Serial.printf("[NVS] Claves presentes: cycle=%d record-debug=%d record=%d\n",
                       storage.isKey(CYCLE_KEY), storage.isKey("record-debug"), storage.isKey("record"));
         CycleLoad loaded = loadCycle(storage);
@@ -429,12 +471,12 @@ void loop()
     }
 
     Command c;
-    // Consumir ordenes remotas con antiguedad inferior a 3 s en la cola. RESET de falla y portal
+    // Consumir ordenes remotas con antiguedad inferior a 3 s en la cola. RESET, reloj y portal
     // son solo locales.
     while (networkRead(c))
     {
         bool allowed = c.action != Action::Acknowledge && c.action != Action::PortalOn &&
-                       c.action != Action::PortalOff;
+                       c.action != Action::PortalOff && c.action != Action::SetClock;
         bool ok = allowed && millis() - c.issued < 3000 && execute(c.action, c.value);
         networkReply({c.id, ok, snapshot()});
     }

@@ -7,7 +7,7 @@ conectados. No se conectara al horno hasta que el usuario este satisfecho con el
 Recordar este contexto y no repetir advertencias de desconectar un horno inexistente.
 Las protecciones del firmware siguen vigentes. El usuario prueba 33 C con ciclo activo:
 no interrumpir esa prueba sin orden de carga. El usuario autorizo y se ejecuto la carga
-USB 1.5.1 con fase activa: conservar fase/ajustes/contador y no ejecutar PARAR como
+USB 1.5.1 y 1.5.2 con fase activa: conservar fase/ajustes/contador y no ejecutar PARAR como
 preparacion de la actualizacion. Esa prueba de banco forma parte del flujo solicitado.
 
 Un solo controlador, un solo firmware. Debian headless, Arduino CLI oficial, Git,
@@ -25,8 +25,13 @@ carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardwa
   verificable, compatible con Preferences y doble de prueba.
 - `Input.cpp`: tarea FreeRTOS prioridad 2, ESPRotary y Button2 por callbacks,
   FIFO de 128 eventos ordenados. No sustituir por polling lento/posicion redondeada.
-- `Display.cpp`: LCD diferencial ASCII, 50 ms durante interaccion / 200 ms reposo,
-  foco fijo `>` y bloque parpadeante al editar; timeout 30 s.
+- `Display.cpp`: LCD diferencial (texto ASCII e icono WiFi custom en CGRAM 1), 50 ms durante
+  interaccion / 200 ms reposo,
+  foco fijo `>` y bloque parpadeante al editar; timeout 30 s. CONFIG en la principal
+  abre menu desplazable de tres filas: temperatura, duracion, WiFi, Reloj RTC,
+  Estado, Volver y ultima fila informativa Version desde cfg::VERSION. Conservar
+  accesos rapidos de setpoints. Icono WiFi columna 18, CONFIG columnas 9..16.
+  Reloj abajo a la derecha, H:MM 24 h sin cero inicial; fallas/RESET SENSOR legibles.
 - `OvenNetwork.cpp`: tarea independiente, snapshots/colas/atomicos; nunca toca Oven,
   LCD ni GPIO. Operaciones bloqueantes de red quedan fuera del control.
 - `OtaGate`: exclusion atomica ciclo/OTA, reservada por control desde el arranque.
@@ -90,6 +95,14 @@ aunque se haya migrado. Un reinicio software normal ya no se trata como falla. N
 Si falla guardar un enclavamiento, no puede garantizarse recuperarlo tras otro reset;
 resolver memoria antes de energizar. Nunca borrar flash/NVS para facilitar pruebas.
 
+RTC se guarda en UTC, UI/editor en Buenos Aires UTC-3 (LOCAL_UTC_OFFSET_SECONDS).
+CONFIG > Reloj RTC edita hora/minuto/fecha y solo aplica al Guardar con lectura de
+verificacion; Volver/timeout descartan. Action::SetClock es solo local, payload minutos
+UTC para evitar overflow 2038. `horno/rtc-manual` (bool) conserva modo manual y evita
+que RTC se sobreescriba desde NTP; NTP del sistema sigue para TLS. Sin RTC no se edita;
+RTC invalido muestra --:--. Clock no altera Oven/contador ni layout Record. RtcClock.h
+contiene validacion de calendario, formato y conversion comprobables en PC.
+
 Preservar namespace `horno-net`, `token` y `chat` con formatos actuales (chat guardado
 como texto, parseado a int64_t); preservar credenciales WiFi. No hardcodear token/IDs.
 No solicitar token otra vez, no imprimir secretos ni volcados privados.
@@ -97,10 +110,11 @@ No solicitar token otra vez, no imprimir secretos ni volcados privados.
 ## Red, Telegram y OTA
 
 WiFi activo en todas las fases, sin ahorro, auto-reconnect y reintento cada 30 s sin IP.
-Perdida de WiFi no modifica rele ni tiempo. AP exclusivamente por WiFi > Config. local:
+Perdida de WiFi no modifica rele ni tiempo. AP exclusivamente por CONFIG > WiFi > Config. local:
 Horno-Setup, 192.168.4.1, timeout 5 min; nunca automatico ni al finalizar. Restaurar STA
 al salir/guardar, sin borrar credenciales. Mostrar IP LAN real conectado; SIN CONEXION
-sin IP desconectado; IP portal solo con AP activo. Indicadores WiFi +, -, A.
+sin IP desconectado; IP portal solo con AP activo. Indicadores WiFi: icono custom del usuario conectado, `-` desconectado, `A` AP.
+El bitmap WiFi ocupa CGRAM 1 (no 0/NUL) y se inicializa una vez en Display::begin.
 
 Bot existente @deshidratabot: conservar HTTPS getUpdates con offset, diagnostico de
 webhook/conflicto y AsyncTelegram2 para identificacion/envio confirmado. TLS con CA,

@@ -175,3 +175,45 @@ setpoints para preparar la carga.
 Este ensayo valida recuperacion de PRECALENTAMIENTO activo con contador cero. No
 valida todavia Running con tiempo distinto de cero ni un corte real de alimentacion;
 esos casos siguen cubiertos por pruebas nativas y pendientes de ensayo fisico.
+
+## Revision 1.5.2 — CONFIG, reloj RTC e icono WiFi
+
+- Icono conectado: bitmap exacto aportado por el usuario, CGRAM 1, escrito una vez
+  al inicializar; `-` desconectado y `A` AP siguen diferenciados. Refresco diferencial.
+- CONFIG reemplaza WiFi en la principal y desplaza tres filas: Temperatura, Duracion,
+  WiFi, Reloj RTC, Estado, Volver y Version al final desde cfg::VERSION. No abre AP
+  por entrar. Conserva los ajustes rapidos de temperatura/horas en la principal.
+- Reloj local H:MM de 24 horas en la esquina inferior derecha; sin cero inicial en
+  la hora. Fecha/hora editables en CONFIG > Reloj RTC, con Guardar/Volver y timeout.
+  Se mantienen RESET SENSOR y fallas legibles; RTC invalido muestra --:--.
+- RTC sigue UTC; interfaz UTC-3. Calendario validado, ajuste DS3231 releido y modo
+  manual guardado en `horno/rtc-manual` para que NTP no lo deshaga. NTP del sistema
+  sigue activo para TLS/Telegram. Action::SetClock es exclusivamente local.
+- `make test`: 51 PASS, incluidos bitmap, estados WiFi, scroll/version, navegacion,
+  edicion/cancelacion, calendario/bisiestos, 2038, UTC/local, formato y politica NTP.
+- `make build`: programa 1.276.799 bytes; aplicacion 1.276.944 / 1.966.080 bytes
+  (64,95 %). RAM estatica 55.728 bytes. FQBN y dependencias fijadas sin cambios.
+- No se modifica Record ni se usa RTC para contar tiempo del ciclo. Las nuevas
+  pruebas de edicion/guardado desde menu son nativas; no prueban pulsaciones fisicas.
+
+Carga fisica 1.5.2 por USB completada el mismo dia:
+
+- Receta Arduino CLI oficial con final no-reset y monitor abierto antes de EN/RTS.
+  Hashes verificados; NVS conservada, sin erase-all. Banner HORNO v1.5.2.
+- Captura previa: EN MARCHA, 29 C, 8 h y checkpoint observado 1.080.014 ms.
+  Al reset se recupero un checkpoint posterior de 1.110.015 ms (18 min 30 s), sin
+  volver a defaults ni reiniciar el contador. Se comprobo fase/ajustes identicos,
+  contador sin retroceso respecto del checkpoint capturado y restante consistente.
+  Tras arrancar siguio acumulando con millis(), sin sumar transferencia/arranque.
+- RTC valido, hora local inicial 17:02, modo automatico previo conservado. Sensor,
+  RTC, NVS y watchdog sanos. El editor y bitmap se validaron con LCD nativo; no se
+  dispone de captura visual ni se simularon pulsaciones fisicas para ajustar RTC.
+- WiFi tuvo un rechazo de autenticacion inicial (razon 202) y luego se recupero
+  con la politica de reintento existente. Telegram polling HTTP 200 y avisos con
+  confirmacion HTTP. No se borraron ni pidieron credenciales.
+- En la captura posterior hubo ordenes locales aceptadas Stop, Start, Stop. Cada
+  una se persistio; el Start explicito inicio contador cero como corresponde. No
+  fueron acciones del cargador ni una regresion de recuperacion. No se revirtieron.
+- Sigue pendiente la prueba fisica de Guardar hora/fecha desde encoder y su retencion
+  con bateria; calendario, UTC/local, cancelacion y politica manual/NTP tienen tests.
+  Registros completos privados en .local/, excluidos de Git.

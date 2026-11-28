@@ -1,4 +1,4 @@
-# Deshidratador ESP32 — 1.5.1
+# Deshidratador ESP32 — 1.5.2
 
 Controlador personal de horno: LCD 20x4, encoder, DS18B20, DS3231 y un rele compartido
 por resistencia y ventilador. Un solo firmware, temperatura 20-80 °C y duracion 1-99 h.
@@ -84,9 +84,25 @@ Los artefactos contienen claves y quedan excluidos de Git. `make clean` elimina 
 El monitor serie funciona por USB a 115200; OTA no proporciona monitor remoto.
 
 LCD: girar navega, pulsar edita/confirma; parada local con confirmacion. RESET local
-solo con sensor fresco y <83 °C, queda parado. WiFi > Config. abre manualmente
-Horno-Setup durante hasta 5 min en 192.168.4.1; al cerrar vuelve a STA. + conectado,
-- desconectado, A portal activo. Estado muestra la orden del rele/ventilador, no contactos.
+solo con sensor fresco y <83 °C, queda parado. En la principal, CONFIG abre un menu
+que desplaza tres filas al girar: Temperatura, Duracion, WiFi, Reloj RTC, Estado,
+Volver y una ultima fila informativa con la version en curso. Temperatura/horas
+siguen teniendo sus accesos rapidos en la principal. En CONFIG, pulsar confirma
+el campo y Guardar aplica; Volver o 30 s de inactividad descartan el borrador.
+
+CONFIG > WiFi > Config. abre manualmente Horno-Setup durante hasta 5 min en
+192.168.4.1; al cerrar vuelve a STA. El icono WiFi personalizado indica conexion STA
+con IP; `-` desconectado y `A` portal activo. Estado muestra la orden del rele y
+ventilador, no contactos fisicos.
+
+CONFIG > Reloj RTC permite ajustar fecha, hora y minutos con el encoder. Pulsar para
+editar un campo, girar y pulsar para confirmarlo; Guardar escribe y verifica el RTC.
+Volver o timeout cancelan sin tocarlo. El reloj aparece abajo a la derecha en la
+principal: `9:05`, `18:05`, `0:05`, sin cero inicial en la hora; `--:--` si es invalido.
+La interfaz usa hora local de Buenos Aires (UTC-3); DS3231 conserva UTC. Tras guardar,
+modo manual persistente en `horno/rtc-manual` evita que NTP deshaga el ajuste. NTP
+sigue corrigiendo el reloj del sistema para TLS/Telegram. Ajustar el RTC no cambia
+fase, duracion ni contador del ciclo, que usa millis().
 
 Telegram conserva @deshidratabot y /start, /estado, /iniciar, /detener, /temp N,
 /time N y teclado. Solo usuario/remitente privado autorizado y mensajes recientes.
@@ -122,7 +138,9 @@ tras reinicio software y excluye todo el tiempo de arranque del contador. No cam
 layout, claves ni limites NVS; un registro valido a 33 C conserva ese valor.
 La version 1.5.1 fue cargada por USB por orden del usuario, con ciclo activo en
 banco: se compararon antes/despues 33 C, 8 h, Preheat y contador cero, todos identicos.
-El restante recuperado fue 8 h; no se sumaron transferencia ni arranque.
+El restante recuperado fue 8 h; no se sumaron transferencia ni arranque. La carga
+1.5.2 tambien recupero Running con contador distinto de cero (18 min 30 s), 29 C y
+8 h; ver resultados y limites de las pruebas fisicas en PRUEBAS.md.
 
 Antes de publicar: `make secrets` (requiere gitleaks oficial). Revisa archivos/indice,
 todos los blobs alcanzables y valores de claves locales, ademas del escaner general.

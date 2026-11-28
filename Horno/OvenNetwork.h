@@ -13,7 +13,8 @@ enum class Action : uint8_t
     TempDelta,
     HoursDelta,
     PortalOn,
-    PortalOff
+    PortalOff,
+    SetClock  // Solo local; value contiene minutos UTC, no afecta el contador del ciclo.
 };
 // Mensaje por cola: id correlaciona respuesta; issued usa millis() para rechazar ordenes viejas.
 struct Command
@@ -32,6 +33,8 @@ struct Snapshot
     Phase phase;
     bool relay, sensorOK, rtcOK;
     uint32_t outageApprox;
+    uint32_t rtcStamp = 0;
+    bool rtcPresent = false;
 };
 // Respuesta de la tarea de control al bot, con estado actualizado.
 struct Reply
