@@ -39,8 +39,9 @@ release oficial verificando checksum. Bibliotecas del proyecto en `.arduino/sket
 FQBN: `esp32:esp32:esp32:PartitionScheme=min_spiffs`. En el core elegido se llama
 Minimal SPIFFS (1.9MB APP with OTA/128KB SPIFFS), con dos slots de 1.966.080 bytes.
 La descripcion vieja de 190 KB no coincide con esta tabla. No usar Huge APP.
-Flash de 4 MB supuesta por el montaje: confirmar antes de la primera carga; OTA no
-cambia la tabla de particiones fisica.
+Flash de 4 MB confirmada por USB y tabla fisica verificada el 2026-11-28. OTA no
+cambia la tabla de particiones fisica. La version 1.5.0 fue cargada por USB y su
+arranque PARADO comprobado por serie; ver resultados en PRUEBAS.md.
 
 ## Primera carga y uso
 
@@ -120,7 +121,7 @@ todos los blobs alcanzables y valores de claves locales, ademas del escaner gene
 No publicar ZIP, binarios, Secrets.h, prompt privado, logs ni volcados NVS.
 No se cargara firmware por el mero hecho de compilar o publicar en GitHub.
 
-La validacion fisica de esta revision sigue pendiente; ver el checklist antes de
-conectar potencia. El montaje necesita fusible, termostato independiente, tierra,
+La carga USB y el arranque estan comprobados; siguen pendientes los ensayos termicos
+y la medicion OFF fisica del rele. Ver el checklist antes de conectar potencia. El montaje necesita fusible, termostato independiente, tierra,
 gabinete y contactos NO adecuados. Este hardware no confirma rele soldado, ventilador
 averiado ni sensor congelado con lectura plausible.

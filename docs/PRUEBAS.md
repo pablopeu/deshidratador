@@ -41,11 +41,31 @@
 - Descubrimiento USB/mDNS real: CP2102 en /dev/ttyUSB0 y enlace estable
   `/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0`.
   El usuario agrego pablo a dialout; comprobado acceso lectura/escritura con `sg dialout`
-  sin abrir el puerto. Host horno-esp32.local resuelve por mDNS; no fijar su IP.
+  sin abrir el puerto en esa comprobacion inicial. Host horno-esp32.local resuelve
+  por mDNS; no fijar su IP.
 
-No se ejecuto carga USB/OTA, monitor serie, reset, lectura de flash ni ensayo fisico
-del firmware 1.5.0. No hay orden explicita de carga. La conexion USB no demuestra
-capacidad de flash, polaridad de rele, esquema instalado ni seguridad de potencia.
+## Carga USB y arranque ejecutados por orden del usuario el 2026-11-28
+
+- Identificado ESP32-D0WD-V3 revision 3.1, cristal 40 MHz y flash fisica 4 MB.
+- Leida la tabla instalada antes de escribir: coincide exactamente con la compilada.
+  NVS en 0x9000/0x5000, app0/app1 de 0x1E0000 bytes. No se leyeron ni publicaron
+  credenciales ni volcados completos de flash.
+- `sg dialout -c 'make usb PORT=/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0'`:
+  compilacion y carga correctas; esptool verifico hashes de bootloader, particiones,
+  boot_app0 y aplicacion. La region NVS no fue borrada ni sobrescrita por el cargador.
+- Captura serie a 115200 tras carga y nuevo reset EN/RTS: banner HORNO v1.5.0,
+  fuente canonica 0, PARADO, temperatura objetivo 60 C, duracion 8 h, contador 0 ms;
+  motivo reset 1. Lecturas reales del sensor aproximadamente 30.25-30.31 C.
+- Estado serie: sensorOK=1, RTC=1, NVS=1, WDT=1; WiFi se reconecto con IP LAN y
+  ArduinoOTA se anuncio. Telegram getUpdates respondio HTTP 200 sin mensajes pendientes.
+  No se enviaron ordenes al bot ni se inicio un ciclo para esta comprobacion.
+- Los registros serie crudos se conservan exclusivamente en .local/ ignorado por Git,
+  con permisos privados. La documentacion contiene solo el resumen saneado.
+
+No se ejecuto OTA ni ensayo termico, de rele/contactos, potencia o corte de alimentacion.
+El nivel OFF del GPIO procede de la inicializacion del firmware; no se midieron contactos
+fisicos. El segundo arranque confirma la lectura del registro canonico, pero no valida
+cada camino de migracion en hardware ni demuestra atomicidad ante cortes reales.
 
 ## Antecedentes reportados por el usuario
 
@@ -56,8 +76,10 @@ y reconexion WiFi tras update. No equivalen a validacion completa de v1.4.8 ni 1
 
 ## Banco pendiente — ejecutar con cargas de 220 V desconectadas
 
-- [ ] Confirmar flash fisica 4 MB y particiones actuales antes de primera carga.
-- [ ] Horno detenido; carga USB Linux explicita, banner 1.5.0, OFF fisico al boot/reset.
+- [x] Confirmar flash fisica 4 MB y particiones actuales antes de primera carga.
+- [x] Carga USB Linux explicita, hashes verificados y banner serie 1.5.0; queda PARADO.
+- [ ] Comprobar OFF fisico del rele al boot/reset.
+- [x] Segundo arranque lee cycle valido: PARADO, 60 C, 8 h, contador 0 ms.
 - [ ] Verificar ajustes/fase/contador migrados, legados intactos y segundo arranque.
 - [ ] OTA Linux inactivo: conserva ajustes y NVS WiFi/token/chat; clave incorrecta e
       interrupcion no alteran NVS. Rechazo OTA en ciclo activo sin detenerlo;

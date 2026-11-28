@@ -22,7 +22,7 @@ carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardwa
 - `OvenNetwork.cpp`: tarea independiente, snapshots/colas/atomicos; nunca toca Oven,
   LCD ni GPIO. Operaciones bloqueantes de red quedan fuera del control.
 - `OtaGate`: exclusion atomica ciclo/OTA, reservada por control desde el arranque.
-- WROOM-32 NodeMCU clasico de 38 pines; flash supuesta 4 MB, confirmar fisicamente.
+- WROOM-32 NodeMCU clasico de 38 pines; flash 4 MB confirmada por USB el 2026-11-28.
   LCD 20x4 I2C 0x27, DS3231 0x68, DS18B20 tres hilos, rele Arduino 5 V, HLK-5M05.
   LCD/RTC/DS18B20 a 3.3 V; pull-up DS18B20 aproximadamente 5 kohm.
 
