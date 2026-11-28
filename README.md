@@ -1,8 +1,9 @@
-# Deshidratador ESP32 — 1.5.0
+# Deshidratador ESP32 — 1.5.1
 
 Controlador personal de horno: LCD 20x4, encoder, DS18B20, DS3231 y un rele compartido
 por resistencia y ventilador. Un solo firmware, temperatura 20-80 °C y duracion 1-99 h.
-Conserva el control local, Telegram y ArduinoOTA. Reglas de mantenimiento y pinout en
+Proyecto personal actualmente en banco, sin horno conectado hasta que el usuario
+valide el firmware. Conserva el control local, Telegram y ArduinoOTA. Reglas de mantenimiento y pinout en
 [AGENTS.md](AGENTS.md); resultados y banco pendiente en [PRUEBAS](docs/PRUEBAS.md).
 
 ## Preparar Debian
@@ -100,10 +101,12 @@ sin rescatar datos obsoletos. De `record-debug` se conserva todo; de `record` hi
 cero. Ambos legados permanecen intactos. Cada escritura se relee antes de autorizar
 calor. WiFi y `horno-net/token`, `chat` conservan namespaces y formatos.
 
-Tras POWERON/BROWNOUT/reset externo permitido, un ciclo activo espera sensor valido y
-protecciones y retoma fase/contador; nunca suma el apagon. Puede perder hasta un
-checkpoint de 30 s mas arranque. Reset de watchdog/panic/software inesperado bloquea
-ciclo activo; no confundir un reset USB con corte de alimentacion. Un ciclo finalizado
+Tras POWERON/BROWNOUT/reset externo o reinicio software (incluido firmware nuevo),
+un ciclo activo conserva temperatura, horas, fase y contador guardados. El restante
+se calcula desde la duracion y ese contador. Espera sensor valido y protecciones antes
+de retomar; nunca suma apagon, transferencia ni arranque. Un corte/reset abrupto puede
+perder hasta los 30 s del checkpoint no escrito. Watchdog/panic o causa desconocida
+bloquean el ciclo activo; no confundir un reset USB con corte de alimentacion. Un ciclo finalizado
 necesita nuevo inicio explicito. ERROR SENSOR requiere RESET local aunque la lectura
 se recupere. ERROR MEMORIA/SISTEMA requiere diagnostico: guardar logs privados,
 revisar NVS/watchdog y resolver la causa; no borrar flash ni credenciales como primer
@@ -114,7 +117,10 @@ recurso. El firmware no ofrece reset remoto de fallas ni reformateo automatico.
 [Notas historicas](docs/HISTORIA.md) archivadas, saneadas y potencialmente obsoletas.
 Tag v1.4.8 preserva la logica original; se extrajeron claves antes del primer commit y
 se elimino su impresion serie. ZIP original verificado y prompt quedan solo locales.
-Tag v1.5.0 identifica la migracion validada por compilacion y pruebas nativas.
+Tag v1.5.0 identifica la primera migracion. La revision 1.5.1 permite recuperar
+tras reinicio software y excluye todo el tiempo de arranque del contador. No cambia
+layout, claves ni limites NVS; un registro valido a 33 C conserva ese valor.
+La imagen preparada 1.5.1 requiere carga explicita; la placa sigue con 1.5.0.
 
 Antes de publicar: `make secrets` (requiere gitleaks oficial). Revisa archivos/indice,
 todos los blobs alcanzables y valores de claves locales, ademas del escaner general.

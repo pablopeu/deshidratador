@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v1.5.0
+// Horno de deshidratacion ESP32 - v1.5.1
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -53,6 +53,10 @@ void debugReport(uint32_t now)
     Serial.printf("[ESTADO] %s sensorOK=%d RTC=%d NVS=%d WDT=%d WiFi=%d\n",
                   phaseName(oven.phase), oven.sensorOK, rtcOK, storageOK,
                   watchdogOK, networkConnected());
+    Serial.printf("[CICLO] T=%d H=%d transcurrido=%lu ms restante=%lu ms rele=%d\n",
+                  oven.temp, oven.hours, (unsigned long)oven.elapsedMs,
+                  (unsigned long)(oven.elapsedMs < oven.duration() ? oven.duration() - oven.elapsedMs : 0),
+                  physicalRelay);
 }
 
 // Unico punto de conmutacion durante el funcionamiento. La demanda logica no basta: NVS, watchdog
@@ -282,6 +286,8 @@ void setup()
     bool resumed = false;
     if (storageOK)
     {
+        Serial.printf("[NVS] Claves presentes: cycle=%d record-debug=%d record=%d\n",
+                      storage.isKey(CYCLE_KEY), storage.isKey("record-debug"), storage.isKey("record"));
         CycleLoad loaded = loadCycle(storage);
         if (loaded.ok)
         {
@@ -290,6 +296,8 @@ void setup()
             Serial.printf("[NVS] Fuente=%d restaurado %s T=%d H=%d transcurrido=%lu ms\n",
                           (int)loaded.source, phaseName(oven.phase), oven.temp, oven.hours,
                           (unsigned long)oven.elapsedMs);
+            if (loaded.source == CycleSource::Defaults)
+                Serial.println("[NVS] Sin registros previos: creados valores de fabrica 60 C / 8 h");
             if (loaded.stoppedLegacy)
                 Serial.println("[NVS] Ciclo activo de record antiguo importado PARADO; nuevo inicio explicito");
             if (resumed && lastStamp && loaded.record.rtcStamp && lastStamp >= loaded.record.rtcStamp)
@@ -304,11 +312,37 @@ void setup()
     }
     else
         oven.fail(Phase::StorageFault, now);
-    // Recuperar tras corte o reset externo; no reactivar tras watchdog/panic/software inesperado.
+    // Preservar el ciclo tambien tras un firmware nuevo (reinicio software).
+    // Watchdog/panic siguen siendo fallas, no una actualizacion normal.
     esp_reset_reason_t reason = esp_reset_reason();
+    CycleReset cycleReset = CycleReset::Other;
+    switch (reason)
+    {
+        case ESP_RST_POWERON:
+            cycleReset = CycleReset::PowerOn;
+            break;
+        case ESP_RST_BROWNOUT:
+            cycleReset = CycleReset::Brownout;
+            break;
+        case ESP_RST_EXT:
+            cycleReset = CycleReset::External;
+            break;
+        case ESP_RST_SW:
+            cycleReset = CycleReset::Software;
+            break;
+        case ESP_RST_INT_WDT:
+        case ESP_RST_TASK_WDT:
+        case ESP_RST_WDT:
+            cycleReset = CycleReset::Watchdog;
+            break;
+        case ESP_RST_PANIC:
+            cycleReset = CycleReset::Panic;
+            break;
+        default:
+            break;
+    }
     Serial.printf("[BOOT] Motivo reset=%d\n", (int)reason);
-    if (recoveryBlocked(oven.phase, reason == ESP_RST_POWERON || reason == ESP_RST_BROWNOUT ||
-                                     reason == ESP_RST_EXT, watchdogOK))
+    if (recoveryBlocked(oven.phase, cycleReset, watchdogOK))
     {
         oven.fail(Phase::SystemFault, now);
         resumed = false;

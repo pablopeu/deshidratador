@@ -174,17 +174,63 @@ int main()
     {
         for (Phase phase : {Phase::Preheat, Phase::Running, Phase::Done, Phase::Idle, Phase::Overheat})
         {
-            assert(!recoveryBlocked(phase, true, true));
-            assert(recoveryBlocked(phase, false, true) == active(phase));
-            assert(recoveryBlocked(phase, true, false));
+            for (CycleReset reason : {CycleReset::PowerOn, CycleReset::Brownout,
+                                      CycleReset::External, CycleReset::Software})
+            {
+                assert(!recoveryBlocked(phase, reason, true));
+                assert(recoveryBlocked(phase, reason, false));
+            }
+            for (CycleReset reason : {CycleReset::Watchdog, CycleReset::Panic, CycleReset::Other})
+                assert(recoveryBlocked(phase, reason, true) == active(phase));
         }
         Oven oven;
         oven.restore(makeRecord(), 0);
-        if (recoveryBlocked(oven.phase, false, true))
+        if (recoveryBlocked(oven.phase, CycleReset::Watchdog, true))
             oven.fail(Phase::SystemFault, 0);
         oven.sample(20, 10000);
         oven.tick(10000);
         assert(oven.phase == Phase::SystemFault && !oven.relay && !oven.start(10000));
         puts("PASS migration cannot bypass watchdog or unexpected reset recovery policy");
+    }
+    {
+        // Caso del usuario: 33 C, activo, contador y restante identicos tras
+        // corte o cambio de firmware. No se escribe de nuevo el default de 60 C.
+        for (Phase phase : {Phase::Preheat, Phase::Running})
+        {
+            for (CycleReset reason : {CycleReset::PowerOn, CycleReset::Brownout,
+                                      CycleReset::External, CycleReset::Software})
+            {
+                Storage storage;
+                Oven before;
+                before.temp = 33;
+                before.hours = 7;
+                before.phase = phase;
+                before.elapsedMs = phase == Phase::Running ? 5432100 : 0;
+                assert(writeCycleRecord(storage, before.record(1700000000)));
+                // El binario nuevo comparte layout y namespace con el anterior.
+                CycleLoad loaded = loadCycle(storage);
+                assert(loaded.ok && loaded.source == CycleSource::Canonical);
+                Oven after;
+                after.restore(loaded.record, 0);
+                assert(!recoveryBlocked(after.phase, reason, true));
+                assert(after.temp == 33 && after.hours == 7 && after.phase == phase);
+                assert(after.elapsedMs == before.elapsedMs);
+                assert(after.duration() - after.elapsedMs == before.duration() - before.elapsedMs);
+                assert(!after.relay && !after.sensorOK);
+                after.tick(500);
+                assert(!after.relay && after.elapsedMs == before.elapsedMs);
+                after.sample(25, 1000);
+                after.tick(1000);
+                assert(after.phase == phase && !after.relay);
+                assert(after.elapsedMs == before.elapsedMs);
+                after.sample(25, 2000);
+                after.tick(2000);
+                assert(after.elapsedMs == before.elapsedMs + (phase == Phase::Running ? 1000 : 0));
+                after.sample(25, 10000);
+                after.tick(10000);
+                assert(after.relay);
+            }
+        }
+        puts("PASS 33 C active cycle preserves settings, phase, elapsed and remaining after power or firmware reset");
     }
 }

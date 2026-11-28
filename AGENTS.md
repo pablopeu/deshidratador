@@ -2,6 +2,12 @@
 
 ## Alcance y forma de trabajar
 
+Contexto confirmado por el usuario: proyecto personal en banco, sin horno real ni carga
+conectados. No se conectara al horno hasta que el usuario este satisfecho con el firmware.
+Recordar este contexto y no repetir advertencias de desconectar un horno inexistente.
+Las protecciones del firmware siguen vigentes. El usuario prueba 33 C con ciclo activo:
+no interrumpir esa prueba ni flashear sin una orden de carga para la revision nueva.
+
 Un solo controlador, un solo firmware. Debian headless, Arduino CLI oficial, Git,
 Makefile, Bash y tests C++ nativos. No PlatformIO, IDE, servidor, nube, CI remoto,
 perfiles de banco/produccion ni infraestructura adicional. Leer fuentes y pruebas
@@ -72,11 +78,13 @@ y Done. No borrar legados. Migrar escribiendo `cycle` y leyendo/validando iguald
 antes de permitir calor; una vez canonico, ignorar legados. Guardar transiciones y
 ajustes inmediatamente y checkpoint cada 30 s activo; toda escritura se relee.
 
-POWERON/BROWNOUT/reset externo permitido puede retomar fase activa, tras lectura
-valida y lockout. Running sigue contador aunque haya enfriado; Preheat espera objetivo.
-No sumar tiempo apagado. Puede perderse un checkpoint mas arranque. RTC solo hora,
-diagnostico y TLS. Watchdog/panic/software inesperado con fase activa bloquea con
-SystemFault, aunque se haya migrado. No confundir reset USB con corte electrico.
+POWERON/BROWNOUT/reset externo y reinicio software (incluido firmware nuevo) retoman
+fase activa, tras lectura valida y lockout. El primer tick con sensor valido conserva
+exactamente el tiempo guardado; el contador retoma desde ese instante. Running sigue contador aunque haya enfriado; Preheat espera objetivo.
+No sumar tiempo apagado ni de arranque. Puede perderse hasta un checkpoint de 30 s
+no guardado antes del corte/reset; no prometer exactitud al segundo. RTC solo hora,
+diagnostico y TLS. Watchdog/panic y causas no reconocidas con fase activa bloquean con SystemFault,
+aunque se haya migrado. Un reinicio software normal ya no se trata como falla. No confundir reset USB con corte electrico.
 Si falla guardar un enclavamiento, no puede garantizarse recuperarlo tras otro reset;
 resolver memoria antes de energizar. Nunca borrar flash/NVS para facilitar pruebas.
 

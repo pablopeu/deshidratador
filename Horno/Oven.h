@@ -104,6 +104,7 @@ class Oven
     bool sensorOK = false, relay = false, demand = false, dirty = false;
     uint32_t elapsedMs = 0, lastTick = 0, lastOff = 0, lastSample = 0;
     bool sampled = false;
+    bool recovering = false;
     void begin(uint32_t now)
     {
         lastTick = lastOff = now;
@@ -122,6 +123,7 @@ class Oven
         hours = r.hours;
         phase = (Phase)r.phase;
         elapsedMs = r.elapsedMs;
+        recovering = active(phase);
         begin(now);
         demand = phase == Phase::Preheat;
         if (phase == Phase::Running && elapsedMs >= duration())
@@ -210,6 +212,13 @@ class Oven
         {
             fail(Phase::Overheat, now);
             return;
+        }
+        // El primer tick con sensor valido tras restaurar establece el origen:
+        // no sumar el tiempo de arranque anterior a esa lectura.
+        if (recovering)
+        {
+            recovering = false;
+            dt = 0;
         }
         // Acumular solo en marcha y saturar al tiempo objetivo, incluso si se redujeron las
         // horas.

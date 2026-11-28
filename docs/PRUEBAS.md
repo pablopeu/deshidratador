@@ -1,4 +1,4 @@
-# Pruebas de la migracion 1.5.0
+# Pruebas del proyecto
 
 ## Ejecutado localmente el 2026-11-28
 
@@ -103,3 +103,41 @@ y reconexion WiFi tras update. No equivalen a validacion completa de v1.4.8 ni 1
 
 Registrar fecha, firmware, resultado y observaciones al ejecutar cada ensayo. No marcar
 casillas basandose en pruebas nativas ni antecedentes de otras versiones.
+
+## Revision 1.5.1 — recuperacion y reporte de ajustes
+
+El usuario informo que, antes de la primera carga USB, la temperatura elegida no era
+60 C y al actualizar aparecio 60 C. El log disponible contiene solo el segundo arranque,
+con cycle a 60 C/8 h; no se capturo el registro previo ni la fuente del primer arranque.
+Por eso NO esta demostrada la conservacion de su ajuste anterior ni la causa de esa
+regresion. La afirmacion anterior de conservacion de todos los ajustes se corrige:
+solo se verificaron esos valores de arranque y la reconexion WiFi/Telegram.
+
+Contexto confirmado: proyecto personal en banco, sin horno conectado. El usuario
+configura 33 C e inicia el ciclo en 1.5.0; no se reinicio, flasheo ni abrio el puerto
+USB durante esta revision, para no interrumpir su prueba.
+
+- Corregida una incompatibilidad concreta de 1.5.0: ESP_RST_SW bloqueaba una fase
+  activa, aunque ArduinoOTA utiliza ese reset al terminar una actualizacion.
+  1.5.1 permite la recuperacion tras reset software, ademas de POWERON/BROWNOUT/EXT.
+  Watchdog/panic y causas desconocidas siguen bloqueando una fase activa.
+- Corregida la suma parcial de tiempo de arranque antes de la primera lectura valida:
+  ese primer tick conserva el contador guardado y el siguiente vuelve a acumular.
+- Prueba nativa a 33 C y 7 h con fase Preheat/Running y tiempo no redondo: preserva
+  fase, ajustes, transcurrido y restante tras corte o reinicio de firmware; sensor
+  fresco y lockout siguen siendo necesarios para solicitar ON.
+- Nuevos logs: existencia de cycle/record-debug/record antes de restaurar, uso explicito
+  de defaults si no hay ninguno, y telemetria de ajustes/transcurrido/restante.
+- No se modifica el formato Record, namespace ni claves. No se vuelve a importar
+  un legado sobre cycle valido ni se hardcodea 33 C como ajuste inicial.
+- En un corte/reset abrupto se recupera el ultimo checkpoint escrito, hasta 30 s antes.
+  No se validaron todavia en hardware los nuevos caminos de recuperacion.
+
+Validacion de 1.5.1: `make test` termino con 41 PASS; `make build` compilo para
+el FQBN fijado. Programa segun linker 1.273.319 bytes; aplicacion binaria 1.273.472 /
+1.966.080 bytes (64,77 % del slot). RAM estatica 55.696 bytes. No se cargo esta
+revision al ESP32; las pruebas de recuperacion nuevas son nativas, no fisicas.
+OTA sigue limitado a reposo en esta revision: permitir una actualizacion activa
+requiere coordinar checkpoint y pausa de control antes de la transferencia, no
+basta con eliminar OtaGate. Esta revision modifica la recuperacion del registro,
+sin abrir una segunda via de actualizacion durante marcha.

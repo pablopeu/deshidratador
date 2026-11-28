@@ -100,7 +100,9 @@ int main()
         restored.tick(100);
         assert(!restored.relay && restored.elapsedMs == 120000);
         at(restored, 1000, 40);
-        assert(restored.phase == Phase::Running && restored.elapsedMs == 120900);
+        assert(restored.phase == Phase::Running && restored.elapsedMs == 120000);
+        at(restored, 2000, 40);
+        assert(restored.elapsedMs == 121000);
         r.hash ^= 1;
         assert(!validRecord(r));
         puts("PASS recovery excludes outage and record validation");
@@ -248,7 +250,7 @@ int main()
         assert(resumed.temp == target && resumed.hours == 3 && resumed.elapsedMs == 30000);
         assert(resumed.phase == Phase::Running && !resumed.relay);
         at(resumed, 1000, target - 5);
-        assert(resumed.elapsedMs == 30500 && !resumed.relay);
+        assert(resumed.elapsedMs == 30000 && !resumed.relay);
         at(resumed, 2000, -127);
         Oven faulted;
         faulted.restore(resumed.record(132), 0);

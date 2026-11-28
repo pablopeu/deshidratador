@@ -81,7 +81,22 @@ CycleLoad loadCycle(Storage& storage)
     return result;
 }
 
-inline bool recoveryBlocked(Phase phase, bool permittedReset, bool watchdogOK)
+enum class CycleReset
 {
-    return !watchdogOK || (active(phase) && !permittedReset);
+    PowerOn,
+    Brownout,
+    External,
+    Software,
+    Watchdog,
+    Panic,
+    Other
+};
+
+inline bool recoveryBlocked(Phase phase, CycleReset reason, bool watchdogOK)
+{
+    // ArduinoOTA reinicia por software al terminar. Una aplicacion nueva conserva
+    // exactamente el mismo registro; actualizar no equivale a una falla del ciclo.
+    const bool permitted = reason == CycleReset::PowerOn || reason == CycleReset::Brownout ||
+                           reason == CycleReset::External || reason == CycleReset::Software;
+    return !watchdogOK || (active(phase) && !permitted);
 }
