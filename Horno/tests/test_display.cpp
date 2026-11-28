@@ -23,7 +23,6 @@ void openClock(Display& display, const Snapshot& state)
 {
     display.rotate(3, state);  // CONFIG en la principal.
     display.press(state);
-    display.rotate(3, state);  // Reloj RTC en el menu.
     display.press(state);
 }
 
@@ -38,7 +37,7 @@ int main()
     // Giro antihorario desde el primer foco: debe ir al ultimo y volver.
     d.rotate(-1, s);
     draw(d, s);
-    assert(LiquidCrystal_I2C::cells[3][3] == '>');
+    assert(LiquidCrystal_I2C::cells[2][9] == '>');
     assert(LiquidCrystal_I2C::cells[0][5] == ':');
     d.rotate(1, s);
     draw(d, s);
@@ -111,7 +110,7 @@ int main()
     puts("PASS custom WiFi glyph, AP/disconnected states and differential rendering");
     d.rotate(1, s);  // Inicio -> CONFIG.
     d.press(s);
-    d.rotate(2, s);
+    d.rotate(1, s);
     d.press(s);  // WiFi, sin abrir AP.
     draw(d, s);
     assert(!d.read(action, value));
@@ -189,7 +188,7 @@ int main()
     assert(!memcmp(LiquidCrystal_I2C::cells[3]+16, "0:05", 4));
     clockView.rotate(-1, s);
     draw(clockView, s);
-    assert(LiquidCrystal_I2C::cells[3][0] == '>');
+    assert(LiquidCrystal_I2C::cells[2][9] == '>');
     assert(!memcmp(LiquidCrystal_I2C::cells[3]+1, "RESET SENSOR", 12));
     s.rtcOK = false;
     draw(clockView, s);
@@ -256,10 +255,10 @@ int main()
     cancelClock.press(s);  // Entrar otra vez a Reloj.
     cancelClock.press(s);
     cancelClock.rotate(1, s);
-    fakeMillis += cfg::EDIT_TIMEOUT_MS;
+    fakeMillis += cfg::MENU_TIMEOUT_MS;
     cancelClock.render(s);
     assert(!cancelClock.read(action, value) && !LiquidCrystal_I2C::blinking);
-    assert(!memcmp(LiquidCrystal_I2C::cells[3]+1, "Reloj RTC", 9));
+    assert(!memcmp(LiquidCrystal_I2C::cells[2]+10, "CONFIG]", 7));
     puts("PASS clock editor cancel and timeout leave RTC unchanged");
     // CONFIG desplaza tres filas, navega en ambos sentidos y termina con version.
     Display menu;
@@ -269,7 +268,9 @@ int main()
     assert(!memcmp(LiquidCrystal_I2C::cells[2]+10, "CONFIG]", 7));
     menu.press(s);
     draw(menu, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[1]+1, "Temperatura:", 12));
+    assert(!memcmp(LiquidCrystal_I2C::cells[1]+1, "Reloj RTC", 9));
+    assert(!memcmp(LiquidCrystal_I2C::cells[2]+1, "WiFi", 4));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3]+1, "Volver", 6));
     assert(!menu.read(action, value));
     menu.rotate(-1, s);
     draw(menu, s);
@@ -288,33 +289,80 @@ int main()
     assert(!memcmp(LiquidCrystal_I2C::cells[2]+10, "CONFIG]", 7));
     puts("PASS CONFIG scroll, wrap in both directions, return and final runtime version row");
 
-    // Los ajustes del menu requieren Guardar y admiten Volver/timeout sin acciones.
+    // Duracion se ajusta desde la principal, sin pagina duplicada en CONFIG.
     Display setting;
     setting.begin();
-    setting.rotate(3, s);
-    setting.press(s);
-    setting.press(s);  // Temperatura.
-    setting.rotate(2, s);
-    setting.press(s);  // Confirmar campo.
-    assert(!setting.read(action, value));
-    setting.press(s);  // Guardar.
-    assert(setting.read(action, value) && action == Action::Temp && value == s.temp + 2);
     setting.rotate(1, s);
-    setting.press(s);  // Duracion.
-    setting.rotate(-2, s);
     setting.press(s);
-    setting.rotate(1, s);  // Volver, descartar.
-    setting.press(s);
-    assert(!setting.read(action, value));
-    setting.press(s);  // Duracion de nuevo.
     setting.rotate(2, s);
-    setting.press(s);
     setting.press(s);
     assert(setting.read(action, value) && action == Action::Hours && value == s.hours + 2);
     setting.press(s);
-    setting.rotate(1, s);
-    fakeMillis += cfg::EDIT_TIMEOUT_MS;
-    setting.render(s);
-    assert(!setting.read(action, value) && !LiquidCrystal_I2C::blinking);
-    puts("PASS CONFIG setpoint edits save explicitly; return and timeout discard drafts");
+    setting.rotate(-100, s);
+    setting.press(s);
+    assert(setting.read(action, value) && action == Action::Hours && value == cfg::MIN_HOURS);
+    puts("PASS duration editing remains on the main page with bounds");
+
+    // El menu sigue visible antes de 5 s; al vencer retorna sin emitir acciones.
+    Display timeout;
+    timeout.begin();
+    timeout.rotate(3, s);
+    timeout.press(s);
+    const uint32_t opened = fakeMillis;
+    fakeMillis = opened + cfg::MENU_TIMEOUT_MS - 1;
+    timeout.render(s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "CONFIGURACION", 13));
+    fakeMillis = opened + cfg::MENU_TIMEOUT_MS;
+    timeout.render(s);
+    fakeMillis += 50;  // Respetar refresco diferencial maximo de 20 Hz.
+    timeout.render(s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "T.Set", 5));
+    assert(!timeout.read(action, value));
+    puts("PASS CONFIG timeout returns to main at five seconds without commands");
+
+    // La actividad renueva el plazo; la resta unsigned soporta rollover.
+    Display activity;
+    activity.begin();
+    fakeMillis = 0xfffff000u;
+    activity.rotate(3, s);
+    activity.press(s);
+    fakeMillis += 4500;
+    activity.rotate(1, s);
+    fakeMillis += 4500;
+    activity.render(s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "CONFIGURACION", 13));
+    fakeMillis += 500;
+    activity.render(s);
+    fakeMillis += 50;
+    activity.render(s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "T.Set", 5));
+    puts("PASS menu inactivity timer resets with encoder activity and handles millis rollover");
+
+    // Volver a principal no cierra el portal: queda disponible para el telefono.
+    Display apTimeout;
+    apTimeout.begin();
+    apTimeout.rotate(3, s);
+    apTimeout.press(s);
+    apTimeout.rotate(1, s);
+    apTimeout.press(s);
+    fakeAP = true;
+    fakeMillis += cfg::MENU_TIMEOUT_MS;
+    apTimeout.render(s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "T.Set", 5));
+    assert(LiquidCrystal_I2C::cells[2][18] == 'A');
+    assert(!apTimeout.read(action, value));
+    fakeAP = false;
+    puts("PASS WiFi page timeout returns to main without closing the manual portal");
+
+    Display stopTimeout;
+    stopTimeout.begin();
+    s.phase = Phase::Running;
+    stopTimeout.rotate(2, s);
+    stopTimeout.press(s);
+    stopTimeout.rotate(1, s);  // Si seleccionado, pero nunca confirmado.
+    fakeMillis += cfg::MENU_TIMEOUT_MS;
+    stopTimeout.render(s);
+    assert(!stopTimeout.read(action, value));
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "T.Set", 5));
+    puts("PASS stop confirmation timeout cancels without stopping the active cycle");
 }

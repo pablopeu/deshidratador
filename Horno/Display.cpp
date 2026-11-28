@@ -22,19 +22,16 @@ struct Field
 {
     uint8_t row, col, width;
 };
-// Orden de navegacion: temperatura, horas, inicio/parada, CONFIG y estado. Mantener este orden si
+// Orden de navegacion: temperatura, horas, inicio/parada y CONFIG. Mantener este orden si
 // se cambia el layout.
 constexpr Field mainFields[] = {
     {0,  6,  2}, // Temperatura objetivo
     {1,  6,  2}, // Horas objetivo
     {2,  0,  8}, // Inicio / parar / reset
-    {2,  9,  8}, // CONFIG
-    {3,  0, 20}  // Estado
+    {2,  9,  8}  // CONFIG
 };
 constexpr Field wifiFields[] = {{3, 0, 11}, {3, 12, 8}};
-constexpr Field statusFields[] = {{3, 0, 8}};
-constexpr Field adjustFields[] = {{1, 6, 2}, {3, 0, 9}, {3, 12, 8}};
-constexpr int CONFIG_ITEMS = 7;
+constexpr int CONFIG_ITEMS = 4;
 // Hora/minuto primero; despues fecha, guardar y volver.
 constexpr Field clockFields[] = {
     {2, 5, 2}, {2, 8, 2}, {1, 6, 2}, {1, 9, 2}, {1, 12, 4}, {3, 0, 9}, {3, 12, 8}
@@ -122,13 +119,12 @@ void Display::rotate(int d, const Snapshot& s)
             draft = constrain(draft + d, low[focus], high[focus]);
             return;
         }
-        const bool temp = page == Adjust ? adjustKind == 0 : focus == 0;
+        const bool temp = focus == 0;
         draft = constrain(draft + d, temp ? cfg::MIN_TEMP : cfg::MIN_HOURS,
                           temp ? cfg::MAX_TEMP : cfg::MAX_HOURS);
         return;
     }
-    int count = page == Main ? 5 : page == Clock ? 7 : page == Config ? CONFIG_ITEMS :
-                page == Adjust ? 3 : page == Status ? 1 : 2;
+    int count = page == Main ? 4 : page == Clock ? 7 : page == Config ? CONFIG_ITEMS : 2;
     focus = (focus + d % count + count) % count;
 }
 
@@ -160,67 +156,30 @@ void Display::press(const Snapshot& s)
         }
         else if (focus == 3)
             navigate(Config);
-        else
-        {
-            statusFromConfig = false;
-            navigate(Status);
-        }
     }
     else if (page == Config)
     {
-        if (focus < 2)
+        if (focus == 0 && s.rtcPresent)
         {
-            adjustKind = focus;
-            draft = focus == 0 ? s.temp : s.hours;
-            navigate(Adjust);
-            editing = true;
+            clockDraft = localClockFields(s.rtcStamp);
+            navigate(Clock);
         }
-        else if (focus == 2)
+        else if (focus == 1)
         {
             // Consultar WiFi no abre el AP; el foco inicial es Volver.
             wifiWasAP = networkAP();
             navigate(Wifi, 1);
         }
-        else if (focus == 3 && s.rtcPresent)
-        {
-            clockDraft = localClockFields(s.rtcStamp);
-            navigate(Clock);
-        }
-        else if (focus == 4)
-        {
-            statusFromConfig = true;
-            navigate(Status);
-        }
-        else if (focus == 5)
+        else if (focus == 2)
             navigate(Main, 3);
         // La ultima fila (version) es informativa, no ejecuta acciones.
-    }
-    else if (page == Adjust)
-    {
-        if (editing)
-        {
-            editing = false;
-            focus = 1;
-        }
-        else if (focus == 0)
-            editing = true;
-        else
-        {
-            if (focus == 1)
-                emit(adjustKind == 0 ? Action::Temp : Action::Hours, draft);
-            navigate(Config, adjustKind);
-        }
     }
     else if (page == Wifi)
     {
         if (focus == 0)
             emit(networkAP() ? Action::PortalOff : Action::PortalOn);
         else
-            navigate(Config, 2);
-    }
-    else if (page == Status)
-    {
-        navigate(statusFromConfig ? Config : Main, 4);
+            navigate(Config, 1);
     }
     else if (page == Clock)
     {
@@ -242,7 +201,7 @@ void Display::press(const Snapshot& s)
         {
             if (focus == 5)
                 emit(Action::SetClock, clockUTCMinutes(clockDraft));
-            navigate(Config, 3);
+            navigate(Config);
         }
     }
     else
@@ -322,10 +281,10 @@ void Display::updateCursor(bool visible, bool blink, int col, int row)
 void Display::render(const Snapshot& s)
 {
     uint32_t now = millis();
-    if (page == Clock && now - interacted >= cfg::EDIT_TIMEOUT_MS)
-        navigate(Config, 3);
-    if (page == Adjust && now - interacted >= cfg::EDIT_TIMEOUT_MS)
-        navigate(Config, adjustKind);
+    // Toda pantalla secundaria vuelve a la principal tras 5 s sin interaccion.
+    // Descartar borradores, sin guardar ni cerrar el portal AP ya abierto.
+    if (page != Main && now - interacted >= cfg::MENU_TIMEOUT_MS)
+        navigate(Main, 3);
     if (editing && now - interacted >= cfg::EDIT_TIMEOUT_MS)
     {
         editing = false;
@@ -423,18 +382,6 @@ void Display::render(const Snapshot& s)
         }
         selected = wifiFields[focus];
     }
-    else if (page == Status)
-    {
-        put(rows[0], 0, 20, s.phase == Phase::SensorFault && s.sensorOK
-                               ? "RESET SENSOR" : phaseName(s.phase));
-        snprintf(b, sizeof(b), "Calef:%s Vent:%s", s.relay ? "ON" : "OFF", s.relay ? "ON" : "OFF");
-        put(rows[1], 0, 20, b);
-        snprintf(b, sizeof(b), "DS:%s R:%s Bot:%s", s.sensorOK ? "OK" : "ERR",
-                 s.rtcOK ? "OK" : "ERR", networkBotReady() ? "OK" : "NO");
-        put(rows[2], 0, 20, b);
-        put(rows[3], 0, 20, "[Volver]");
-        selected = statusFields[focus];
-    }
     else if (page == Config)
     {
         if (focus < configTop)
@@ -448,21 +395,12 @@ void Display::render(const Snapshot& s)
             switch (configTop + row)
             {
                 case 0:
-                    snprintf(b, sizeof(b), "Temperatura: %d C", s.temp);
-                    break;
-                case 1:
-                    snprintf(b, sizeof(b), "Duracion: %d h", s.hours);
-                    break;
-                case 2:
-                    snprintf(b, sizeof(b), "WiFi");
-                    break;
-                case 3:
                     snprintf(b, sizeof(b), s.rtcPresent ? "Reloj RTC" : "Reloj (sin RTC)");
                     break;
-                case 4:
-                    snprintf(b, sizeof(b), "Estado");
+                case 1:
+                    snprintf(b, sizeof(b), "WiFi");
                     break;
-                case 5:
+                case 2:
                     snprintf(b, sizeof(b), "Volver");
                     break;
                 default:
@@ -472,15 +410,6 @@ void Display::render(const Snapshot& s)
             put(rows[row + 1], 1, 19, b);
         }
         selected = {(uint8_t)(focus - configTop + 1), 0, 20};
-    }
-    else if (page == Adjust)
-    {
-        put(rows[0], 0, 20, adjustKind == 0 ? "AJUSTAR TEMPERATURA" : "AJUSTAR DURACION");
-        snprintf(b, sizeof(b), "Valor:%02d %s", draft, adjustKind == 0 ? "C" : "h");
-        put(rows[1], 0, 20, b);
-        put(rows[2], 0, 20, editing ? "Pulsar: confirmar" : "Elegir Guardar/Volver");
-        put(rows[3], 0, 20, "[Guardar]   [Volver]");
-        selected = adjustFields[focus];
     }
     else if (page == Clock)
     {
@@ -513,12 +442,8 @@ void Display::render(const Snapshot& s)
     {
         if (focus < 2)
             markerCol = selected.col - 1;  // T.Set: / H.Set:
-        else if (focus == 4)
-            markerCol = strlen(mainState(s)) > 10 ? 0 : 3;
     }
     else if (page == Clock && focus < 5)
-        markerCol = selected.col - 1;
-    else if (page == Adjust && focus == 0)
         markerCol = selected.col - 1;
     rows[selected.row][markerCol] = '>';
 

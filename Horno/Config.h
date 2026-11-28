@@ -53,6 +53,7 @@ constexpr uint32_t WIFI_RETRY_MS = 30000;
 constexpr uint32_t PORTAL_MS = 300000;
 
 constexpr uint32_t EDIT_TIMEOUT_MS = 30000;
+constexpr uint32_t MENU_TIMEOUT_MS = 5000;
 
 // El RTC y TLS usan UTC; la interfaz muestra hora local de Buenos Aires (UTC-3).
 constexpr int32_t LOCAL_UTC_OFFSET_SECONDS = -3 * 3600;

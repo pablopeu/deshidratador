@@ -1,4 +1,4 @@
-# Deshidratador ESP32 — 1.5.2
+# Deshidratador ESP32 — 1.5.3
 
 Controlador personal de horno: LCD 20x4, encoder, DS18B20, DS3231 y un rele compartido
 por resistencia y ventilador. Un solo firmware, temperatura 20-80 °C y duracion 1-99 h.
@@ -85,15 +85,16 @@ El monitor serie funciona por USB a 115200; OTA no proporciona monitor remoto.
 
 LCD: girar navega, pulsar edita/confirma; parada local con confirmacion. RESET local
 solo con sensor fresco y <83 °C, queda parado. En la principal, CONFIG abre un menu
-que desplaza tres filas al girar: Temperatura, Duracion, WiFi, Reloj RTC, Estado,
-Volver y una ultima fila informativa con la version en curso. Temperatura/horas
-siguen teniendo sus accesos rapidos en la principal. En CONFIG, pulsar confirma
-el campo y Guardar aplica; Volver o 30 s de inactividad descartan el borrador.
+que desplaza tres filas al girar: Reloj RTC, WiFi, Volver y una ultima fila
+informativa con la version en curso. Temperatura y duracion se ajustan exclusivamente
+en la principal. CONFIG y todas las pantallas secundarias vuelven a la principal
+tras 5 s sin girar ni pulsar; descartan borradores sin guardar ni ejecutar acciones.
+La edicion de temperatura/horas en la propia principal conserva su timeout de 30 s.
 
 CONFIG > WiFi > Config. abre manualmente Horno-Setup durante hasta 5 min en
 192.168.4.1; al cerrar vuelve a STA. El icono WiFi personalizado indica conexion STA
-con IP; `-` desconectado y `A` portal activo. Estado muestra la orden del rele y
-ventilador, no contactos fisicos.
+con IP; `-` desconectado y `A` portal activo. El retorno de la pantalla a los 5 s
+no cierra el portal AP; conserva su timeout independiente de 5 min.
 
 CONFIG > Reloj RTC permite ajustar fecha, hora y minutos con el encoder. Pulsar para
 editar un campo, girar y pulsar para confirmarlo; Guardar escribe y verifica el RTC.

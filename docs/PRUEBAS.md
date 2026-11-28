@@ -217,3 +217,26 @@ Carga fisica 1.5.2 por USB completada el mismo dia:
 - Sigue pendiente la prueba fisica de Guardar hora/fecha desde encoder y su retencion
   con bateria; calendario, UTC/local, cancelacion y politica manual/NTP tienen tests.
   Registros completos privados en .local/, excluidos de Git.
+
+## Revision 1.5.3 — CONFIG reducido y retorno por inactividad
+
+- CONFIG contiene solo Reloj RTC, WiFi, Volver y la version al final. Se eliminaron
+  paginas/controles duplicados de temperatura, duracion y estado. Temperatura y
+  horas se editan en la principal, donde el estado permanece como informacion.
+- Toda pantalla secundaria vuelve a la principal a los 5 s sin giro/pulsacion:
+  CONFIG, WiFi, reloj y confirmaciones. No se emiten comandos ni se guardan borradores
+  por timeout. La actividad renueva el plazo; tolera rollover de millis().
+- El portal AP no se cierra por volver de pantalla: mantiene sus 5 min independientes.
+  La edicion de temperatura/horas en la propia principal conserva su timeout de 30 s.
+- `make test`: 55 PASS, incluidos limite antes/despues de 5 s, actividad/rollover,
+  descarte de reloj, portal abierto, cancelacion de parada y menu/version reducidos.
+- `make build`: programa 1.276.007 bytes; aplicacion 1.276.160 / 1.966.080 (64,91 %).
+  RAM estatica 55.720 bytes. Sin cambios de toolchain, NVS, reloj UTC/local ni control.
+
+Carga USB 1.5.3 completada: hashes verificados y banner correcto. Comparacion del
+checkpoint previo con la restauracion: CALENTANDO, 35 C, 8 h y 0 ms identicos; no
+se enviaron ordenes de parada ni se cambiaron ajustes para cargar. Sensor/RTC/NVS/
+watchdog sanos, WiFi reconectado, Telegram polling HTTP 200 y aviso confirmado.
+Salida solicitada ON tras lockout con sensor ~30.5 C, sin medicion de contactos.
+Los ensayos de menu/timeout son nativos; la carga y recuperacion son fisicas por USB.
+Logs crudos exclusivamente locales, sin publicarlos.

@@ -27,10 +27,12 @@ carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardwa
   FIFO de 128 eventos ordenados. No sustituir por polling lento/posicion redondeada.
 - `Display.cpp`: LCD diferencial (texto ASCII e icono WiFi custom en CGRAM 1), 50 ms durante
   interaccion / 200 ms reposo,
-  foco fijo `>` y bloque parpadeante al editar; timeout 30 s. CONFIG en la principal
-  abre menu desplazable de tres filas: temperatura, duracion, WiFi, Reloj RTC,
-  Estado, Volver y ultima fila informativa Version desde cfg::VERSION. Conservar
-  accesos rapidos de setpoints. Icono WiFi columna 18, CONFIG columnas 9..16.
+  foco fijo `>` y bloque parpadeante al editar. Temperatura/horas se editan solo
+  en la principal (timeout de borrador 30 s). CONFIG solo contiene Reloj RTC, WiFi,
+  Volver y ultima fila informativa Version desde cfg::VERSION. Sin pagina Estado ni
+  ajustes duplicados. Toda pantalla secundaria retorna a principal tras 5 s sin
+  interaccion, cancelando borradores/confirmaciones sin acciones. No cerrar el AP
+  por timeout de pantalla: mantiene sus 5 min independientes. Icono WiFi columna 18, CONFIG columnas 9..16.
   Reloj abajo a la derecha, H:MM 24 h sin cero inicial; fallas/RESET SENSOR legibles.
 - `OvenNetwork.cpp`: tarea independiente, snapshots/colas/atomicos; nunca toca Oven,
   LCD ni GPIO. Operaciones bloqueantes de red quedan fuera del control.
