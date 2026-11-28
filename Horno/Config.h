@@ -19,15 +19,8 @@ constexpr int RELAY = 23;
 constexpr int ENC_STEPS = 4;
 constexpr int ENC_SIGN = 1;
 
-// Diagnostico de banco: mantener la carga desconectada.
-// DEBUG_RELAY_ENABLE permite probar el rele real con el controlador normal.
-// NO conectar resistencia ni ventilador de 220 V en este modo de banco.
-// Ambos modos guardan y recuperan ciclos. Registros separados para no
-// reanudar una prueba de banco al pasar a produccion.
-constexpr bool DEBUG_BENCH = true;
-constexpr bool DEBUG_RELAY_ENABLE = true;
-constexpr bool HEAT_ENABLED = !DEBUG_BENCH || DEBUG_RELAY_ENABLE;
-constexpr bool DEBUG_NETWORK = true;  // false para repetir sin WiFi/Telegram/OTA
+// Afecta solamente la telemetria periodica; nunca control, NVS, red ni protecciones.
+constexpr bool SERIAL_VERBOSE = true;
 
 // Direccion I2C del LCD (alternativa frecuente: 0x3F).
 constexpr uint8_t LCD_ADDR = 0x27;
@@ -36,9 +29,7 @@ constexpr uint8_t LCD_ADDR = 0x27;
 constexpr bool RELAY_ACTIVE_LOW = false;  // verify with load disconnected before connecting mains
 
 // Limites de valores editables desde LCD y Telegram; temperatura en grados C, tiempo en horas.
-constexpr int PROD_MIN_TEMP = 40;
-constexpr int DEBUG_MIN_TEMP = 20;
-constexpr int MIN_TEMP = DEBUG_BENCH ? DEBUG_MIN_TEMP : PROD_MIN_TEMP;
+constexpr int MIN_TEMP = 20;
 constexpr int MAX_TEMP = 80;
 constexpr int MIN_HOURS = 1;
 constexpr int MAX_HOURS = 99;
@@ -61,8 +52,6 @@ constexpr uint32_t WIFI_RETRY_MS = 30000;
 // Tiempo maximo del portal WiFi y de una edicion LCD sin confirmar.
 constexpr uint32_t PORTAL_MS = 300000;
 
-// Clave fija del AP local de configuracion (uso personal).
-// No es la clave de la red WiFi domestica. WPA2 requiere al menos 8 caracteres.
 constexpr uint32_t EDIT_TIMEOUT_MS = 30000;
 
 // ArduinoOTA: nombre de red, clave y puerto. No exponer el puerto a Internet.
@@ -73,5 +62,3 @@ constexpr uint16_t OTA_PORT = 3232;
 constexpr uint32_t DEFAULT_TEMP = 60;
 constexpr uint32_t DEFAULT_HOURS = 8;
 }  // namespace cfg
-
-#include "Secrets.h"

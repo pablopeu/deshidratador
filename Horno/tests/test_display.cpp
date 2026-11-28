@@ -114,4 +114,28 @@ int main()
     assert(!memcmp(LiquidCrystal_I2C::cells[2], "IP: --", 6));
     assert(!d.read(action, value));
     puts("PASS disconnected status does not open AP");
+    // El borrador vence sin emitir una orden y vuelve a mostrar el valor vigente.
+    Display edit;
+    draw(edit, s);
+    edit.press(s);
+    edit.rotate(-100, s);
+    fakeMillis += cfg::EDIT_TIMEOUT_MS;
+    edit.render(s);
+    assert(!LiquidCrystal_I2C::blinking && !edit.read(action, value));
+    assert(!memcmp(LiquidCrystal_I2C::cells[0]+6, "60", 2));
+    puts("PASS UI edit timeout cancels unconfirmed changes");
+
+    // Confirmacion local: No no emite parada; Si emite exactamente una orden.
+    Display stopping;
+    s.phase = Phase::Running;
+    stopping.rotate(2, s);
+    stopping.press(s);
+    stopping.press(s);
+    assert(!stopping.read(action, value));
+    stopping.press(s);
+    stopping.rotate(1, s);
+    stopping.press(s);
+    assert(stopping.read(action, value) && action == Action::Stop);
+    assert(!stopping.read(action, value));
+    puts("PASS UI stop requires explicit confirmation");
 }

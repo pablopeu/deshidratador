@@ -1,5 +1,4 @@
-// Horno de deshidratacion ESP32 - v1.4.8 DEBUG
-// Firmware de banco: rele habilitado, temperatura minima 20 C.
+// Horno de deshidratacion ESP32 - v1.5.0
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -13,6 +12,8 @@
 #include <sys/time.h>  // C/C++ standard library (no Arduino library to install)
 #include <time.h>  // C/C++ standard library (no Arduino library to install)
 #include "Config.h"
+#include "Version.h"
+#include "CycleStorage.h"
 #include "Oven.h"
 #include "Display.h"
 #include "Input.h"
@@ -39,7 +40,7 @@ InputStats debugStats{};
 
 void debugReport(uint32_t now)
 {
-    if (!cfg::DEBUG_BENCH || now - debugLast < 2000)
+    if (!cfg::SERIAL_VERBOSE || now - debugLast < 2000)
         return;
 
     debugLast = now;
@@ -58,16 +59,15 @@ void debugReport(uint32_t now)
 // y sensor deben estar sanos.
 void applyRelay()
 {
-    bool on = cfg::HEAT_ENABLED && active(oven.phase) && oven.relay && storageOK &&
+    bool on = active(oven.phase) && oven.relay && storageOK &&
               watchdogOK && oven.fresh(millis()) && !networkOTAUpdating();
     if (on != physicalRelay)
     {
         digitalWrite(cfg::RELAY, on ? (cfg::RELAY_ACTIVE_LOW ? LOW : HIGH)
                                     : (cfg::RELAY_ACTIVE_LOW ? HIGH : LOW));
         physicalRelay = on;
-        if (cfg::DEBUG_BENCH)
-            Serial.printf("[RELE] %s real=%.2f C objetivo=%d C\n",
-                          on ? "ON" : "OFF", oven.actual, oven.temp);
+        Serial.printf("[RELE] %s real=%.2f C objetivo=%d C\n",
+                      on ? "ON" : "OFF", oven.actual, oven.temp);
     }
 }
 
@@ -109,8 +109,9 @@ bool persist(uint32_t now)
     if (!storageOK)
         return false;
     Record r = oven.record(lastStamp);
-    if (storage.putBytes(cycleRecordKey(cfg::DEBUG_BENCH), &r, sizeof(r)) != sizeof(r))
+    if (!writeCycleRecord(storage, r))
     {
+        Serial.println("[NVS] ERROR: escritura o lectura de verificacion fallida");
         storageOK = false;
         oven.fail(Phase::StorageFault, now);
         applyRelay();
@@ -118,7 +119,7 @@ bool persist(uint32_t now)
     }
     oven.dirty = false;
     lastSave = now;
-    if (cfg::DEBUG_BENCH)
+    if (cfg::SERIAL_VERBOSE)
         Serial.printf("[NVS] Guardado %s T=%d H=%d transcurrido=%lu ms\n",
                       phaseName(oven.phase), oven.temp, oven.hours, (unsigned long)oven.elapsedMs);
     return true;
@@ -154,12 +155,12 @@ void sensorService(uint32_t now)
     {
         conversion = false;
         float t = ds.getTempCByIndex(0);
-        if (cfg::DEBUG_BENCH)
+        if (cfg::SERIAL_VERBOSE)
             Serial.printf("[DS] t=%.2f C espera=%lu ms\n", t,
                           (unsigned long)(now - conversionStart));
         Phase previousPhase = oven.phase;
         oven.sample(t, millis());
-        if (cfg::DEBUG_BENCH && oven.phase != previousPhase && fault(oven.phase))
+        if (oven.phase != previousPhase && fault(oven.phase))
             Serial.printf("[FALLA NUEVA] %s, lectura=%.2f C\n", phaseName(oven.phase), t);
         if (!oven.relay)
             applyRelay();
@@ -194,7 +195,7 @@ bool execute(Action a, int v)
             break;
         // Reservar el bloqueo antes de iniciar para excluir una transferencia OTA concurrente.
         case Action::Start:
-            ok = cfg::HEAT_ENABLED && storageOK && watchdogOK && !active(oven.phase) && !fault(oven.phase) &&
+            ok = storageOK && watchdogOK && !active(oven.phase) && !fault(oven.phase) &&
                  networkReserveStart() && oven.start(now);
             break;
         case Action::Stop:
@@ -202,7 +203,7 @@ bool execute(Action a, int v)
             break;
         case Action::Acknowledge:
             ok = oven.acknowledge(now);
-            if (cfg::DEBUG_BENCH)
+            if (cfg::SERIAL_VERBOSE)
                 Serial.printf("[RESET] aceptado=%d sensorFresco=%d temp=%.2f C\n",
                               ok, oven.fresh(now), oven.actual);
             break;
@@ -240,18 +241,10 @@ void setup()
     digitalWrite(cfg::RELAY, cfg::RELAY_ACTIVE_LOW ? HIGH : LOW);
     pinMode(cfg::RELAY, OUTPUT);
     Serial.begin(115200);
-    if (cfg::DEBUG_BENCH)
-    {
-        delay(300);
-        Serial.println("\n=== HORNO v1.4.8 DEBUG - PRUEBA DE RELE ===");
-        Serial.printf("SDA=%d SCL=%d ENC=%d/%d/%d DS=%d RELAY=%d RED=%d STEPS=%d\n",
-                      cfg::SDA_PIN, cfg::SCL_PIN, cfg::ENC_A, cfg::ENC_B,
-                      cfg::ENC_SW, cfg::ONE_WIRE, cfg::RELAY, cfg::DEBUG_NETWORK,
-                      cfg::ENC_STEPS);
-        Serial.printf("[BANCO] rele=%s rango=%d-%d C; SIN CARGA DE RED\n",
-                      cfg::HEAT_ENABLED ? "HABILITADO" : "INHIBIDO",
-                      cfg::MIN_TEMP, cfg::MAX_TEMP);
-    }
+    Serial.printf("\n=== HORNO v%s ===\n", cfg::VERSION);
+    Serial.printf("SDA=%d SCL=%d ENC=%d/%d/%d DS=%d RELAY=%d STEPS=%d\n",
+                  cfg::SDA_PIN, cfg::SCL_PIN, cfg::ENC_A, cfg::ENC_B,
+                  cfg::ENC_SW, cfg::ONE_WIRE, cfg::RELAY, cfg::ENC_STEPS);
     Wire.begin(cfg::SDA_PIN, cfg::SCL_PIN);
     Wire.setTimeOut(50);
     // Arduino ESP32 core 3.x (IDF 5). Subscribe this control task, not network task.
@@ -289,46 +282,24 @@ void setup()
     bool resumed = false;
     if (storageOK)
     {
-        const char* key = cycleRecordKey(cfg::DEBUG_BENCH);
-        size_t len = storage.getBytesLength(key);
-        bool importLegacy = false;
-        if (!len && cfg::DEBUG_BENCH)
+        CycleLoad loaded = loadCycle(storage);
+        if (loaded.ok)
         {
-            // v1.4.7 y anteriores no guardaban el ciclo de banco. Solo importar
-            // valores persistidos de produccion, sin retomar una marcha antigua.
-            key = cycleRecordKey(false);
-            len = storage.getBytesLength(key);
-            importLegacy = len != 0;
-        }
-        if (len)
-        {
-            Record r{};
-            int minTemp = importLegacy ? cfg::PROD_MIN_TEMP : cfg::MIN_TEMP;
-            if (len == sizeof(r) && storage.getBytes(key, &r, sizeof(r)) == sizeof(r) &&
-                validRecord(r, minTemp))
-            {
-                if (importLegacy)
-                    r = initialBenchRecord(r);
-                oven.restore(r, now);
-                if (importLegacy)
-                    oven.dirty = true;
-                resumed = active(oven.phase);
-                Serial.printf("[NVS] Restaurado %s T=%d H=%d transcurrido=%lu ms%s\n",
-                              phaseName(oven.phase), oven.temp, oven.hours,
-                              (unsigned long)oven.elapsedMs,
-                              importLegacy ? " (ajustes previos de produccion)" : "");
-                if (resumed && lastStamp && r.rtcStamp && lastStamp >= r.rtcStamp)
-                    outageApprox = lastStamp - r.rtcStamp;
-            }
-            else
-            {
-                storageOK = false;
-                oven.fail(Phase::StorageFault, now);
-            }
+            oven.restore(loaded.record, now);
+            resumed = active(oven.phase);
+            Serial.printf("[NVS] Fuente=%d restaurado %s T=%d H=%d transcurrido=%lu ms\n",
+                          (int)loaded.source, phaseName(oven.phase), oven.temp, oven.hours,
+                          (unsigned long)oven.elapsedMs);
+            if (loaded.stoppedLegacy)
+                Serial.println("[NVS] Ciclo activo de record antiguo importado PARADO; nuevo inicio explicito");
+            if (resumed && lastStamp && loaded.record.rtcStamp && lastStamp >= loaded.record.rtcStamp)
+                outageApprox = lastStamp - loaded.record.rtcStamp;
         }
         else
         {
-            oven.dirty = true;
+            storageOK = false;
+            Serial.println("[NVS] ERROR: registro prioritario corrupto o migracion sin verificar");
+            oven.fail(Phase::StorageFault, now);
         }
     }
     else
@@ -336,8 +307,8 @@ void setup()
     // Recuperar tras corte o reset externo; no reactivar tras watchdog/panic/software inesperado.
     esp_reset_reason_t reason = esp_reset_reason();
     Serial.printf("[BOOT] Motivo reset=%d\n", (int)reason);
-    if (!watchdogOK || (resumed && reason != ESP_RST_POWERON && reason != ESP_RST_BROWNOUT &&
-                        reason != ESP_RST_EXT))
+    if (recoveryBlocked(oven.phase, reason == ESP_RST_POWERON || reason == ESP_RST_BROWNOUT ||
+                                     reason == ESP_RST_EXT, watchdogOK))
     {
         oven.fail(Phase::SystemFault, now);
         resumed = false;
@@ -345,7 +316,7 @@ void setup()
 
     // Iniciar la primera conversion sin esperar bloqueando el loop.
     ds.begin();
-    if (cfg::DEBUG_BENCH)
+    if (cfg::SERIAL_VERBOSE)
     {
         Serial.printf("[DS] Dispositivos: %u\n", (unsigned)ds.getDeviceCount());
         DeviceAddress address;
@@ -372,8 +343,7 @@ void setup()
         Serial.println("[UI] ERROR: no se pudo iniciar la tarea de entradas");
         oven.fail(Phase::SystemFault, millis());
     }
-    if (!cfg::DEBUG_BENCH || cfg::DEBUG_NETWORK)
-        networkBegin();
+    networkBegin();
     announced = oven.phase;
     if (resumed && active(oven.phase))
     {
@@ -419,7 +389,7 @@ void loop()
         if (display.read(a, v))
         {
             bool ok = execute(a, v);
-            if (cfg::DEBUG_BENCH)
+            if (cfg::SERIAL_VERBOSE)
                 Serial.printf("[ACCION] tipo=%d valor=%d aceptada=%d\n", (int)a, v, ok);
         }
     }

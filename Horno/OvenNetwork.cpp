@@ -1,4 +1,5 @@
 #include "OvenNetwork.h"
+#include "Secrets.h"
 #include "OtaGate.h"
 #include "TelegramPolicy.h"
 #include "StationRetry.h"
@@ -14,6 +15,10 @@
 #include <time.h>  // C/C++ standard library (no Arduino library to install)
 #include <string.h>  // C/C++ standard library
 #include <stdlib.h>  // C/C++ standard library (no Arduino library to install)
+
+static_assert(sizeof(cfg::AP_PASSWORD) >= 9 && sizeof(cfg::AP_PASSWORD) <= 64,
+              "Completar clave AP local de 8 a 63 caracteres en Secrets.h");
+static_assert(sizeof(cfg::OTA_PASSWORD) > 1, "Completar clave OTA local en Secrets.h");
 
 namespace
 {
@@ -632,9 +637,6 @@ void task(void*)
                                 {
                                     String out =
                                         r.ok ? String("") : String("Operacion rechazada.\n");
-                                    if (cfg::DEBUG_BENCH && c.action == Action::Start)
-                                        out += cfg::HEAT_ENABLED ? "Modo DEBUG: prueba de rele, sin carga de red.\n"
-                                                                 : "Modo DEBUG: rele inhibido.\n";
                                     out += report(r.state);
                                     Serial.printf("[TG CMD] accion=%d aceptada=%d\n", (int)c.action, r.ok);
                                     sendReply(out.c_str());

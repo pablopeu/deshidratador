@@ -189,50 +189,39 @@ int main()
         assert(!acknowledgeStoredThermalFault(r));
         puts("PASS stored thermal fault acknowledgement preserves settings and rejects active/system records");
     }
-    // Prueba de banco: ambiente, mano sobre el sensor, retorno y corte por falla.
+    // Ambiente, calentamiento simulado, retorno y corte por falla.
     {
         Oven o;
         o.begin(0);
         at(o, 0, 24.8f);
         assert(o.setTemp(cfg::MIN_TEMP, 0));
         assert(!o.setTemp(cfg::MIN_TEMP - 1, 0));
-        if (cfg::DEBUG_BENCH)
-        {
-            assert(cfg::MIN_TEMP == 20);
-            // Un setpoint de banco nunca es un registro de produccion valido.
-            assert(!validRecord(o.record(0)));
-            assert(o.setTemp(27, 0));
-            assert(o.start(0));
-            at(o, 10000, 24.8f);
-            assert(o.relay && o.phase == Phase::Preheat);
-            at(o, 11000, 27.0f);
-            assert(o.phase == Phase::Running && o.relay);
-            at(o, 12000, 29.0f);
-            assert(!o.relay);
-            at(o, 13000, 24.8f);
-            assert(!o.relay);
-            at(o, 22000, 24.8f);
-            assert(o.relay);
-            at(o, 23000, -127);
-            assert(!o.relay && o.phase == Phase::SensorFault);
-        }
-        else
-        {
-            assert(cfg::MIN_TEMP == 40 && validRecord(o.record(0)));
-            assert(!o.setTemp(20, 0));
-        }
-        puts("PASS bench temperature range and relay hysteresis; production NVS limits");
+        assert(cfg::MIN_TEMP == 20 && validRecord(o.record(0)));
+        assert(o.setTemp(80, 0));
+        assert(o.setTemp(27, 0));
+        assert(o.start(0));
+        at(o, 10000, 24.8f);
+        assert(o.relay && o.phase == Phase::Preheat);
+        at(o, 11000, 27.0f);
+        assert(o.phase == Phase::Running && o.relay);
+        at(o, 12000, 29.0f);
+        assert(!o.relay);
+        at(o, 13000, 24.8f);
+        assert(!o.relay);
+        at(o, 22000, 24.8f);
+        assert(o.relay);
+        at(o, 23000, -127);
+        assert(!o.relay && o.phase == Phase::SensorFault);
+        puts("PASS unified 20-80 C temperature range and relay hysteresis");
     }
-    // Persistencia del modo seleccionado: setpoints, fase y contador.
+    // Persistencia del firmware unico: setpoints, fase y contador.
     {
         Oven o;
         o.begin(0);
-        const int target = cfg::DEBUG_BENCH ? 27 : 45;
+        const int target = 27;
         assert(o.setTemp(target, 0) && o.setHours(3, 0));
         Record idle = o.record(100);
         assert(validRecord(idle, cfg::MIN_TEMP));
-        if (cfg::DEBUG_BENCH)
-            assert(!validRecord(idle, cfg::PROD_MIN_TEMP));
         Oven restored;
         restored.restore(idle, 1000);
         assert(restored.temp == target && restored.hours == 3 && restored.phase == Phase::Idle);
@@ -267,21 +256,48 @@ int main()
         assert(faulted.phase == Phase::SensorFault && !faulted.relay);
         puts("PASS persistent setpoints, preheat, running checkpoint, safety and fault across reboot");
     }
+    // Un ciclo finalizado permanece finalizado al extenderlo o restaurarlo.
     {
         Oven o;
         o.begin(0);
         at(o, 0, 60);
-        assert(o.setTemp(55, 0) && o.setHours(4, 0) && o.start(0));
-        Record original = o.record(100);
-        Record migrated = initialBenchRecord(original);
-        assert(validRecord(migrated, cfg::DEBUG_MIN_TEMP));
-        assert(migrated.temp == 55 && migrated.hours == 4 && migrated.elapsedMs == 0);
-        assert(migrated.phase == (uint32_t)Phase::Idle && active((Phase)original.phase));
-        at(o, 1000, -127);
-        migrated = initialBenchRecord(o.record(101));
-        assert(migrated.phase == (uint32_t)Phase::SensorFault);
-        assert(strcmp(cycleRecordKey(true), cycleRecordKey(false)) != 0);
-        puts("PASS first bench migration does not revive old production cycle; preserves fault");
+        assert(o.setHours(1, 0) && o.start(0));
+        uint32_t now = 0;
+        run(o, now, 3600000, 60);
+        assert(o.setHours(3, now) && o.phase == Phase::Done && !o.relay);
+        Oven restored;
+        restored.restore(o.record(0), 0);
+        at(restored, 10000, 20);
+        assert(restored.phase == Phase::Done && !restored.relay);
+        assert(restored.start(10000));
+        assert(restored.elapsedMs == 0 && restored.phase == Phase::Preheat);
+        puts("PASS completed cycle requires explicit new start even after extending duration or reboot");
     }
-
+    // Editar durante marcha no reinicia el tiempo y aumentar horas extiende.
+    {
+        Oven o;
+        o.begin(0);
+        at(o, 0, 60);
+        assert(o.setHours(1, 0) && o.start(0));
+        uint32_t now = 0;
+        run(o, now, 1800000, 60);
+        assert(o.setHours(2, now) && o.setTemp(80, now));
+        assert(o.elapsedMs == 1800000 && o.phase == Phase::Running);
+        run(o, now, 1800000, 60);
+        assert(o.phase == Phase::Running && o.elapsedMs == 3600000);
+        puts("PASS edits preserve running timer and duration extension");
+    }
+    // Reconocimiento exige frescura y margen estricto, sin iniciar automaticamente.
+    {
+        Oven o;
+        o.begin(0);
+        at(o, 0, 85);
+        at(o, 100, 83);
+        assert(!o.acknowledge(100));
+        at(o, 200, 82.9f);
+        assert(!o.acknowledge(3201));
+        at(o, 4000, 82.9f);
+        assert(o.acknowledge(4000) && o.phase == Phase::Idle && !o.relay);
+        puts("PASS thermal reset requires fresh sensor below 83 C and never starts heat");
+    }
 }

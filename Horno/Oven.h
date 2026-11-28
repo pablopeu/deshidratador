@@ -57,6 +57,7 @@ struct Record
 {
     uint32_t magic, temp, hours, phase, elapsedMs, rtcStamp, hash;
 };
+static_assert(sizeof(Record) == 7 * sizeof(uint32_t), "Conservar formato NVS v1");
 // Checksum FNV-1a sobre los campos, excluyendo el propio hash. Detecta corrupcion accidental, no
 // autentica datos.
 inline uint32_t recordHash(const Record& r)
@@ -72,31 +73,11 @@ inline uint32_t recordHash(const Record& r)
     return h;
 }
 
-inline bool validRecord(const Record& r, int minTemp = cfg::PROD_MIN_TEMP)
+inline bool validRecord(const Record& r, int minTemp = cfg::MIN_TEMP)
 {
     return r.magic == 0x484F5201u && r.hash == recordHash(r) && r.temp >= (uint32_t)minTemp &&
            r.temp <= cfg::MAX_TEMP && r.hours >= cfg::MIN_HOURS && r.hours <= cfg::MAX_HOURS &&
            r.phase <= (uint32_t)Phase::SystemFault && r.elapsedMs <= 99u * 3600000u;
-}
-
-// Mantener el registro de produccion compatible con versiones anteriores.
-// El banco tiene su propio registro persistente y acepta setpoints desde 20 C.
-inline const char* cycleRecordKey(bool bench)
-{
-    return bench ? "record-debug" : "record";
-}
-
-// Primera instalacion de banco con persistencia: importar ajustes, pero nunca
-// iniciar un ciclo de produccion antiguo. Conservar fallas enclavadas.
-inline Record initialBenchRecord(Record r)
-{
-    if (active((Phase)r.phase))
-    {
-        r.phase = (uint32_t)Phase::Idle;
-        r.elapsedMs = 0;
-    }
-    r.hash = recordHash(r);
-    return r;
 }
 
 // Limpiar un enclavamiento termico guardado, sin cambiar setpoints ni tiempo.

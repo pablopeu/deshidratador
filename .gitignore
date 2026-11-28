@@ -17,3 +17,5 @@ secrets.*
 *.dump
 *~
 PROMPT_MIGRACION_HORNO_CODEX.md
+**/build/
+__pycache__/
