@@ -21,12 +21,12 @@ class Display
         StopConfirm,
         FaultConfirm,
         Clock,
-        Config
+        Config,
+        TimeMode
     };
     // Estado local de la UI. draft no modifica el setpoint hasta confirmar.
     Page page = Main;
     int focus = 0, draft = 0;
-    int configTop = 0;
     ClockFields clockDraft;
     bool editing = false, pending = false;
     Action action = Action::Status;

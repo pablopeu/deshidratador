@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v1.5.3
+// Horno de deshidratacion ESP32 - v1.5.4
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -30,6 +30,7 @@ DallasTemperature ds(&ow);
 // Indicadores de salud; distinguir RTC ausente, hora invalida, NVS y watchdog.
 bool rtcPresent = false, rtcOK = false, storageOK = false, watchdogOK = false, conversion = false;
 bool rtcManual = false;
+TimeView timeView = TimeView::Elapsed;
 // Marcas de tiempo monotono en ms, excepto lastStamp/outageApprox (segundos RTC).
 uint32_t conversionStart = 0, lastRequest = 0, lastSave = 0, lastRTC = 0, lastStamp = 0,
          outageApprox = 0;
@@ -85,7 +86,7 @@ Snapshot snapshot()
         systemStamp >= CLOCK_MIN_STAMP && systemStamp < CLOCK_MAX_STAMP ? (uint32_t)systemStamp : 0;
     return {oven.temp,     oven.hours,    oven.actual, oven.elapsedMs, oven.phase,
             physicalRelay, oven.sensorOK, rtcOK,       outageApprox,
-            clockStamp, rtcPresent};
+            clockStamp, rtcPresent, timeView};
 }
 
 // Consultar el RTC una vez por segundo. Sincronizar con la hora del sistema cuando es valida; el
@@ -269,6 +270,13 @@ bool execute(Action a, int v)
         case Action::SetClock:
             ok = setClock(v);
             break;
+        case Action::SetTimeView:
+            ok = storageOK && writeTimeView(storage, v);
+            if (ok)
+                timeView = (TimeView)v;
+            else
+                Serial.println("[UI] ERROR: no se pudo guardar el modo de tiempo");
+            break;
     }
     reconcile(now);
     return ok && (storageOK || a == Action::Status || a == Action::Stop || a == Action::PortalOn ||
@@ -325,6 +333,8 @@ void setup()
     if (storageOK)
     {
         rtcManual = storage.getBool("rtc-manual", false);
+        timeView = readTimeView(storage);
+        Serial.printf("[UI] Modo de tiempo=%u\n", (unsigned)timeView);
         char clock[6];
         formatClock(rtcOK ? lastStamp : 0, clock);
         Serial.printf("[RTC] Local=%s modo=%s\n", clock, rtcManual ? "manual" : "automatico");
@@ -476,7 +486,8 @@ void loop()
     while (networkRead(c))
     {
         bool allowed = c.action != Action::Acknowledge && c.action != Action::PortalOn &&
-                       c.action != Action::PortalOff && c.action != Action::SetClock;
+                       c.action != Action::PortalOff && c.action != Action::SetClock &&
+                       c.action != Action::SetTimeView;
         bool ok = allowed && millis() - c.issued < 3000 && execute(c.action, c.value);
         networkReply({c.id, ok, snapshot()});
     }

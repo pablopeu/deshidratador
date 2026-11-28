@@ -28,11 +28,11 @@ carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardwa
 - `Display.cpp`: LCD diferencial (texto ASCII e icono WiFi custom en CGRAM 1), 50 ms durante
   interaccion / 200 ms reposo,
   foco fijo `>` y bloque parpadeante al editar. Temperatura/horas se editan solo
-  en la principal (timeout de borrador 30 s). CONFIG solo contiene Reloj RTC, WiFi,
-  Volver y ultima fila informativa Version desde cfg::VERSION. Sin pagina Estado ni
-  ajustes duplicados. Toda pantalla secundaria retorna a principal tras 5 s sin
+  en la principal (timeout de borrador 30 s). CONFIG sin titulo: Reloj RTC fila 1,
+  WiFi fila 2, Tiempo a la izquierda de fila 3 y Volver a la derecha; version desde
+  cfg::VERSION en fila 4, fija e informativa. Sin pagina Estado ni ajustes duplicados. Toda pantalla secundaria retorna a principal tras 5 s sin
   interaccion, cancelando borradores/confirmaciones sin acciones. No cerrar el AP
-  por timeout de pantalla: mantiene sus 5 min independientes. Icono WiFi columna 18, CONFIG columnas 9..16.
+  por timeout de pantalla: mantiene sus 5 min independientes. Icono WiFi columna 19 (ultima, alineado a la derecha), CONFIG columnas 9..16.
   Reloj abajo a la derecha, H:MM 24 h sin cero inicial; fallas/RESET SENSOR legibles.
 - `OvenNetwork.cpp`: tarea independiente, snapshots/colas/atomicos; nunca toca Oven,
   LCD ni GPIO. Operaciones bloqueantes de red quedan fuera del control.
@@ -96,6 +96,14 @@ diagnostico y TLS. Watchdog/panic y causas no reconocidas con fase activa bloque
 aunque se haya migrado. Un reinicio software normal ya no se trata como falla. No confundir reset USB con corte electrico.
 Si falla guardar un enclavamiento, no puede garantizarse recuperarlo tras otro reset;
 resolver memoria antes de energizar. Nunca borrar flash/NVS para facilitar pruebas.
+
+TimeDisplay.h presenta transcurrido, cuenta regresiva (ceil al minuto) u hora local
+estimada de fin. Preferencia `horno/time-view` uint8_t: 0 transcurrido (default),
+1 restante, 2 fin; escritura/lectura verificadas, invalido vuelve a default sin tocar
+Record. Action::SetTimeView es solo local. Modo no cambia Oven ni su contador. Hora
+fin solo con Phase::Running y RTC valido: RTC ahora + restante, indicador F+N para
+dias siguientes. Preheat/Idle/Done/fallas muestran --:-- en ese modo, sin fingir un
+fin conocido del precalentamiento. Res no se desborda al completar/acortar duracion.
 
 RTC se guarda en UTC, UI/editor en Buenos Aires UTC-3 (LOCAL_UTC_OFFSET_SECONDS).
 CONFIG > Reloj RTC edita hora/minuto/fecha y solo aplica al Guardar con lectura de

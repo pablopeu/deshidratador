@@ -31,6 +31,8 @@ constexpr Field mainFields[] = {
     {2,  9,  8}  // CONFIG
 };
 constexpr Field wifiFields[] = {{3, 0, 11}, {3, 12, 8}};
+constexpr Field configFields[] = {{0, 0, 20}, {1, 0, 20}, {2, 0, 11}, {2, 12, 8}};
+constexpr Field timeModeFields[] = {{0, 0, 19}, {1, 0, 19}, {2, 0, 19}, {3, 0, 8}};
 constexpr int CONFIG_ITEMS = 4;
 // Hora/minuto primero; despues fecha, guardar y volver.
 constexpr Field clockFields[] = {
@@ -42,7 +44,7 @@ constexpr Field confirmFields[] = {{2, 0, 4}, {2, 14, 4}};
 constexpr const char* mainTemplate[] = {
     "T.Set:00C Real:    C",
     "H.Set:00h Pas:00:00 ",
-    "[INICIO] [CONFIG] - ",
+    "[INICIO] [CONFIG]   ",
     "Est:                "
 };
 // Limpiar el campo antes de escribir; recortar al borde de 20 columnas.
@@ -124,7 +126,8 @@ void Display::rotate(int d, const Snapshot& s)
                           temp ? cfg::MAX_TEMP : cfg::MAX_HOURS);
         return;
     }
-    int count = page == Main ? 4 : page == Clock ? 7 : page == Config ? CONFIG_ITEMS : 2;
+    int count = page == Main ? 4 : page == Clock ? 7 :
+                page == Config || page == TimeMode ? CONFIG_ITEMS : 2;
     focus = (focus + d % count + count) % count;
 }
 
@@ -171,8 +174,15 @@ void Display::press(const Snapshot& s)
             navigate(Wifi, 1);
         }
         else if (focus == 2)
+            navigate(TimeMode, validTimeView((int)s.timeView) ? (int)s.timeView : 0);
+        else if (focus == 3)
             navigate(Main, 3);
-        // La ultima fila (version) es informativa, no ejecuta acciones.
+    }
+    else if (page == TimeMode)
+    {
+        if (focus < 3)
+            emit(Action::SetTimeView, focus);
+        navigate(Config, 2);
     }
     else if (page == Wifi)
     {
@@ -329,12 +339,14 @@ void Display::render(const Snapshot& s)
         else
             snprintf(b, sizeof(b), " ERR");
         put(rows[0], 15, 4, b);
-        // Tiempo transcurrido en formato HH:MM, calculado desde milisegundos.
-        unsigned long m = s.elapsedMs / 60000u;
-        snprintf(b, sizeof(b), "%02lu:%02lu", m / 60, m % 60);
-        put(rows[1], 14, 5, b);
+        char timeLabel[5], timeValue[6];
+        formatCycleTime(s.timeView, s.phase, (uint32_t)s.hours * 3600000u, s.elapsedMs,
+                        s.rtcOK, s.rtcStamp, timeLabel, timeValue);
+        put(rows[1], 10, 4, timeLabel);
+        put(rows[1], 14, 5, "");
+        put(rows[1], 19 - strlen(timeValue), strlen(timeValue), timeValue);
         put(rows[2], 0, 8, active(s.phase) ? "[PARAR ]" : fault(s.phase) ? "[RESET ]" : "[INICIO]");
-        rows[2][18] = networkAP() ? 'A' : networkConnected() ? (char)WIFI_CONNECTED_CHAR : '-';
+        rows[2][19] = networkAP() ? 'A' : networkConnected() ? (char)WIFI_CONNECTED_CHAR : '-';
         // Reservar la esquina para el reloj sin ocultar fallas ni RESET SENSOR.
         const char* state = mainState(s);
         if (strlen(state) > 10)
@@ -384,32 +396,22 @@ void Display::render(const Snapshot& s)
     }
     else if (page == Config)
     {
-        if (focus < configTop)
-            configTop = focus;
-        if (focus >= configTop + 3)
-            configTop = focus - 2;
-        snprintf(b, sizeof(b), "CONFIGURACION %d/%d", focus + 1, CONFIG_ITEMS);
-        put(rows[0], 0, 20, b);
-        for (int row = 0; row < 3 && configTop + row < CONFIG_ITEMS; ++row)
-        {
-            switch (configTop + row)
-            {
-                case 0:
-                    snprintf(b, sizeof(b), s.rtcPresent ? "Reloj RTC" : "Reloj (sin RTC)");
-                    break;
-                case 1:
-                    snprintf(b, sizeof(b), "WiFi");
-                    break;
-                case 2:
-                    snprintf(b, sizeof(b), "Volver");
-                    break;
-                default:
-                    snprintf(b, sizeof(b), "Version %s", cfg::VERSION);
-                    break;
-            }
-            put(rows[row + 1], 1, 19, b);
-        }
-        selected = {(uint8_t)(focus - configTop + 1), 0, 20};
+        put(rows[0], 1, 19, s.rtcPresent ? "Reloj RTC" : "Reloj (sin RTC)");
+        put(rows[1], 1, 19, "WiFi");
+        put(rows[2], 1, 10, "Tiempo");
+        put(rows[2], 12, 8, "[Volver]");
+        snprintf(b, sizeof(b), "Version %s", cfg::VERSION);
+        put(rows[3], 0, 20, b);
+        selected = configFields[focus];
+    }
+    else if (page == TimeMode)
+    {
+        put(rows[0], 1, 18, "Transcurrido");
+        put(rows[1], 1, 18, "Cuenta regresiva");
+        put(rows[2], 1, 18, "Hora de fin");
+        put(rows[3], 0, 8, "[Volver]");
+        rows[(unsigned)s.timeView < 3 ? (unsigned)s.timeView : 0][19] = '*';
+        selected = timeModeFields[focus];
     }
     else if (page == Clock)
     {

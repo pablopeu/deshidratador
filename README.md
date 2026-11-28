@@ -1,4 +1,4 @@
-# Deshidratador ESP32 — 1.5.3
+# Deshidratador ESP32 — 1.5.4
 
 Controlador personal de horno: LCD 20x4, encoder, DS18B20, DS3231 y un rele compartido
 por resistencia y ventilador. Un solo firmware, temperatura 20-80 °C y duracion 1-99 h.
@@ -85,14 +85,25 @@ El monitor serie funciona por USB a 115200; OTA no proporciona monitor remoto.
 
 LCD: girar navega, pulsar edita/confirma; parada local con confirmacion. RESET local
 solo con sensor fresco y <83 °C, queda parado. En la principal, CONFIG abre un menu
-que desplaza tres filas al girar: Reloj RTC, WiFi, Volver y una ultima fila
-informativa con la version en curso. Temperatura y duracion se ajustan exclusivamente
+sin titulo: Reloj RTC en el primer renglon, WiFi en el segundo y Tiempo a la
+izquierda del tercero. Volver queda a la derecha del tercer renglon y la version
+ocupa el cuarto, siempre visible. Temperatura y duracion se ajustan exclusivamente
 en la principal. CONFIG y todas las pantallas secundarias vuelven a la principal
 tras 5 s sin girar ni pulsar; descartan borradores sin guardar ni ejecutar acciones.
 La edicion de temperatura/horas en la propia principal conserva su timeout de 30 s.
 
+CONFIG > Tiempo elige Transcurrido (`Pas:HH:MM`, valor original), Cuenta regresiva
+(`Res:HH:MM`, redondeada hacia arriba al minuto) u Hora de fin (`Fin:H:MM`). El modo
+actual lleva un asterisco; pulsar una opcion aplica y guarda la preferencia en
+`horno/time-view`. Volver/timeout no guardan. No cambia fase, ajustes ni contador.
+La hora de fin usa RTC local mas el tiempo restante, solo EN MARCHA con RTC valido.
+Durante precalentamiento, parado, finalizado o falla muestra `--:--`; no se inventa
+cuanto tardara en precalentar. `F+1:` indica el dia siguiente, `F+2:` dos dias despues,
+etc. El resto se sigue calculando desde millis(), nunca desde la hora de fin.
+
+
 CONFIG > WiFi > Config. abre manualmente Horno-Setup durante hasta 5 min en
-192.168.4.1; al cerrar vuelve a STA. El icono WiFi personalizado indica conexion STA
+192.168.4.1; al cerrar vuelve a STA. El icono WiFi personalizado, alineado en la ultima columna, indica conexion STA
 con IP; `-` desconectado y `A` portal activo. El retorno de la pantalla a los 5 s
 no cierra el portal AP; conserva su timeout independiente de 5 min.
 

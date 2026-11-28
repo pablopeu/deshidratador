@@ -1,6 +1,7 @@
 #pragma once
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include "Oven.h"
+#include "TimeDisplay.h"
 // Contrato de acciones entre UI, red y tarea de control.
 enum class Action : uint8_t
 {
@@ -14,7 +15,8 @@ enum class Action : uint8_t
     HoursDelta,
     PortalOn,
     PortalOff,
-    SetClock  // Solo local; value contiene minutos UTC, no afecta el contador del ciclo.
+    SetClock,  // Solo local; value contiene minutos UTC, no afecta el contador del ciclo.
+    SetTimeView
 };
 // Mensaje por cola: id correlaciona respuesta; issued usa millis() para rechazar ordenes viejas.
 struct Command
@@ -35,6 +37,7 @@ struct Snapshot
     uint32_t outageApprox;
     uint32_t rtcStamp = 0;
     bool rtcPresent = false;
+    TimeView timeView = TimeView::Elapsed;
 };
 // Respuesta de la tarea de control al bot, con estado actualizado.
 struct Reply

@@ -240,3 +240,33 @@ watchdog sanos, WiFi reconectado, Telegram polling HTTP 200 y aviso confirmado.
 Salida solicitada ON tras lockout con sensor ~30.5 C, sin medicion de contactos.
 Los ensayos de menu/timeout son nativos; la carga y recuperacion son fisicas por USB.
 Logs crudos exclusivamente locales, sin publicarlos.
+
+## Revision 1.5.4 — distribucion de CONFIG y modos de tiempo
+
+- CONFIG sin titulo: Reloj RTC fila 1, WiFi fila 2, Tiempo a la izquierda de fila 3,
+  Volver a la derecha de fila 3 y version fija en fila 4. Icono WiFi en columna 19
+  (ultima), sin dejar el guion previo duplicado. Mantiene timeout de 5 s.
+- Tiempo ofrece Transcurrido, Cuenta regresiva y Hora de fin. Marca modo actual con
+  asterisco y guarda solo al pulsar; Volver/timeout no guardan. Preferencia uint8_t
+  en `horno/time-view`, default transcurrido, con escritura/lectura verificadas.
+- `Pas:` conserva formato anterior; `Res:` satura a cero y redondea al minuto superior.
+  `Fin:` usa RTC local mas restante solo EN MARCHA con RTC valido. F+N identifica
+  dias posteriores. Precalentamiento/parado/finalizado/falla o RTC invalido: --:--.
+  No cambia el contador, la fase, los setpoints ni el formato Record.
+- `make test`: 61 PASS. Casos nuevos: layout/cursor/columnas, preferencia/confirmacion/
+  cancelacion, countdown y limites, fin a medianoche/anio y hasta 99 h, UTC/local,
+  corrupcion de preferencia y fallas de escritura/lectura. Suites previas conservadas.
+- Compilacion real: programa 1.276.855 bytes; aplicacion 1.277.008 / 1.966.080 bytes
+  (64,95 %), RAM estatica 55.712 bytes. FQBN y dependencias fijadas sin cambios.
+- Telegram conserva su teclado de botones. Se revisaron las fuentes oficiales
+  https://core.telegram.org/bots/api#keyboardbutton y https://core.telegram.org/bots/widgets:
+  no hay sliders nativos en ese teclado; Mini Apps/widgets requieren otra interfaz
+  e integracion. No se modifico el receptor ni se agrego infraestructura web.
+
+Carga USB 1.5.4 completada: hashes verificados, banner correcto y modo de tiempo
+inicial 0 (transcurrido), compatible con la instalacion anterior sin preferencia.
+Comparacion antes/despues identica: CALENTANDO, 32 C, 8 h y 0 ms. Sensor, RTC, NVS y
+watchdog sanos. WiFi reconecto; el primer aviso Telegram fallo y una captura posterior
+confirmo polling HTTP 200 repetido. No se asume entrega del aviso sin confirmacion.
+Los ensayos de layout y preferencias son nativos; no se simularon pulsaciones fisicas
+ni se altero la preferencia del usuario para probar. Logs completos privados en .local/.
