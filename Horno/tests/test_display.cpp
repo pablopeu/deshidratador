@@ -261,7 +261,7 @@ int main()
     assert(!cancelClock.read(action, value) && !LiquidCrystal_I2C::blinking);
     assert(!memcmp(LiquidCrystal_I2C::cells[2]+10, "CONFIG]", 7));
     puts("PASS clock editor cancel and timeout leave RTC unchanged");
-    // CONFIG sin titulo: Volver a la derecha del tercer renglon, version debajo.
+    // CONFIG sin titulo: version corta a la derecha del tercer renglon, Volver debajo.
     Display menu;
     menu.begin();
     menu.rotate(3, s);
@@ -272,14 +272,14 @@ int main()
     assert(!memcmp(LiquidCrystal_I2C::cells[0]+1, "Reloj RTC", 9));
     assert(!memcmp(LiquidCrystal_I2C::cells[1]+1, "WiFi", 4));
     assert(!memcmp(LiquidCrystal_I2C::cells[2]+1, "Tiempo", 6));
-    assert(!memcmp(LiquidCrystal_I2C::cells[2]+12, "[Volver]", 8));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3], "[Volver]", 8));
     char version[32];
-    snprintf(version, sizeof(version), "Version %s", cfg::VERSION);
-    assert(!memcmp(LiquidCrystal_I2C::cells[3], version, strlen(version)));
+    snprintf(version, sizeof(version), "v%s", cfg::VERSION);
+    assert(!memcmp(LiquidCrystal_I2C::cells[2]+20-strlen(version), version, strlen(version)));
     assert(!menu.read(action, value));
     menu.rotate(-1, s);
     draw(menu, s);
-    assert(LiquidCrystal_I2C::cells[2][12] == '>');
+    assert(LiquidCrystal_I2C::cells[3][0] == '>');
     menu.rotate(1, s);
     draw(menu, s);
     assert(LiquidCrystal_I2C::cells[0][0] == '>');
@@ -287,7 +287,7 @@ int main()
     menu.press(s);
     draw(menu, s);
     assert(!memcmp(LiquidCrystal_I2C::cells[2]+10, "CONFIG]", 7));
-    puts("PASS fixed CONFIG layout, right-hand return, runtime version footer and navigation wrap");
+    puts("PASS fixed CONFIG layout, right-aligned short version, return below and navigation wrap");
 
     // Duracion se ajusta desde la principal, sin pagina duplicada en CONFIG.
     Display setting;
@@ -374,10 +374,11 @@ int main()
     mode.rotate(2, s);
     mode.press(s);
     draw(mode, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[0]+1, "Transcurrido", 12));
-    assert(!memcmp(LiquidCrystal_I2C::cells[1]+1, "Cuenta regresiva", 16));
-    assert(!memcmp(LiquidCrystal_I2C::cells[2]+1, "Hora de fin", 11));
-    assert(LiquidCrystal_I2C::cells[0][19] == '*');
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "Transcurrido", 12));
+    assert(!memcmp(LiquidCrystal_I2C::cells[1], "Cuenta regresiva", 16));
+    assert(!memcmp(LiquidCrystal_I2C::cells[2], "Hora de finalizacion", 20));
+    assert(LiquidCrystal_I2C::visible && !LiquidCrystal_I2C::blinking);
+    assert(LiquidCrystal_I2C::row == 0 && LiquidCrystal_I2C::col == 0);
     mode.rotate(1, s);
     assert(!mode.read(action, value));
     mode.press(s);
@@ -385,8 +386,8 @@ int main()
     s.timeView = TimeView::Remaining;  // Control confirma almacenamiento.
     mode.press(s);  // Entrar al selector otra vez desde CONFIG > Tiempo.
     draw(mode, s);
-    assert(LiquidCrystal_I2C::cells[1][19] == '*');
-    assert(LiquidCrystal_I2C::cells[1][0] == '>');
+    assert(LiquidCrystal_I2C::visible && LiquidCrystal_I2C::row == 1);
+    assert(!memcmp(LiquidCrystal_I2C::cells[2], "Hora de finalizacion", 20));
     mode.rotate(2, s);  // Volver.
     mode.press(s);
     assert(!mode.read(action, value));
@@ -396,7 +397,8 @@ int main()
     mode.render(s);
     assert(!mode.read(action, value) && s.timeView == TimeView::Remaining);
     assert(!memcmp(LiquidCrystal_I2C::cells[0], "T.Set", 5));
-    puts("PASS time-mode selection, active preference marker, cancel and five-second timeout");
+    assert(!LiquidCrystal_I2C::visible);
+    puts("PASS full-width time-mode labels, selection cursor, cancel and five-second timeout");
 
     Display times;
     times.begin();

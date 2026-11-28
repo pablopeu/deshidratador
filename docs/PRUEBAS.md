@@ -270,3 +270,22 @@ watchdog sanos. WiFi reconecto; el primer aviso Telegram fallo y una captura pos
 confirmo polling HTTP 200 repetido. No se asume entrega del aviso sin confirmacion.
 Los ensayos de layout y preferencias son nativos; no se simularon pulsaciones fisicas
 ni se altero la preferencia del usuario para probar. Logs completos privados en .local/.
+
+## Revision 1.5.5 — version corta y texto completo del modo de tiempo
+
+- CONFIG: v<cfg::VERSION> alineada a la derecha de fila 3, [Volver] en fila 4.
+  La version deja de llevar la palabra Version; Tiempo conserva su lugar izquierdo.
+- Selector renombrado a Hora de finalizacion (20 columnas ASCII). Cursor LCD
+  subrayado para seleccionar sin sustituir letras ni ocupar una columna extra.
+  Abre en la preferencia actual; seleccion/confirmacion/Volver/timeout se conservan.
+- `make test`: 61 PASS. Casos de layout, version dinamica, ultima letra visible y
+  cursor se adaptaron; sigue la cobertura de modos, almacenamiento y temporizacion.
+- Compilacion: programa 1.276.863 bytes; aplicacion 1.277.008 / 1.966.080 (64,95 %),
+  RAM estatica 55.712 bytes. Solo presentacion/version; sin cambios del control ni NVS.
+
+Carga USB 1.5.5 con hashes verificados y banner correcto. Restauracion comparada con
+checkpoint previo: CALENTANDO, 32 C, 8 h, 0 ms identicos. RTC/sensor/NVS/watchdog sanos;
+WiFi conectado y Telegram polling HTTP 200, envio de aviso confirmado por HTTP.
+Despues del arranque hubo una edicion local a 28 C: paso a EN MARCHA al estar la
+lectura por encima del nuevo objetivo, con contador avanzando. No se revirtio esa
+edicion ni se atribuye el cambio de fase a la carga. Logs completos solo en .local/.

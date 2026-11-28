@@ -1,4 +1,4 @@
-# Deshidratador ESP32 — 1.5.4
+# Deshidratador ESP32 — 1.5.5
 
 Controlador personal de horno: LCD 20x4, encoder, DS18B20, DS3231 y un rele compartido
 por resistencia y ventilador. Un solo firmware, temperatura 20-80 °C y duracion 1-99 h.
@@ -86,15 +86,15 @@ El monitor serie funciona por USB a 115200; OTA no proporciona monitor remoto.
 LCD: girar navega, pulsar edita/confirma; parada local con confirmacion. RESET local
 solo con sensor fresco y <83 °C, queda parado. En la principal, CONFIG abre un menu
 sin titulo: Reloj RTC en el primer renglon, WiFi en el segundo y Tiempo a la
-izquierda del tercero. Volver queda a la derecha del tercer renglon y la version
-ocupa el cuarto, siempre visible. Temperatura y duracion se ajustan exclusivamente
+izquierda del tercero. La version corta (`v1.5.5`) queda a la derecha del tercer
+renglon y [Volver] en el cuarto. Temperatura y duracion se ajustan exclusivamente
 en la principal. CONFIG y todas las pantallas secundarias vuelven a la principal
 tras 5 s sin girar ni pulsar; descartan borradores sin guardar ni ejecutar acciones.
 La edicion de temperatura/horas en la propia principal conserva su timeout de 30 s.
 
 CONFIG > Tiempo elige Transcurrido (`Pas:HH:MM`, valor original), Cuenta regresiva
-(`Res:HH:MM`, redondeada hacia arriba al minuto) u Hora de fin (`Fin:H:MM`). El modo
-actual lleva un asterisco; pulsar una opcion aplica y guarda la preferencia en
+(`Res:HH:MM`, redondeada hacia arriba al minuto) u Hora de finalizacion (`Fin:H:MM`). El selector
+abre en el modo actual y el cursor subrayado marca la opcion, sin recortar el texto; pulsar una opcion aplica y guarda la preferencia en
 `horno/time-view`. Volver/timeout no guardan. No cambia fase, ajustes ni contador.
 La hora de fin usa RTC local mas el tiempo restante, solo EN MARCHA con RTC valido.
 Durante precalentamiento, parado, finalizado o falla muestra `--:--`; no se inventa

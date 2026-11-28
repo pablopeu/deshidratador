@@ -29,8 +29,9 @@ carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardwa
   interaccion / 200 ms reposo,
   foco fijo `>` y bloque parpadeante al editar. Temperatura/horas se editan solo
   en la principal (timeout de borrador 30 s). CONFIG sin titulo: Reloj RTC fila 1,
-  WiFi fila 2, Tiempo a la izquierda de fila 3 y Volver a la derecha; version desde
-  cfg::VERSION en fila 4, fija e informativa. Sin pagina Estado ni ajustes duplicados. Toda pantalla secundaria retorna a principal tras 5 s sin
+  WiFi fila 2, Tiempo a la izquierda de fila 3 y version corta v<cfg::VERSION>
+  alineada a la derecha de fila 3; [Volver] en fila 4. En el selector Tiempo usar
+  cursor LCD subrayado para preservar las 20 letras de Hora de finalizacion. Sin pagina Estado ni ajustes duplicados. Toda pantalla secundaria retorna a principal tras 5 s sin
   interaccion, cancelando borradores/confirmaciones sin acciones. No cerrar el AP
   por timeout de pantalla: mantiene sus 5 min independientes. Icono WiFi columna 19 (ultima, alineado a la derecha), CONFIG columnas 9..16.
   Reloj abajo a la derecha, H:MM 24 h sin cero inicial; fallas/RESET SENSOR legibles.

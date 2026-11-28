@@ -31,8 +31,8 @@ constexpr Field mainFields[] = {
     {2,  9,  8}  // CONFIG
 };
 constexpr Field wifiFields[] = {{3, 0, 11}, {3, 12, 8}};
-constexpr Field configFields[] = {{0, 0, 20}, {1, 0, 20}, {2, 0, 11}, {2, 12, 8}};
-constexpr Field timeModeFields[] = {{0, 0, 19}, {1, 0, 19}, {2, 0, 19}, {3, 0, 8}};
+constexpr Field configFields[] = {{0, 0, 20}, {1, 0, 20}, {2, 0, 11}, {3, 0, 8}};
+constexpr Field timeModeFields[] = {{0, 0, 20}, {1, 0, 20}, {2, 0, 20}, {3, 0, 8}};
 constexpr int CONFIG_ITEMS = 4;
 // Hora/minuto primero; despues fecha, guardar y volver.
 constexpr Field clockFields[] = {
@@ -399,18 +399,17 @@ void Display::render(const Snapshot& s)
         put(rows[0], 1, 19, s.rtcPresent ? "Reloj RTC" : "Reloj (sin RTC)");
         put(rows[1], 1, 19, "WiFi");
         put(rows[2], 1, 10, "Tiempo");
-        put(rows[2], 12, 8, "[Volver]");
-        snprintf(b, sizeof(b), "Version %s", cfg::VERSION);
-        put(rows[3], 0, 20, b);
+        snprintf(b, sizeof(b), "v%s", cfg::VERSION);
+        put(rows[2], 20 - strlen(b), strlen(b), b);
+        put(rows[3], 0, 8, "[Volver]");
         selected = configFields[focus];
     }
     else if (page == TimeMode)
     {
-        put(rows[0], 1, 18, "Transcurrido");
-        put(rows[1], 1, 18, "Cuenta regresiva");
-        put(rows[2], 1, 18, "Hora de fin");
+        put(rows[0], 0, 20, "Transcurrido");
+        put(rows[1], 0, 20, "Cuenta regresiva");
+        put(rows[2], 0, 20, "Hora de finalizacion");
         put(rows[3], 0, 8, "[Volver]");
-        rows[(unsigned)s.timeView < 3 ? (unsigned)s.timeView : 0][19] = '*';
         selected = timeModeFields[focus];
     }
     else if (page == Clock)
@@ -447,8 +446,10 @@ void Display::render(const Snapshot& s)
     }
     else if (page == Clock && focus < 5)
         markerCol = selected.col - 1;
-    rows[selected.row][markerCol] = '>';
+    if (page != TimeMode)
+        rows[selected.row][markerCol] = '>';
 
     writeChanges(rows);
-    updateCursor(false, editing, selected.col, selected.row);
+    // El nombre de finalizacion ocupa 20 columnas: subrayar, sin tapar letras.
+    updateCursor(page == TimeMode, editing, selected.col, selected.row);
 }
