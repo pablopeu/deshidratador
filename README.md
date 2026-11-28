@@ -120,7 +120,9 @@ se elimino su impresion serie. ZIP original verificado y prompt quedan solo loca
 Tag v1.5.0 identifica la primera migracion. La revision 1.5.1 permite recuperar
 tras reinicio software y excluye todo el tiempo de arranque del contador. No cambia
 layout, claves ni limites NVS; un registro valido a 33 C conserva ese valor.
-La imagen preparada 1.5.1 requiere carga explicita; la placa sigue con 1.5.0.
+La version 1.5.1 fue cargada por USB por orden del usuario, con ciclo activo en
+banco: se compararon antes/despues 33 C, 8 h, Preheat y contador cero, todos identicos.
+El restante recuperado fue 8 h; no se sumaron transferencia ni arranque.
 
 Antes de publicar: `make secrets` (requiere gitleaks oficial). Revisa archivos/indice,
 todos los blobs alcanzables y valores de claves locales, ademas del escaner general.

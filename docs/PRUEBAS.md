@@ -114,8 +114,9 @@ regresion. La afirmacion anterior de conservacion de todos los ajustes se corrig
 solo se verificaron esos valores de arranque y la reconexion WiFi/Telegram.
 
 Contexto confirmado: proyecto personal en banco, sin horno conectado. El usuario
-configura 33 C e inicia el ciclo en 1.5.0; no se reinicio, flasheo ni abrio el puerto
-USB durante esta revision, para no interrumpir su prueba.
+configura 33 C e inicia el ciclo en 1.5.0. Durante la preparacion inicial no se
+reinicio, flasheo ni abrio USB, para no interrumpir su prueba. La orden posterior
+de carga y su resultado fisico se registran abajo.
 
 - Corregida una incompatibilidad concreta de 1.5.0: ESP_RST_SW bloqueaba una fase
   activa, aunque ArduinoOTA utiliza ese reset al terminar una actualizacion.
@@ -136,8 +137,41 @@ USB durante esta revision, para no interrumpir su prueba.
 Validacion de 1.5.1: `make test` termino con 41 PASS; `make build` compilo para
 el FQBN fijado. Programa segun linker 1.273.319 bytes; aplicacion binaria 1.273.472 /
 1.966.080 bytes (64,77 % del slot). RAM estatica 55.696 bytes. No se cargo esta
-revision al ESP32; las pruebas de recuperacion nuevas son nativas, no fisicas.
+revision al ESP32 en esa etapa; la carga fisica posterior se registra en la seccion
+siguiente. El caso Running con tiempo distinto de cero sigue siendo nativo.
 OTA sigue limitado a reposo en esta revision: permitir una actualizacion activa
 requiere coordinar checkpoint y pausa de control antes de la transferencia, no
 basta con eliminar OtaGate. Esta revision modifica la recuperacion del registro,
 sin abrir una segunda via de actualizacion durante marcha.
+
+## Carga y recuperacion fisica 1.5.1 el 2026-11-28
+
+Por nueva orden expresa del usuario se reviso el estado y se cargo 1.5.1 por USB,
+con el ciclo de banco activo y sin horno conectado. No se envio PARAR ni se cambiaron
+setpoints para preparar la carga.
+
+- Revision previa: 41 PASS nativos, compilacion ESP32 y tabla/slot correctos; auditoria
+  de archivos, indice e historial completo sin secretos detectados.
+- Captura previa sin reset: CALENTANDO, sensor alrededor de 30.38 C; dos checkpoints
+  confirmaron `T=33 H=8 transcurrido=0 ms` en NVS.
+- Arduino CLI oficial y receta fijada del core. Se cambio solo la accion posterior
+  a `no-reset` para abrir primero el monitor y capturar el primer arranque con EN/RTS;
+  no se alteraron offsets, particiones, erase ni datos NVS. Esptool verifico hashes.
+  El flasher del core reutilizo referencias para bootloader/tabla sin cambios.
+- Banner HORNO v1.5.1. Fuente canonica 0, CALENTANDO, 33 C, 8 h, contador 0 ms.
+  Comparacion automatica del ultimo checkpoint previo con el registro restaurado:
+  fase, temperatura, horas y contador identicos. Restante mostrado por telemetria:
+  28.800.000 ms (8 h).
+- Claves presentes reportadas: cycle=1, record-debug=0, record=1. El canonico valido
+  tuvo prioridad y no se volvio a importar record. No se leyo el contenido del legado.
+- sensorOK=1, RTC=1, NVS=1, WDT=1; reconexion WiFi, Telegram polling HTTP 200 y envio
+  de aviso confirmado por HTTP. Salida solicitada OFF durante el lockout y ON despues
+  de 10 s con temperatura inferior al objetivo. No se midieron contactos fisicos.
+- Al final hubo una orden LOCAL posterior al arranque: `Action::Temp`, valor 32,
+  aceptada y persistida. Se mantuvo esa nueva edicion del usuario; no se forzo 33 C.
+- Logs completos privados en .local/ ignorado por Git. No se publicaron credenciales,
+  direcciones identificadoras del dispositivo ni capturas crudas.
+
+Este ensayo valida recuperacion de PRECALENTAMIENTO activo con contador cero. No
+valida todavia Running con tiempo distinto de cero ni un corte real de alimentacion;
+esos casos siguen cubiertos por pruebas nativas y pendientes de ensayo fisico.

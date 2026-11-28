@@ -6,7 +6,9 @@ Contexto confirmado por el usuario: proyecto personal en banco, sin horno real n
 conectados. No se conectara al horno hasta que el usuario este satisfecho con el firmware.
 Recordar este contexto y no repetir advertencias de desconectar un horno inexistente.
 Las protecciones del firmware siguen vigentes. El usuario prueba 33 C con ciclo activo:
-no interrumpir esa prueba ni flashear sin una orden de carga para la revision nueva.
+no interrumpir esa prueba sin orden de carga. El usuario autorizo y se ejecuto la carga
+USB 1.5.1 con fase activa: conservar fase/ajustes/contador y no ejecutar PARAR como
+preparacion de la actualizacion. Esa prueba de banco forma parte del flujo solicitado.
 
 Un solo controlador, un solo firmware. Debian headless, Arduino CLI oficial, Git,
 Makefile, Bash y tests C++ nativos. No PlatformIO, IDE, servidor, nube, CI remoto,
@@ -128,7 +130,9 @@ breve sincronizado de Horno.ino. Incrementar version en entregas de firmware.
 `make build` compila y verifica dos slots de 1966080 bytes y binario de aplicacion.
 FQBN `esp32:esp32:esp32:PartitionScheme=min_spiffs`; no Huge APP ni erase-all.
 `make test`, `make ports`, `make usb PORT=...`, `make ota HOST=...`, `make monitor PORT=...`,
-`make clean`. Upload solo por orden explicita, horno detenido. USB puerto explicito o
+`make clean`. Upload solo por orden explicita. En este banco sin horno, una orden
+de cargar con ciclo activo autoriza el reinicio conservando su registro; no aplicar
+una parada que destruya la fase que se quiere probar. USB puerto explicito o
 unico inequívoco; nunca arbitrario. OTA solo aplicacion, no merged.bin ni SPIFFS;
 sin fallback a USB ni parar ciclo. OTA_LOCAL_IP/PORT para conexion TCP de retorno.
 
