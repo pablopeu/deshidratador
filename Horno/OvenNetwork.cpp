@@ -1,0 +1,766 @@
+#include "OvenNetwork.h"
+#include "OtaGate.h"
+#include "TelegramPolicy.h"
+#include "StationRetry.h"
+#include <ArduinoOTA.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/ArduinoOTA
+#include <WiFi.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/WiFi
+#include <WiFiClientSecure.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/NetworkClientSecure
+#include <WiFiManager.h>  // https://github.com/tzapu/WiFiManager
+#include <HTTPClient.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/HTTPClient
+#include <ArduinoJson.h>  // https://github.com/bblanchon/ArduinoJson
+#include <AsyncTelegram2.h>  // https://github.com/cotestatnt/AsyncTelegram2
+#include <Preferences.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Preferences
+#include <atomic>  // C/C++ standard library (no Arduino library to install)
+#include <time.h>  // C/C++ standard library (no Arduino library to install)
+#include <string.h>  // C/C++ standard library
+#include <stdlib.h>  // C/C++ standard library (no Arduino library to install)
+
+namespace
+{
+// Colas entre nucleos. Los atomicos publican solo indicadores; la red no modifica Oven ni el
+// GPIO.
+QueueHandle_t commands = nullptr, replies = nullptr, notices = nullptr, portalRequests = nullptr;
+std::atomic<bool> connected{false}, ap{false}, botReady{false}, otaUpdating{false};
+std::atomic<unsigned> otaProgress{0};
+std::atomic<uint32_t> stationIP{0};
+std::atomic<int> disconnectReason{-1};
+OtaGate otaGate;
+
+// Teclado de respuesta de Telegram, no botones inline.
+constexpr char keyboard[] =
+    "{\"keyboard\":[[\"Estado\",\"Iniciar\",\"Detener\"],[\"Temp -1\",\"Temp +1\"],[\"Horas "
+    "-1\",\"Horas +1\"],[\"Ayuda\"]],\"resize_keyboard\":true}";
+// Construir texto de estado a partir de una copia recibida de control.
+String report(const Snapshot& s)
+{
+    char b[300], t[20];
+    if (s.sensorOK)
+        snprintf(t, sizeof(t), "%.1f C", s.actual);
+    else
+        snprintf(t, sizeof(t), "ERROR");
+    unsigned long m = s.elapsedMs / 60000u,
+                  remaining = (uint32_t)s.hours * 60u > m ? (uint32_t)s.hours * 60u - m : 0;
+    snprintf(b, sizeof(b),
+             "Estado: %s\nTemperatura: %s / %d C\nTiempo: %d h\nTranscurrido: "
+             "%02lu:%02lu\nRestante: %02lu:%02lu\nResistencia y ventilador: %s\nRTC: %s",
+             phaseName(s.phase), t, s.temp, s.hours, m / 60, m % 60, remaining / 60, remaining % 60,
+             s.relay ? "ON" : "OFF", s.rtcOK ? "OK" : "ERROR");
+    return String(b);
+}
+
+// Aceptar solo enteros positivos de hasta tres digitos; los limites se validan en Oven.
+bool parseInt(String v, int& n)
+{
+    v.trim();
+    if (!v.length() || v.length() > 3)
+        return false;
+    for (unsigned i = 0; i < v.length(); i++)
+        if (v[i] < '0' || v[i] > '9')
+            return false;
+    n = v.toInt();
+    return true;
+}
+
+// Aceptar ID numerico positivo del chat privado autorizado.
+int64_t parseID(const char* s)
+{
+    if (!s || !*s)
+        return 0;
+    for (const char* p = s; *p; p++)
+        if (*p < '0' || *p > '9')
+            return 0;
+    char* end = nullptr;
+    long long id = strtoll(s, &end, 10);
+    return end && !*end && id > 0 ? id : 0;
+}
+
+// Recepcion directa de Telegram Bot API. AsyncTelegram2 se conserva para
+// getMe/begin y envio. No ejecutar dos consumidores de getUpdates a la vez.
+// Las conexiones HTTPS se cierran al terminar cada consulta. Nunca registrar
+// la URL completa porque contiene el token secreto del bot.
+bool telegramQuery(const String& token, const char* method, const char* payload,
+                   JsonDocument& doc)
+{
+    WiFiClientSecure tls;
+    tls.setCACert(telegram_cert);
+    tls.setHandshakeTimeout(10);
+    tls.setTimeout(8000);
+
+    HTTPClient http;
+    http.setConnectTimeout(5000);
+    http.setTimeout(8000);
+    http.setReuse(false);
+    http.useHTTP10(true);
+
+    String url = String("https://api.telegram.org/bot") + token + "/" + method;
+    if (!http.begin(tls, url))
+    {
+        Serial.printf("[TG API] %s: no se pudo iniciar HTTPS\n", method);
+        return false;
+    }
+
+    http.addHeader("Content-Type", "application/json");
+    const int status = http.POST(String(payload));
+    if (status <= 0)
+    {
+        Serial.printf("[TG API] %s: transporte=%d (%s)\n", method, status,
+                      HTTPClient::errorToString(status).c_str());
+        http.end();
+        return false;
+    }
+
+    // Solo se solicita un mensaje por consulta. No imprimir el JSON recibido:
+    // puede contener datos privados. Mostrar errores de API sin el token.
+    const String body = http.getString();
+    http.end();
+    const DeserializationError error = deserializeJson(doc, body);
+    if (error)
+    {
+        Serial.printf("[TG API] %s HTTP=%d JSON=%s\n", method, status, error.c_str());
+        return false;
+    }
+    if (status != 200 || !(doc["ok"] | false))
+    {
+        String description = doc["description"] | "sin descripcion";
+        description.replace(token, "[oculto]");
+        Serial.printf("[TG API] %s HTTP=%d API=%d %s\n", method, status,
+                      doc["error_code"] | 0, description.c_str());
+        return false;
+    }
+    return true;
+}
+
+// ID de actualizacion y de usuarios en 64 bits. El chat configurado puede
+// superar UINT32_MAX. No convertir ninguno de estos campos con String::toInt.
+struct ReceivedMessage
+{
+    int64_t chatId = 0;
+    int64_t senderId = 0;
+    int64_t date = 0;
+    bool isText = false;
+    String text;
+};
+
+void telegramWebhookInfo(const String& token)
+{
+#if ARDUINOJSON_VERSION_MAJOR >= 7
+    JsonDocument doc;
+#else
+    DynamicJsonDocument doc(4096);
+#endif
+    if (telegramQuery(token, "getWebhookInfo", "{}", doc))
+    {
+        const char* url = doc["result"]["url"] | "";
+        Serial.printf("[TG API] webhook=%s pendientes=%d\n",
+                      *url ? "ACTIVO (impide polling)" : "NO",
+                      doc["result"]["pending_update_count"] | 0);
+    }
+}
+
+bool telegramPoll(const String& token, int64_t& offset, ReceivedMessage& out,
+                  bool& pollOK)
+{
+#if ARDUINOJSON_VERSION_MAJOR >= 7
+    JsonDocument doc;
+#else
+    DynamicJsonDocument doc(8192);
+#endif
+    char payload[160];
+    snprintf(payload, sizeof(payload),
+             "{\"offset\":%lld,\"limit\":1,\"timeout\":0,\"allowed_updates\":[\"message\"]}",
+             (long long)offset);
+    pollOK = telegramQuery(token, "getUpdates", payload, doc);
+    if (!pollOK)
+        return false;
+
+    JsonArrayConst updates = doc["result"].as<JsonArrayConst>();
+    if (updates.isNull())
+    {
+        Serial.println("[TG API] getUpdates: result no es un array");
+        pollOK = false;
+        return false;
+    }
+    if (!updates.size())
+        return false;
+
+    JsonObjectConst update = updates[0].as<JsonObjectConst>();
+    if (!update["update_id"].is<int64_t>())
+    {
+        Serial.println("[TG API] getUpdates: update_id invalido");
+        pollOK = false;
+        return false;
+    }
+    const int64_t updateId = update["update_id"].as<int64_t>();
+    // Reconocer la actualizacion en la proxima consulta, incluso si no es
+    // texto o no esta autorizada. Evitar atascarse en un mensaje no admitido.
+    offset = updateId + 1;
+    JsonObjectConst message = update["message"].as<JsonObjectConst>();
+    out.chatId = message["chat"]["id"].as<int64_t>();
+    out.senderId = message["from"]["id"].as<int64_t>();
+    out.date = message["date"].as<int64_t>();
+    const char* chatType = message["chat"]["type"] | "";
+    out.isText = message["text"].is<const char*>() && strcmp(chatType, "private") == 0;
+    if (out.isText)
+        out.text = message["text"].as<const char*>();
+    Serial.printf("[TG API] update=%lld siguiente=%lld\n", (long long)updateId,
+                  (long long)offset);
+    return true;
+}
+
+// Tarea FreeRTOS de red. Toda operacion potencialmente lenta queda fuera del loop de control.
+void task(void*)
+{
+    // NVS de red separada del registro termico. No imprimir el token del bot.
+    Preferences p;
+    const bool netStorageOK = p.begin("horno-net", false);
+    if (!netStorageOK)
+        Serial.println("[NET] ERROR: NVS de red no disponible");
+    String token = p.getString("token", "");
+    String idText = p.getString("chat", "");
+    int64_t owner = parseID(idText.c_str());
+    Serial.printf("[TG] Token=%s chat autorizado=%lld\n",
+                  token.length() ? "guardado" : "ausente", (long long)owner);
+    // Usar siempre la clave fija, incluso si existe una antigua clave aleatoria en NVS.
+    // No borrar las credenciales WiFi ni los datos de Telegram ya guardados.
+    Serial.println("Portal local Horno-Setup: clave configurada localmente");
+    // Portal AP no bloqueante respecto de la tarea de red; control termico independiente.
+    WiFiManager wm;
+    wm.setDebugOutput(false);
+    wm.setConfigPortalBlocking(false);
+    wm.setConnectTimeout(10);
+    wm.setSaveConnectTimeout(10);
+    wm.setShowInfoErase(false);
+    wm.setShowInfoUpdate(false);
+    const char* menu[] = {"wifi", "param", "exit"};
+    wm.setMenu(menu, 3);
+    // WiFiManager registers upload routes even if its Update button is hidden.
+    // Register deny handlers FIRST, before WiFiManager registers its own handlers.
+    wm.setWebServerCallback(
+        [&]()
+        {
+            auto deny = [&]()
+            {
+                wm.server->send(403, "text/plain", "Use ArduinoOTA on the local WiFi network.");
+            };
+            wm.server->on("/update", HTTP_ANY, deny);
+            wm.server->on("/u", HTTP_POST, deny,
+                          []()
+                          {
+                          });
+        });
+    // Configurar callbacks OTA. El LCD consulta indicadores atomicos; los callbacks no acceden al
+    // LCD ni al rele.
+    ArduinoOTA.setHostname(cfg::OTA_HOSTNAME);
+    ArduinoOTA.setPort(cfg::OTA_PORT);
+    ArduinoOTA.setPassword(cfg::OTA_PASSWORD);
+    ArduinoOTA.setRebootOnSuccess(true);
+    ArduinoOTA.onStart(
+        []()
+        {
+            otaProgress.store(0);
+            otaUpdating.store(true);
+            Serial.println("OTA: actualizando; salida bloqueada");
+        });
+    ArduinoOTA.onProgress(
+        [](unsigned int done, unsigned int total)
+        {
+            otaProgress.store(total ? (unsigned)((uint64_t)done * 100u / total) : 0u);
+        });
+    ArduinoOTA.onEnd(
+        []()
+        {
+            otaProgress.store(100);
+            Serial.println("OTA: finalizada; reiniciando");
+        });
+    ArduinoOTA.onError(
+        [](ota_error_t error)
+        {
+            Serial.printf("OTA: error %u\n", (unsigned)error);
+        });
+    bool otaStarted = false;
+    // Dejar de anunciar OTA cuando el ciclo esta activo, no hay WiFi o se abre el portal.
+    auto stopOTA = [&]()
+    {
+        if (otaStarted)
+        {
+            ArduinoOTA.end();
+            otaStarted = false;
+        }
+    };
+    // Campos adicionales del portal: token y chat autorizado.
+    WiFiManagerParameter tp("token", "Token Telegram (vacio = conservar)", "", 120,
+                            "type='password'");
+    WiFiManagerParameter ip("chat", "ID de TU usuario de Telegram (no del bot)", idText.c_str(), 24);
+    wm.addParameter(&tp);
+    wm.addParameter(&ip);
+    bool changed = false;
+    bool closeAfterSave = false;
+
+    // Los campos vacios conservan lo guardado. No sobrescribir credenciales con
+    // un formulario WiFi sin parametros ni imprimir el token por serie.
+    auto save = [&]() -> bool
+    {
+        String newToken = tp.getValue();
+        newToken.trim();
+        String newId = ip.getValue();
+        newId.trim();
+        if (!netStorageOK || (newToken.length() && newToken.indexOf(':') <= 0) ||
+            (newId.length() && !parseID(newId.c_str())))
+        {
+            Serial.println("[NET] ERROR: parametros Telegram invalidos o NVS no disponible");
+            return false;
+        }
+
+        bool ok = true;
+        if (newToken.length() && newToken != token)
+        {
+            if (p.putString("token", newToken) == newToken.length())
+            {
+                token = newToken;
+                changed = true;
+            }
+            else
+                ok = false;
+        }
+        if (newId.length() && newId != idText)
+        {
+            if (p.putString("chat", newId) == newId.length())
+            {
+                idText = newId;
+                owner = parseID(idText.c_str());
+                changed = true;
+            }
+            else
+                ok = false;
+        }
+        Serial.printf("[NET] Telegram: token=%s chat=%s NVS=%s\n",
+                      token.length() ? "guardado" : "no configurado",
+                      owner ? "guardado" : "no configurado", ok ? "OK" : "ERROR");
+        return ok;
+    };
+    // Al guardar solo Telegram, cerrar el portal si ya hay WiFi. Si aun no hay
+    // red, conservar el AP para poder configurar el SSID. Cerrar fuera del callback HTTP.
+    wm.setSaveParamsCallback([&]() { closeAfterSave = save(); });
+    wm.setSaveConfigCallback([&]() { closeAfterSave = save(); });
+    // Iniciar con credenciales guardadas. No abrir un AP automaticamente.
+    WiFi.onEvent([](arduino_event_id_t event, arduino_event_info_t info)
+    {
+        if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED)
+            disconnectReason.store(info.wifi_sta_disconnected.reason);
+    });
+    auto startStation = [&]()
+    {
+        // Solo se usa fuera del portal: no modificar SSID/clave ni borrar NVS.
+        WiFi.mode(WIFI_STA);
+        WiFi.setAutoReconnect(true);
+        WiFi.setSleep(false);
+        WiFi.begin();
+    };
+    startStation();
+    StationRetry stationRetry(cfg::WIFI_RETRY_MS, millis());
+    Serial.println("[NET] STA permanente; reconexion automatica y reintento cada 30 s");
+    configTime(0, 0, "pool.ntp.org", "time.google.com");
+    // Validar TLS con CA de AsyncTelegram2; requiere hora del sistema valida.
+    WiFiClientSecure client;
+    client.setCACert(telegram_cert);
+    client.setHandshakeTimeout(5);
+    client.setTimeout(3000);
+    AsyncTelegram2* bot = nullptr;
+    String liveToken;
+    uint32_t nextTry = 0, portalStart = 0, seq = 0;
+    bool wasConnected = false, wasInAP = false;
+    int64_t updateOffset = 0;
+    uint32_t lastPoll = 0, lastPollLog = 0;
+    constexpr uint32_t POLL_MS = 2000;
+    Notice waiting{};
+    bool hasNotice = false;
+    uint32_t lastNoticeTry = 0;
+    unsigned noticeAttempts = 0;
+
+    // Un cliente TLS independiente evita mezclar respuestas de sendMessage
+    // con las de getUpdates, ahora consultadas directamente por HTTPS.
+    // wait=true solicita una respuesta HTTP de Telegram, no solo el envio TCP.
+    // Se usa tambien para los avisos: no reintentar indefinidamente.
+    auto sendReply = [&](const char* message, bool withKeyboard = true) -> bool
+    {
+        WiFiClientSecure txClient;
+        txClient.setCACert(telegram_cert);
+        txClient.setHandshakeTimeout(5);
+        txClient.setTimeout(3000);
+        AsyncTelegram2 tx(txClient);
+        tx.setTelegramToken(liveToken.c_str());
+        tx.setFormattingStyle(0);
+        TBMessage recipient{};
+        recipient.chatId = owner;
+        char keys[sizeof(keyboard)];
+        memcpy(keys, keyboard, sizeof(keyboard));
+        bool ok = tx.sendMessage(recipient, message, withKeyboard ? keys : nullptr, true);
+        txClient.stop();
+        Serial.printf("[TG TX] %s (respuesta HTTP)\n", ok ? "OK" : "ERROR");
+        return ok;
+    };
+    // Destruir instancia anterior antes de reconectar o cambiar credenciales.
+    auto disconnectBot = [&]()
+    {
+        botReady.store(false);
+        if (bot)
+        {
+            delete bot;
+            bot = nullptr;
+        }
+        client.stop();
+    };
+    // Ciclo de red: portal, OTA, reconexion, mensajes y avisos. La tarea de control sigue
+    // ejecutandose.
+    for (;;)
+    {
+        uint32_t now = millis();
+        bool request;
+        // El AP solo se activa por una solicitud local encolada desde el LCD.
+        if (xQueueReceive(portalRequests, &request, 0) == pdTRUE)
+        {
+            if (request && !wm.getConfigPortalActive())
+            {
+                stopOTA();
+                disconnectBot();
+                // No volver a mostrar un token previamente ingresado.
+                tp.setValue("", 120);
+                ip.setValue(idText.c_str(), 24);
+                closeAfterSave = false;
+                wm.startConfigPortal("Horno-Setup", cfg::AP_PASSWORD);
+                portalStart = millis();
+            }
+            else if (!request && wm.getConfigPortalActive())
+                wm.stopConfigPortal();
+        }
+        if (wm.getConfigPortalActive())
+        {
+            const bool wifiSaved = wm.process();
+            // WiFiManager normalmente cierra el AP al conectar. Si la version
+            // instalada lo mantiene abierto, cerrar explicitamente tras el guardado.
+            if (wm.getConfigPortalActive() &&
+                (wifiSaved || (closeAfterSave && WiFi.status() == WL_CONNECTED) ||
+                 millis() - portalStart >= cfg::PORTAL_MS))
+                wm.stopConfigPortal();
+            closeAfterSave = false;
+        }
+        bool inAP = wm.getConfigPortalActive();
+        ap.store(inAP);
+        // WiFiManager puede alterar el modo STA y el auto-reconnect. Restablecer
+        // ambos al salir del portal, sin interrumpir una conexion que ya funciona.
+        if (wasInAP && !inAP)
+        {
+            WiFi.mode(WIFI_STA);
+            WiFi.setAutoReconnect(true);
+            WiFi.setSleep(false);
+            Serial.println("[NET] Portal cerrado; STA permanente");
+        }
+        const IPAddress address = WiFi.localIP();
+        const uint32_t packed = (uint32_t(address[0]) << 24) | (uint32_t(address[1]) << 16) |
+                                (uint32_t(address[2]) << 8) | uint32_t(address[3]);
+        bool online = WiFi.status() == WL_CONNECTED && packed != 0;
+        stationIP.store(online ? packed : 0);
+        connected.store(online);
+        const int reason = disconnectReason.exchange(-1);
+        if (reason >= 0)
+            Serial.printf("[NET] STA desconectada; motivo ESP32=%d estado=%d\n",
+                          reason, (int)WiFi.status());
+        if (online && !wasConnected)
+            Serial.printf("[NET] WiFi conectado: %s\n", address.toString().c_str());
+        else if (!online && wasConnected)
+            Serial.printf("[NET] WiFi sin IP; estado=%d\n", (int)WiFi.status());
+        // No hay dependencia del estado termico. Dar tiempo al DHCP y al
+        // auto-reconnect antes de reiniciar un intento con las credenciales guardadas.
+        if (stationRetry.due(millis(), online, inAP))
+        {
+            Serial.printf("[NET] Reintento STA; estado=%d modo=%d\n",
+                          (int)WiFi.status(), (int)WiFi.getMode());
+            startStation();
+        }
+        wasInAP = inAP;
+        // No OTA in AP mode or while the control task owns the live-cycle lock.
+        // Reserve before handle(): it may receive the whole firmware before returning.
+        if (online && !inAP && otaGate.takeOta())
+        {
+            if (!otaStarted)
+            {
+                ArduinoOTA.begin();
+                otaStarted = true;
+                Serial.printf("OTA: %s.local (%s), puerto %u\n", cfg::OTA_HOSTNAME,
+                              WiFi.localIP().toString().c_str(), cfg::OTA_PORT);
+            }
+            ArduinoOTA.handle();
+            // Success normally reboots before returning. On failure, the old app continues.
+            otaUpdating.store(false);
+            otaGate.giveOta();
+        }
+        else
+        {
+            stopOTA();
+        }
+        // Reconectar usando la configuracion recien guardada.
+        if (changed)
+        {
+            disconnectBot();
+            updateOffset = 0;
+            changed = false;
+            nextTry = millis();
+        }
+        if (!online || inAP || !owner || !token.length())
+        {
+            if (bot)
+                disconnectBot();
+        }
+        if (online && !wasConnected)
+            configTime(0, 0, "pool.ntp.org", "time.google.com");
+        wasConnected = online;
+        // El bot necesita WiFi, chat, token y hora valida.
+        if (online && !inAP && owner && token.length() && time(nullptr) > 1700000000)
+        {
+            // Reintentar conexion con intervalo de 15 s si falla begin().
+            if (!bot && (int32_t)(now - nextTry) >= 0)
+            {
+                liveToken = token;
+                bot = new AsyncTelegram2(client);
+                bot->setTelegramToken(liveToken.c_str());
+                bot->setUpdateTime(1000);
+                bot->setFormattingStyle(0);
+                if (bot->begin())
+                {
+                    botReady.store(true);
+                    Serial.printf("[TG] Bot @%s conectado; chat autorizado=%lld UTC=%lld\n",
+                                  bot->getBotName(), (long long)owner, (long long)time(nullptr));
+                    // begin solo identifica el bot; no utilizar su socket para polling.
+                    client.stop();
+                    telegramWebhookInfo(liveToken);
+                    lastPoll = millis() - POLL_MS;
+                    lastPollLog = millis() - 10000u;
+                }
+                else
+                {
+                    Serial.println("[TG] ERROR begin(): revisar token, TLS y hora UTC");
+                    disconnectBot();
+                    nextTry = millis() + 15000;
+                }
+            }
+            if (bot)
+            {
+                ReceivedMessage msg;
+                bool received = false;
+                if (millis() - lastPoll >= POLL_MS)
+                {
+                    lastPoll = millis();
+                    bool pollOK = false;
+                    received = telegramPoll(liveToken, updateOffset, msg, pollOK);
+                    if (pollOK && !received && millis() - lastPollLog >= 10000u)
+                    {
+                        Serial.println("[TG POLL] HTTP 200 OK; sin mensajes pendientes");
+                        lastPollLog = millis();
+                    }
+                }
+                if (received)
+                {
+                    // Filtrar por tipo de mensaje, chat y remitente. No aceptar ordenes de otros
+                    // usuarios.
+                    Serial.printf("[TG RX] tipo=%d chat=%lld remitente=%lld autorizado=%lld edad=%lld s\n",
+                                  (int)msg.isText, (long long)msg.chatId,
+                                  (long long)msg.senderId, (long long)owner,
+                                  (long long)time(nullptr) - (long long)msg.date);
+                    if (msg.isText &&
+                        telegramAuthorized(owner, msg.chatId, msg.senderId))
+                    {
+                        String text = msg.text;
+                        text.trim();
+                        // Descartar mensajes antiguos para evitar ejecutar comandos acumulados
+                        // tras una desconexion.
+                        if (telegramFresh((int64_t)time(nullptr), (int64_t)msg.date))
+                        {
+                            // Traducir texto a Action; no aplicar cambios en este nucleo.
+                            Command c{Action::Status, 0, ++seq, millis()};
+                            bool known = true;
+                            if (text == "Iniciar" || text == "/iniciar")
+                                c.action = Action::Start;
+                            else if (text == "Detener" || text == "/detener")
+                                c.action = Action::Stop;
+                            else if (text == "Temp +1" || text == "Temp -1")
+                            {
+                                c.action = Action::TempDelta;
+                                c.value = text.endsWith("+1") ? 1 : -1;
+                            }
+                            else if (text == "Horas +1" || text == "Horas -1")
+                            {
+                                c.action = Action::HoursDelta;
+                                c.value = text.endsWith("+1") ? 1 : -1;
+                            }
+                            else if (text.startsWith("/temp "))
+                            {
+                                c.action = Action::Temp;
+                                known = parseInt(text.substring(6), c.value);
+                            }
+                            else if (text.startsWith("/time "))
+                            {
+                                c.action = Action::Hours;
+                                known = parseInt(text.substring(6), c.value);
+                            }
+                            else if (text != "Estado" && text != "/estado" && text != "/start")
+                                known = false;
+                            if (!known)
+                                {
+                                String help = "Comandos: /temp 60 (" + String(cfg::MIN_TEMP) +
+                                              "-80 C), /time 8 (1-99 h), /estado, /iniciar, "
+                                              "/detener. /start muestra el teclado. "
+                                              "Los errores se reconocen localmente.";
+                                sendReply(help.c_str());
+                            }
+                            // Esperar respuesta correlacionada por id hasta 2 s; no reenviar
+                            // automaticamente.
+                            else if (xQueueSend(commands, &c, 0) == pdTRUE)
+                            {
+                                Reply r;
+                                bool got = false;
+                                uint32_t started = millis();
+                                while (millis() - started < 2000)
+                                {
+                                    if (xQueueReceive(replies, &r, pdMS_TO_TICKS(50)) == pdTRUE &&
+                                        r.id == c.id)
+                                    {
+                                        got = true;
+                                        break;
+                                    }
+                                }
+                                if (got)
+                                {
+                                    String out =
+                                        r.ok ? String("") : String("Operacion rechazada.\n");
+                                    if (cfg::DEBUG_BENCH && c.action == Action::Start)
+                                        out += cfg::HEAT_ENABLED ? "Modo DEBUG: prueba de rele, sin carga de red.\n"
+                                                                 : "Modo DEBUG: rele inhibido.\n";
+                                    out += report(r.state);
+                                    Serial.printf("[TG CMD] accion=%d aceptada=%d\n", (int)c.action, r.ok);
+                                    sendReply(out.c_str());
+                                }
+                                else
+                                    sendReply("Sin respuesta del controlador. Consultar Estado "
+                                              "antes de repetir.");
+                            }
+                            else
+                                sendReply("Controlador ocupado. Consultar Estado.");
+                        }
+                        else
+                        {
+                            Serial.println("[TG RX] RECHAZADO: fecha fuera de ventana; revisar NTP/RTC");
+                            // No ejecutar ninguna orden antigua ni con reloj desfasado.
+                            sendReply("Mensaje fuera de la ventana de tiempo. Reenviar /estado. "
+                                      "Revisar hora del ESP32 si persiste.", false);
+                        }
+                    }
+                    else
+                        Serial.println("[TG RX] IGNORADO: tipo no admitido o chat/remitente no autorizado");
+                }
+                // Avisos en RAM: hasta tres intentos, separados por 15 s, sin
+                // interferir con el socket de recepcion. No repetir sin limite.
+                if (!hasNotice)
+                {
+                    hasNotice = xQueueReceive(notices, &waiting, 0) == pdTRUE;
+                    noticeAttempts = 0;
+                }
+                if (hasNotice && millis() - lastNoticeTry >= 15000)
+                {
+                    lastNoticeTry = millis();
+                    ++noticeAttempts;
+                    if (sendReply(waiting.text, false))
+                        hasNotice = false;
+                    else if (noticeAttempts >= 3)
+                    {
+                        Serial.println("[TG] Aviso descartado tras 3 intentos sin confirmacion");
+                        hasNotice = false;
+                    }
+                }
+            }
+        }
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+}
+}  // namespace
+// Crear colas y lanzar tarea de red fijada al nucleo 0.
+void networkBegin()
+{
+    commands = xQueueCreate(8, sizeof(Command));
+    replies = xQueueCreate(8, sizeof(Reply));
+    notices = xQueueCreate(24, sizeof(Notice));
+    portalRequests = xQueueCreate(1, sizeof(bool));
+    if (commands && replies && notices && portalRequests)
+        xTaskCreatePinnedToCore(task, "horno-net", 12288, nullptr, 1, nullptr, 0);
+}
+
+bool networkRead(Command& c)
+{
+    return commands && xQueueReceive(commands, &c, 0) == pdTRUE;
+}
+
+void networkReply(const Reply& r)
+{
+    if (replies)
+        xQueueSend(replies, &r, 0);
+}
+
+// Cola acotada: al llenarse, descartar el aviso mas antiguo para conservar el nuevo.
+void networkNotice(const char* s)
+{
+    if (!notices)
+        return;
+    Notice n{};
+    snprintf(n.text, sizeof(n.text), "%s", s);
+    if (xQueueSend(notices, &n, 0) != pdTRUE)
+    {
+        Notice dropped;
+        xQueueReceive(notices, &dropped, 0);
+        xQueueSend(notices, &n, 0);
+    }
+}
+
+void networkPortal(bool on)
+{
+    if (portalRequests)
+        xQueueOverwrite(portalRequests, &on);
+}
+
+bool networkConnected()
+{
+    return connected.load();
+}
+
+uint32_t networkStationIP()
+{
+    return stationIP.load();
+}
+
+bool networkAP()
+{
+    return ap.load();
+}
+
+bool networkBotReady()
+{
+    return botReady.load();
+}
+
+// Interfaz del bloqueo OTA: reserva desde control antes de iniciar el horno.
+bool networkReserveStart()
+{
+    return otaGate.takeControl();
+}
+
+void networkReleaseStart()
+{
+    otaGate.giveControl();
+}
+
+bool networkOTAUpdating()
+{
+    return otaUpdating.load();
+}
+unsigned networkOTAProgress()
+{
+    return otaProgress.load();
+}

@@ -1,0 +1,443 @@
+// Horno de deshidratacion ESP32 - v1.4.8 DEBUG
+// Firmware de banco: rele habilitado, temperatura minima 20 C.
+
+#include <Arduino.h>  // https://github.com/espressif/arduino-esp32
+#include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
+#include <OneWire.h>  // https://github.com/PaulStoffregen/OneWire
+#include <DallasTemperature.h>  // https://github.com/milesburton/Arduino-Temperature-Control-Library
+#include <RTClib.h>  // https://github.com/adafruit/RTClib
+#include <Preferences.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Preferences
+#include <esp_task_wdt.h>  // https://github.com/espressif/esp-idf
+#include <esp_system.h>  // https://github.com/espressif/esp-idf
+#include <stdlib.h>  // C/C++ standard library (no Arduino library to install)
+#include <sys/time.h>  // C/C++ standard library (no Arduino library to install)
+#include <time.h>  // C/C++ standard library (no Arduino library to install)
+#include "Config.h"
+#include "Oven.h"
+#include "Display.h"
+#include "Input.h"
+#include "OvenNetwork.h"
+
+// Instancias de hardware y controlador. Solo setup()/loop() modifican Oven.
+Oven oven;
+Display display;
+RTC_DS3231 rtc;
+Preferences storage;
+OneWire ow(cfg::ONE_WIRE);
+DallasTemperature ds(&ow);
+// Indicadores de salud; distinguir RTC ausente, hora invalida, NVS y watchdog.
+bool rtcPresent = false, rtcOK = false, storageOK = false, watchdogOK = false, conversion = false;
+// Marcas de tiempo monotono en ms, excepto lastStamp/outageApprox (segundos RTC).
+uint32_t conversionStart = 0, lastRequest = 0, lastSave = 0, lastRTC = 0, lastStamp = 0,
+         outageApprox = 0;
+Phase announced = Phase::Idle;
+bool physicalRelay = false;
+
+// Diagnostico de la tarea de entradas: la cola publica una copia de sus contadores.
+uint32_t debugLast = 0;
+InputStats debugStats{};
+
+void debugReport(uint32_t now)
+{
+    if (!cfg::DEBUG_BENCH || now - debugLast < 2000)
+        return;
+
+    debugLast = now;
+    inputStats(debugStats);
+    Serial.printf("[UI] A=%d B=%d SW=%d | derecha=%lu izquierda=%lu taps=%lu perdidos=%lu | pausa_max=%lu us\n",
+                  debugStats.a, debugStats.b, debugStats.sw,
+                  (unsigned long)debugStats.right, (unsigned long)debugStats.left,
+                  (unsigned long)debugStats.taps, (unsigned long)debugStats.dropped,
+                  (unsigned long)debugStats.maxGapUs);
+    Serial.printf("[ESTADO] %s sensorOK=%d RTC=%d NVS=%d WDT=%d WiFi=%d\n",
+                  phaseName(oven.phase), oven.sensorOK, rtcOK, storageOK,
+                  watchdogOK, networkConnected());
+}
+
+// Unico punto de conmutacion durante el funcionamiento. La demanda logica no basta: NVS, watchdog
+// y sensor deben estar sanos.
+void applyRelay()
+{
+    bool on = cfg::HEAT_ENABLED && active(oven.phase) && oven.relay && storageOK &&
+              watchdogOK && oven.fresh(millis()) && !networkOTAUpdating();
+    if (on != physicalRelay)
+    {
+        digitalWrite(cfg::RELAY, on ? (cfg::RELAY_ACTIVE_LOW ? LOW : HIGH)
+                                    : (cfg::RELAY_ACTIVE_LOW ? HIGH : LOW));
+        physicalRelay = on;
+        if (cfg::DEBUG_BENCH)
+            Serial.printf("[RELE] %s real=%.2f C objetivo=%d C\n",
+                          on ? "ON" : "OFF", oven.actual, oven.temp);
+    }
+}
+
+// Copia del estado para LCD y cola de respuestas. No se comparte Oven entre nucleos.
+Snapshot snapshot()
+{
+    return {oven.temp,     oven.hours,    oven.actual, oven.elapsedMs, oven.phase,
+            physicalRelay, oven.sensorOK, rtcOK,       outageApprox};
+}
+
+// Consultar el RTC una vez por segundo. Sincronizar con la hora del sistema cuando es valida; el
+// RTC no mide el tiempo efectivo del ciclo.
+void rtcService(uint32_t now)
+{
+    if (!rtcPresent || now - lastRTC < 1000)
+        return;
+    lastRTC = now;
+    DateTime d = rtc.now();
+    rtcOK = !rtc.lostPower() && d.isValid() && d.year() >= 2024 && d.year() < 2099;
+    if (rtcOK)
+        lastStamp = d.unixtime();
+    else
+        lastStamp = 0;
+    // Si NTP corrige el reloj del sistema, actualizar tambien el DS3231.
+    time_t sys = time(nullptr);
+    if (sys >= 1704067200LL && sys < 4070908800LL &&
+        (!rtcOK || llabs((long long)sys - lastStamp) > 5))
+    {
+        rtc.adjust(DateTime((uint32_t)sys));
+        lastStamp = (uint32_t)sys;
+        rtcOK = true;
+    }
+}
+
+// Guardar el registro completo con checksum. Si falla la escritura, inhibir la salida y registrar
+// falla logica.
+bool persist(uint32_t now)
+{
+    if (!storageOK)
+        return false;
+    Record r = oven.record(lastStamp);
+    if (storage.putBytes(cycleRecordKey(cfg::DEBUG_BENCH), &r, sizeof(r)) != sizeof(r))
+    {
+        storageOK = false;
+        oven.fail(Phase::StorageFault, now);
+        applyRelay();
+        return false;
+    }
+    oven.dirty = false;
+    lastSave = now;
+    if (cfg::DEBUG_BENCH)
+        Serial.printf("[NVS] Guardado %s T=%d H=%d transcurrido=%lu ms\n",
+                      phaseName(oven.phase), oven.temp, oven.hours, (unsigned long)oven.elapsedMs);
+    return true;
+}
+
+// Conciliar estado logico, persistencia, salida fisica y bloqueo OTA. Orden critico: primero
+// apagar, luego persistir, luego permitir ON.
+void reconcile(uint32_t now)
+{  // OFF immediately; ON only after durable transition.
+    if (!oven.relay)
+        applyRelay();
+    if (oven.dirty || (active(oven.phase) && now - lastSave >= cfg::SAVE_MS))
+        persist(now);
+    applyRelay();
+    if (!active(oven.phase) && !physicalRelay)
+        networkReleaseStart();
+    // Notificar solo transiciones, no en cada vuelta del loop.
+    if (announced != oven.phase)
+    {
+        announced = oven.phase;
+        char b[100];
+        snprintf(b, sizeof(b), "Horno: %s", phaseName(announced));
+        networkNotice(b);
+        Serial.println(b);
+    }
+}
+
+// Conversion DS18B20 no bloqueante. A 12 bits se esperan 800 ms antes de leer; el loop sigue
+// atendiendo el control.
+void sensorService(uint32_t now)
+{
+    if (conversion && now - conversionStart >= cfg::SENSOR_CONVERSION_MS)
+    {
+        conversion = false;
+        float t = ds.getTempCByIndex(0);
+        if (cfg::DEBUG_BENCH)
+            Serial.printf("[DS] t=%.2f C espera=%lu ms\n", t,
+                          (unsigned long)(now - conversionStart));
+        Phase previousPhase = oven.phase;
+        oven.sample(t, millis());
+        if (cfg::DEBUG_BENCH && oven.phase != previousPhase && fault(oven.phase))
+            Serial.printf("[FALLA NUEVA] %s, lectura=%.2f C\n", phaseName(oven.phase), t);
+        if (!oven.relay)
+            applyRelay();
+    }
+
+    // Solicitar la proxima conversion solo cuando la anterior haya terminado.
+    if (!conversion && now - lastRequest >= cfg::SENSOR_PERIOD_MS)
+    {
+        ds.requestTemperatures();
+        conversion = true;
+        conversionStart = millis();
+        lastRequest = now;
+    }
+}
+
+// Entrada comun para las acciones locales y remotas. Se validan contra el mismo controlador y se
+// persiste cualquier cambio.
+bool execute(Action a, int v)
+{
+    uint32_t now = millis();
+    oven.tick(now);
+    bool ok = false;
+    if (networkOTAUpdating() && a != Action::Status && a != Action::Stop)
+    {
+        reconcile(now);
+        return false;
+    }
+    switch (a)
+    {
+        case Action::Status:
+            ok = true;
+            break;
+        // Reservar el bloqueo antes de iniciar para excluir una transferencia OTA concurrente.
+        case Action::Start:
+            ok = cfg::HEAT_ENABLED && storageOK && watchdogOK && !active(oven.phase) && !fault(oven.phase) &&
+                 networkReserveStart() && oven.start(now);
+            break;
+        case Action::Stop:
+            ok = oven.stop(now);
+            break;
+        case Action::Acknowledge:
+            ok = oven.acknowledge(now);
+            if (cfg::DEBUG_BENCH)
+                Serial.printf("[RESET] aceptado=%d sensorFresco=%d temp=%.2f C\n",
+                              ok, oven.fresh(now), oven.actual);
+            break;
+        case Action::Temp:
+            ok = oven.setTemp(v, now);
+            break;
+        case Action::Hours:
+            ok = oven.setHours(v, now);
+            break;
+        case Action::TempDelta:
+            ok = oven.setTemp(oven.temp + v, now);
+            break;
+        case Action::HoursDelta:
+            ok = oven.setHours(oven.hours + v, now);
+            break;
+        case Action::PortalOn:
+            networkPortal(true);
+            ok = true;
+            break;
+        case Action::PortalOff:
+            networkPortal(false);
+            ok = true;
+            break;
+    }
+    reconcile(now);
+    return ok && (storageOK || a == Action::Status || a == Action::Stop || a == Action::PortalOn ||
+                  a == Action::PortalOff);
+}
+
+// Arranque: salida segura, buses, watchdog, RTC, recuperacion NVS, sensor, interfaz y red.
+void setup()
+{
+    // Fijar nivel OFF antes de configurar el GPIO como salida. El hardware debe asegurar OFF
+    // tambien durante reset.
+    digitalWrite(cfg::RELAY, cfg::RELAY_ACTIVE_LOW ? HIGH : LOW);
+    pinMode(cfg::RELAY, OUTPUT);
+    Serial.begin(115200);
+    if (cfg::DEBUG_BENCH)
+    {
+        delay(300);
+        Serial.println("\n=== HORNO v1.4.8 DEBUG - PRUEBA DE RELE ===");
+        Serial.printf("SDA=%d SCL=%d ENC=%d/%d/%d DS=%d RELAY=%d RED=%d STEPS=%d\n",
+                      cfg::SDA_PIN, cfg::SCL_PIN, cfg::ENC_A, cfg::ENC_B,
+                      cfg::ENC_SW, cfg::ONE_WIRE, cfg::RELAY, cfg::DEBUG_NETWORK,
+                      cfg::ENC_STEPS);
+        Serial.printf("[BANCO] rele=%s rango=%d-%d C; SIN CARGA DE RED\n",
+                      cfg::HEAT_ENABLED ? "HABILITADO" : "INHIBIDO",
+                      cfg::MIN_TEMP, cfg::MAX_TEMP);
+    }
+    Wire.begin(cfg::SDA_PIN, cfg::SCL_PIN);
+    Wire.setTimeOut(50);
+    // Arduino ESP32 core 3.x (IDF 5). Subscribe this control task, not network task.
+    esp_task_wdt_config_t wc{};
+    wc.timeout_ms = 5000;
+    wc.idle_core_mask = 0;
+    wc.trigger_panic = true;
+    if (esp_task_wdt_status(nullptr) != ESP_OK)
+    {
+        esp_err_t e = esp_task_wdt_init(&wc);
+        if (e == ESP_ERR_INVALID_STATE)
+            esp_task_wdt_reconfigure(&wc);
+        esp_task_wdt_add(nullptr);
+    }
+    watchdogOK = esp_task_wdt_status(nullptr) == ESP_OK;
+    // El RTC puede establecer la hora del sistema antes de conectar WiFi/TLS.
+    rtcPresent = rtc.begin();
+    if (rtcPresent)
+    {
+        DateTime d = rtc.now();
+        rtcOK = !rtc.lostPower() && d.isValid() && d.year() >= 2024 && d.year() < 2099;
+        if (rtcOK)
+        {
+            lastStamp = d.unixtime();
+            timeval tv{(time_t)lastStamp, 0};
+            settimeofday(&tv, nullptr);
+        }
+    }
+
+    uint32_t now = millis();
+    oven.begin(now);
+    // Leer registro persistido. Un registro ausente usa defaults; uno corrupto provoca falla, no
+    // inicio automatico.
+    storageOK = storage.begin("horno", false);
+    bool resumed = false;
+    if (storageOK)
+    {
+        const char* key = cycleRecordKey(cfg::DEBUG_BENCH);
+        size_t len = storage.getBytesLength(key);
+        bool importLegacy = false;
+        if (!len && cfg::DEBUG_BENCH)
+        {
+            // v1.4.7 y anteriores no guardaban el ciclo de banco. Solo importar
+            // valores persistidos de produccion, sin retomar una marcha antigua.
+            key = cycleRecordKey(false);
+            len = storage.getBytesLength(key);
+            importLegacy = len != 0;
+        }
+        if (len)
+        {
+            Record r{};
+            int minTemp = importLegacy ? cfg::PROD_MIN_TEMP : cfg::MIN_TEMP;
+            if (len == sizeof(r) && storage.getBytes(key, &r, sizeof(r)) == sizeof(r) &&
+                validRecord(r, minTemp))
+            {
+                if (importLegacy)
+                    r = initialBenchRecord(r);
+                oven.restore(r, now);
+                if (importLegacy)
+                    oven.dirty = true;
+                resumed = active(oven.phase);
+                Serial.printf("[NVS] Restaurado %s T=%d H=%d transcurrido=%lu ms%s\n",
+                              phaseName(oven.phase), oven.temp, oven.hours,
+                              (unsigned long)oven.elapsedMs,
+                              importLegacy ? " (ajustes previos de produccion)" : "");
+                if (resumed && lastStamp && r.rtcStamp && lastStamp >= r.rtcStamp)
+                    outageApprox = lastStamp - r.rtcStamp;
+            }
+            else
+            {
+                storageOK = false;
+                oven.fail(Phase::StorageFault, now);
+            }
+        }
+        else
+        {
+            oven.dirty = true;
+        }
+    }
+    else
+        oven.fail(Phase::StorageFault, now);
+    // Recuperar tras corte o reset externo; no reactivar tras watchdog/panic/software inesperado.
+    esp_reset_reason_t reason = esp_reset_reason();
+    Serial.printf("[BOOT] Motivo reset=%d\n", (int)reason);
+    if (!watchdogOK || (resumed && reason != ESP_RST_POWERON && reason != ESP_RST_BROWNOUT &&
+                        reason != ESP_RST_EXT))
+    {
+        oven.fail(Phase::SystemFault, now);
+        resumed = false;
+    }
+
+    // Iniciar la primera conversion sin esperar bloqueando el loop.
+    ds.begin();
+    if (cfg::DEBUG_BENCH)
+    {
+        Serial.printf("[DS] Dispositivos: %u\n", (unsigned)ds.getDeviceCount());
+        DeviceAddress address;
+        if (ds.getAddress(address, 0))
+        {
+            Serial.print("[DS] ROM: ");
+            for (int i = 0; i < 8; ++i)
+                Serial.printf("%02X ", address[i]);
+            Serial.println();
+        }
+    }
+    ds.setResolution(12);
+    ds.setWaitForConversion(false);
+    ds.requestTemperatures();
+    conversion = true;
+    conversionStart = millis();
+    lastRequest = conversionStart;
+    // Configurar entradas de usuario. La pulsacion emite una accion, no toca el rele.
+    display.begin();
+    // La tarea de entrada tiene prioridad superior al loop, y no toca LCD, NVS ni red.
+    // El loop conserva la propiedad exclusiva de Oven y Display.
+    if (!inputBegin())
+    {
+        Serial.println("[UI] ERROR: no se pudo iniciar la tarea de entradas");
+        oven.fail(Phase::SystemFault, millis());
+    }
+    if (!cfg::DEBUG_BENCH || cfg::DEBUG_NETWORK)
+        networkBegin();
+    announced = oven.phase;
+    if (resumed && active(oven.phase))
+    {
+        char b[100];
+        if (outageApprox)
+            snprintf(
+                b, sizeof(b),
+                "Alimentacion recuperada. Tiempo desde ultimo registro: %lu s. Ciclo retomado.",
+                (unsigned long)outageApprox);
+        else
+            snprintf(b, sizeof(b), "Alimentacion recuperada. Ciclo retomado sin contar el corte.");
+        networkNotice(b);
+    }
+    else if (fault(oven.phase))
+        networkNotice(phaseName(oven.phase));
+    lastSave = millis();
+    oven.lastTick = millis();
+    reconcile(millis());
+}
+
+// Orden de cada iteracion: watchdog, sensor, control, encoder, acciones remotas, RTC y LCD.
+void loop()
+{
+    if (watchdogOK)
+        esp_task_wdt_reset();
+    uint32_t now = millis();
+    sensorService(now);
+    now = millis();
+    oven.tick(now);
+    reconcile(now);
+    // Consumir eventos en orden. Ejecutar una confirmacion antes de procesar otro giro.
+    // Limitar el lote evita que una cola llena retrase el control termico.
+    InputEvent event;
+    for (int i = 0; i < 32 && inputRead(event); ++i)
+    {
+        if (event == InputEvent::Tap)
+            display.press(snapshot());
+        else
+            display.rotate((event == InputEvent::Right ? 1 : -1) * cfg::ENC_SIGN, snapshot());
+
+        Action a;
+        int v;
+        if (display.read(a, v))
+        {
+            bool ok = execute(a, v);
+            if (cfg::DEBUG_BENCH)
+                Serial.printf("[ACCION] tipo=%d valor=%d aceptada=%d\n", (int)a, v, ok);
+        }
+    }
+
+    Command c;
+    // Consumir ordenes remotas con antiguedad inferior a 3 s en la cola. RESET de falla y portal
+    // son solo locales.
+    while (networkRead(c))
+    {
+        bool allowed = c.action != Action::Acknowledge && c.action != Action::PortalOn &&
+                       c.action != Action::PortalOff;
+        bool ok = allowed && millis() - c.issued < 3000 && execute(c.action, c.value);
+        networkReply({c.id, ok, snapshot()});
+    }
+
+    // Actualizar perifericos despues de resolver el control y las ordenes.
+    rtcService(millis());
+    display.render(snapshot());
+    debugReport(millis());
+    delay(2);
+}

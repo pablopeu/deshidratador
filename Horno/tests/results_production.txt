@@ -1,0 +1,29 @@
+PASS preheat, hysteresis, relay lockout, stop
+PASS timer completion
+PASS edit and bounds
+PASS recovery excludes outage and record validation
+PASS sensor, overheat, manual reset
+PASS stale sample cutoff
+PASS millis rollover
+PASS start inside hysteresis band
+PASS stored thermal fault acknowledgement preserves settings and rejects active/system records
+PASS bench temperature range and relay hysteresis; production NVS limits
+PASS persistent setpoints, preheat, running checkpoint, safety and fault across reboot
+PASS first bench migration does not revive old production cycle; preserves fault
+PASS: boot, cycle, OTA, wrong-owner release, retry
+PASS: concurrent OTA/control reservations (100000 attempts per thread)
+PASS UI navigation both directions
+PASS UI signed edit and limits
+PASS fixed focus marker and blinking edit block
+PASS UI fault acknowledge
+PASS recovered sensor shows RESET SENSOR while fault remains latched
+PASS LCD differential updates
+PASS WiFi connected status and real LAN IP
+PASS explicit AP start/stop and safe focus after close
+PASS disconnected status does not open AP
+PASS Telegram private chat authorization, 64-bit IDs
+PASS Telegram freshness policy and UTC offset rejection
+PASS STA retry interval and startup grace
+PASS STA recovery resets retry timer
+PASS no STA retry inside manual AP
+PASS STA retry across millis rollover
