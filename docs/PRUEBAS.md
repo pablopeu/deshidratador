@@ -289,3 +289,58 @@ WiFi conectado y Telegram polling HTTP 200, envio de aviso confirmado por HTTP.
 Despues del arranque hubo una edicion local a 28 C: paso a EN MARCHA al estar la
 lectura por encima del nuevo objetivo, con contador avanzando. No se revirtio esa
 edicion ni se atribuye el cambio de fase a la carga. Logs completos solo en .local/.
+
+## Version 1.6.0 — 2026-11-30 — verificacion en PC
+
+El ESP32 no esta conectado a este Debian. No se ejecuto carga, reset, monitor
+serie ni ensayo fisico para esta entrega. Los resultados siguientes son nativos
+con dobles de Preferences/LCD, y una compilacion real para el ESP32 fijado.
+
+- [x] Suite original reproducida antes de modificar el control.
+- [x] `make test`: diez ejecutables C++, 76 grupos PASS. Incluye las suites previas,
+      biblioteca, ejecucion combinada, migracion y recorridos reales del codigo Display.
+- [x] `node --test tests/mockup.test.cjs`: once pruebas del prototipo HTML.
+- [x] AddressSanitizer y UndefinedBehaviorSanitizer en test_programs y test_program_display,
+      sin hallazgos, incluyendo insercion/quita de pasos, borrado y nuevos recorridos.
+- [x] MAN y sus editores/ayuda/ejecucion: 20 s; CFG: 5 s; foco de origen conservado,
+      borradores sin acciones al vencer. Chrome tambien comprobo los timeouts reales.
+- [x] Encoder nativo: crear A=80 C/2 h, B=50 C/3 h, C=60 C/4 h; guardar A-B-A-C,
+      insertar/quitar en borrador, seleccionar e iniciar. Cambios no emitidos hasta Guardar.
+- [x] A-B-A-C completo: espera pasiva 80->50 C sin contar, repeticion de A congelada
+      aunque cambie la biblioteca, 11 h de mantenimiento, Done y reinicio explicito.
+- [x] Registros little endian: biblioteca 940 bytes y ejecucion 320 bytes; checksum
+      detecta alteracion en cada byte. Limites, referencias, campos fuera de longitud,
+      falsos exitos, escrituras cortas y lecturas de verificacion distintas rechazados.
+- [x] Prioridad v2/cycle/debug/legado/defaults, promocion idempotente a manual conservando
+      33 C, fase, horas, contador y fallas. Canonico corrupto nunca rescata datos obsoletos.
+- [x] Corte simulado antes/durante/despues de transicion: nunca mezcla indice/contador;
+      snapshot anterior puede repetir tiempo no confirmado, escritura incompleta bloquea.
+- [x] Recuperacion Running con sensor frio conserva contador; espera recuperada reevalua
+      subir/bajar desde lectura fresca; primer tick no suma arranque. Rollover probado.
+- [x] Watchdog/panic bloquean por fase guardada, incluso si restore termina la duracion
+      o la migracion de record historico lo deja parado; reinicio software permitido.
+- [x] Stale, sobretemperatura y RESET local permanecen enclavados/seguros entre pasos.
+      Acciones locales rechazadas por lista positiva remota; autorizacion Telegram,
+      reintento STA y carreras de OtaGate conservan sus suites previas.
+- [x] Fin global visible solo contando el ultimo paso con RTC valido; 1980 h de total
+      representadas en 64 bits sin desborde. No se predice calentamiento/enfriamiento.
+- [x] `make build`: ESP32 3.3.12 y FQBN/lock sin cambios; ambos slots de 1966080 bytes
+      verificados. Aplicacion OTA 1288992 bytes (65,56 %); RAM estatica 57192 bytes,
+      quedan 270488 bytes antes de asignaciones dinamicas. Version 1.6.0 sincronizada.
+- [x] `make secrets`: claves locales conocidas, patrones, indice e historial completo
+      revisados con gitleaks; sin hallazgos. Publicacion solo de fuentes.
+
+El LCD de caracteres usa nombres en mayusculas en las ayudas; no ofrece el video
+invertido que muestra el prototipo HTML. No se agregaron perifericos ni cambios de GPIO.
+
+Pendiente con hardware, solo bajo orden explicita de carga/prueba:
+
+- [ ] Cargar 1.6.0 desde el otro equipo, con Horno/Secrets.h privado y toolchain del lock.
+- [ ] Verificar LCD/encoder reales, cuatro filas de ayuda, editores y menus con 20/5 s.
+- [ ] Confirmar persistencia de biblioteca y fase/paso/contador reales ante reset autorizado.
+- [ ] Ensayar subidas/bajadas termicas y salida compartida cuando corresponda al montaje.
+- [ ] Medir latencia/ocupacion NVS con biblioteca completa y checkpoints frente a sensor/WDT.
+- [ ] Confirmar Telegram y bloqueo OTA durante todo el combinado, incluida espera de bajada.
+
+No se adjuntan binarios ni secretos a la release. El firmware <=1.5.5 desconoce
+run-v2: no degradar sin preparar explicitamente registros compatibles inactivos.

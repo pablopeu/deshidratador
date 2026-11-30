@@ -220,3 +220,14 @@ Para 500 W a 220 V la resistencia por sí sola consume aproximadamente 2,3 A; su
 - Si aparece ERROR SENSOR con temperatura valida, seleccionar RESET, pulsar, elegir Si y pulsar. [ACCION] debe indicar aceptada=1. Desde v1.4.2 el modo de banco guarda exclusivamente el reconocimiento explícito de una falla térmica ya persistida; los demás cambios de prueba no se guardan en el registro de producción.
 - DEBUG_BENCH sigue en true: relé inhibido y sin arranque ni escrituras del registro de ciclo, salvo el reconocimiento local indicado arriba. Probar sin carga de red.
 - No se cambia pinout, OTA, Telegram ni las protecciones termicas.
+
+## 1.6.0 — 2026-11-30
+
+Subprogramas A-J y programas P01-P10 de hasta veinte pasos, editables con encoder.
+Copia de ejecucion congelada al iniciar, espera de temperatura al subir/bajar,
+contador por paso y transiciones verificadas sin liberar OtaGate. Nuevo canonico
+horno/run-v2 (320 bytes) y biblioteca horno-prog/library-v1 (940 bytes), conservando
+lectores v1 y credenciales. Interfaz revisada con [INICIO][CFG][MAN], ayudas de
+cuatro filas y timeout de veinte segundos en MAN; CFG conserva cinco segundos.
+Pruebas nativas y build verificados; sin ESP32 conectado ni carga en esta entrega.
+Tag y release GitHub de fuentes por solicitud del usuario; main se conserva.

@@ -1,12 +1,13 @@
-# Deshidratador ESP32 — 1.5.5
+# Deshidratador ESP32 — 1.6.0
 
 Controlador personal de horno: LCD 20x4, encoder, DS18B20, DS3231 y un rele compartido
-por resistencia y ventilador. Un solo firmware, temperatura 20-80 °C y duracion 1-99 h.
+por resistencia y ventilador. Un solo firmware, temperatura 20-80 °C y duracion 1-99 h por paso.
+Incluye diez subprogramas A-J y diez programas P01-P10 de hasta veinte pasos.
 Proyecto personal actualmente en banco, sin horno conectado hasta que el usuario
 valide el firmware. Conserva el control local, Telegram y ArduinoOTA. Reglas de mantenimiento y pinout en
 [AGENTS.md](AGENTS.md); resultados y banco pendiente en [PRUEBAS](docs/PRUEBAS.md).
 
-En la rama `feature/programas-combinados`: [plan de subprogramas y ciclos](docs/PLAN_PROGRAMAS.md)
+Version 1.6.0 en la rama `feature/programas-combinados`: [diseño de subprogramas y ciclos](docs/PLAN_PROGRAMAS.md)
 y [mockup de LCD/encoder para navegador](mockup/README.md). `make mockup` muestra
 su URL en la red local, sin compilar ni comunicarse con el ESP32.
 
@@ -50,9 +51,11 @@ arranque PARADO comprobado por serie; ver resultados en PRUEBAS.md.
 
 ## Primera carga y uso
 
-Con horno detenido y cargas de 220 V desconectadas, elegir el puerto real mostrado por
+Para una carga USB autorizada, elegir el puerto real mostrado por
 `make ports` (preferir `/dev/serial/by-id/`). Si hay varios, indicarlo explicitamente.
 Los puentes USB genericos requieren PORT incluso cuando hay uno solo.
+En este banco sin horno se conserva el ciclo activo si asi se autoriza la carga;
+no ejecutar PARAR como preparacion ni borrar NVS. Esta entrega no ejecuta carga.
 
 ```sh
 make usb PORT=/dev/ttyUSB0
@@ -88,19 +91,39 @@ Los artefactos contienen claves y quedan excluidos de Git. `make clean` elimina 
 El monitor serie funciona por USB a 115200; OTA no proporciona monitor remoto.
 
 LCD: girar navega, pulsar edita/confirma; parada local con confirmacion. RESET local
-solo con sensor fresco y <83 °C, queda parado. En la principal, CONFIG abre un menu
-sin titulo: Reloj RTC en el primer renglon, WiFi en el segundo y Tiempo a la
-izquierda del tercero. La version corta (`v1.5.5`) queda a la derecha del tercer
-renglon y [Volver] en el cuarto. Temperatura y duracion se ajustan exclusivamente
-en la principal. CONFIG y todas las pantallas secundarias vuelven a la principal
-tras 5 s sin girar ni pulsar; descartan borradores sin guardar ni ejecutar acciones.
-La edicion de temperatura/horas en la propia principal conserva su timeout de 30 s.
+solo con sensor fresco y <83 °C, queda parado. La tercera fila muestra
+`[INICIO][CFG][MAN]` e indicador WiFi; al seleccionar programa, MAN cambia a P01.
+Los ajustes manuales de temperatura/horas siguen en la principal (borrador 30 s).
+
+MAN abre Subprogramas, Programas, Ayuda Programas y Volver. Crear una letra A-J,
+editar temperatura/horas y Guardar. Despues crear P01-P10, Agregar paso y elegir
+letras (ejemplo A-B-A-C). Guardar, Seleccionar, Aplicar; INICIO arranca.
+Guardar nunca arranca. Las cuatro filas de ayuda se desplazan con el encoder;
+pulsar vuelve. Todo el arbol MAN tiene timeout de **20 s** sin interaccion.
+
+Cada paso espera alcanzar su temperatura antes de contar. Si debe bajar, la
+salida compartida permanece OFF hasta cruzar el objetivo; no hay enfriamiento
+forzado. A=2h/80°C, B=3h/50°C y C=4h/60°C hacen A-B-A-C de 11h de mantenimiento,
+mas esperas termicas. Al iniciar se copia la secuencia completa; editar la
+biblioteca no cambia ese ciclo. PARAR cancela todo y otro INICIO vuelve a A.
+En combinado los campos son de lectura; Volver a manual aparece dentro de
+Programas cuando esta inactivo, recuperando los ajustes manuales anteriores.
+Una edicion de biblioteca exige volver a seleccionar antes del proximo inicio.
+
+CFG conserva Reloj RTC, WiFi, Tiempo/version y agrega `[Ayuda]     [Volver]`
+en la cuarta fila, con Volver alineado a la derecha. CFG y sus subpantallas
+conservan timeout de **5 s**. Cada retorno conserva el foco de origen en la
+principal; los timeouts descartan borradores sin guardar ni ejecutar acciones.
+El AP conserva sus 5 minutos independientes. En el LCD las opciones de ayuda
+se destacan en mayusculas: el driver actual no ofrece el video invertido del mockup.
 
 CONFIG > Tiempo elige Transcurrido (`Pas:HH:MM`, valor original), Cuenta regresiva
 (`Res:HH:MM`, redondeada hacia arriba al minuto) u Hora de finalizacion (`Fin:H:MM`). El selector
 abre en el modo actual y el cursor subrayado marca la opcion, sin recortar el texto; pulsar una opcion aplica y guarda la preferencia en
 `horno/time-view`. Volver/timeout no guardan. No cambia fase, ajustes ni contador.
 La hora de fin usa RTC local mas el tiempo restante, solo EN MARCHA con RTC valido.
+En combinado Pas/Res son del paso actual y Fin global se muestra solo al contar
+el ultimo paso; no se conoce la duracion de las esperas termicas anteriores.
 Durante precalentamiento, parado, finalizado o falla muestra `--:--`; no se inventa
 cuanto tardara en precalentar. `F+1:` indica el dia siguiente, `F+2:` dos dias despues,
 etc. El resto se sigue calculando desde millis(), nunca desde la hora de fin.
@@ -123,15 +146,29 @@ fase, duracion ni contador del ciclo, que usa millis().
 Telegram conserva @deshidratabot y /start, /estado, /iniciar, /detener, /temp N,
 /time N y teclado. Solo usuario/remitente privado autorizado y mensajes recientes.
 Requiere hora RTC/NTP valida y TLS. La perdida de WiFi no detiene el control.
+/iniciar ejecuta el modo seleccionado; /detener cancela todo. /estado informa
+programa, paso y mantenimiento pendiente. /temp y /time se rechazan en modo
+programado; la biblioteca se crea/edita solo localmente con el encoder.
 
 ## Persistencia y recuperacion
 
-Namespace `horno`, registro canonico `cycle`: 28 bytes y checksum compatible.
-Prioridad estricta `cycle` > `record-debug` > `record` > defaults. Uno corrupto bloquea
-sin rescatar datos obsoletos. De `record-debug` se conserva todo; de `record` historico
-(40-80 °C) se conservan ajustes/fallas, pero una fase activa queda parada con contador
-cero. Ambos legados permanecen intactos. Cada escritura se relee antes de autorizar
-calor. WiFi y `horno-net/token`, `chat` conservan namespaces y formatos.
+Registro canonico `horno/run-v2`: 320 bytes little endian y checksum FNV-1a,
+incluye el Record v1 intacto (28 bytes), modo, ajustes manuales, pasos congelados,
+indice y contador. Biblioteca `horno-prog/library-v1`: 940 bytes, una escritura
+completa y verificada por Guardar/Borrar, sin reescribirla en checkpoints.
+
+Prioridad `run-v2` > `cycle` > `record-debug` > `record` > defaults. Si falta v2,
+se aplica la migracion anterior y se promueve a un ciclo manual v2 verificado,
+conservando fase, ajustes, contador y fallas. Activos del `record` historico
+siguen importandose parados; no se borran claves. Un canonico corrupto bloquea
+sin rescatar datos obsoletos. Biblioteca ausente significa letras/programas vacios.
+WiFi, `horno-net/token`, `chat`, `time-view` y `rtc-manual` conservan sus formatos.
+
+Una transicion escribe juntos el siguiente paso, ajustes y contador cero antes
+de permitir calor. Los checkpoints siguen cada 30 s. Un corte puede repetir
+trabajo no confirmado, nunca se promete ejecucion exactamente una vez.
+**No degradar a <=1.5.5 sin preparacion explicita**: ese firmware no conoce v2 y
+podria recuperar un cycle antiguo. Cambiar de rama Git no convierte la NVS.
 
 Tras POWERON/BROWNOUT/reset externo o reinicio software (incluido firmware nuevo),
 un ciclo activo conserva temperatura, horas, fase y contador guardados. El restante
@@ -143,6 +180,29 @@ necesita nuevo inicio explicito. ERROR SENSOR requiere RESET local aunque la lec
 se recupere. ERROR MEMORIA/SISTEMA requiere diagnostico: guardar logs privados,
 revisar NVS/watchdog y resolver la causa; no borrar flash ni credenciales como primer
 recurso. El firmware no ofrece reset remoto de fallas ni reformateo automatico.
+
+## Compilar esta release en otra computadora
+
+Usar el tag completo, no copiar solamente Horno.ino: necesita todos los headers,
+Display.cpp e Input/OvenNetwork del mismo tag. La rama main conserva la version anterior.
+
+```sh
+git clone https://github.com/pablopeu/deshidratador.git
+cd deshidratador
+git switch --detach v1.6.0
+make setup
+# Traer por un canal privado el Horno/Secrets.h vigente; no publicarlo.
+chmod 600 Horno/Secrets.h
+make test
+make build
+```
+
+Secrets.h no esta en GitHub ni en los archivos de fuentes de la release. Si se
+parte de Secrets.example.h, completar las claves AP/OTA vigentes; vacias no
+compilan. Token/chat y credenciales WiFi permanecen en la NVS del ESP32, no se
+solicitan otra vez. Este Debian no tiene ESP32 conectado; la entrega 1.6.0 no
+incluye carga ni validacion fisica. Las instrucciones de carga siguen requiriendo
+una orden explicita y puerto correcto.
 
 ## Historial y publicacion
 
@@ -157,6 +217,9 @@ banco: se compararon antes/despues 33 C, 8 h, Preheat y contador cero, todos ide
 El restante recuperado fue 8 h; no se sumaron transferencia ni arranque. La carga
 1.5.2 tambien recupero Running con contador distinto de cero (18 min 30 s), 29 C y
 8 h; ver resultados y limites de las pruebas fisicas en PRUEBAS.md.
+
+Cada nueva entrega del INO lleva nueva version, tag y release GitHub con fuentes,
+tras tests/build. No se adjuntan binarios ni ZIP locales.
 
 Antes de publicar: `make secrets` (requiere gitleaks oficial). Revisa archivos/indice,
 todos los blobs alcanzables y valores de claves locales, ademas del escaner general.

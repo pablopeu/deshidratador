@@ -1,18 +1,19 @@
-# Propuesta de subprogramas y ciclos combinados
+# Subprogramas y ciclos combinados en 1.6.0
 
-La propuesta agrega una biblioteca de diez subprogramas A–J, cada uno con
+La version 1.6.0 implementa una biblioteca de diez subprogramas A–J, cada uno con
 temperatura y horas, y diez programas P01–P10 que encadenan esas letras. El modo
 manual conserva su funcionamiento. Todo se configura con giros y pulsaciones
 cortas del encoder, sin teléfono ni gestos nuevos.
 
 Trabajo aislado en `feature/programas-combinados`, desde `main` en `5fed178`
 (firmware 1.5.5). El [mockup HTML local](../mockup/README.md) permite probar
-esta interfaz con encoder virtual, sin compilar. La implementación del firmware
-queda organizada por etapas al final.
+esta interfaz con encoder virtual, sin compilar. La implementacion y pruebas
+nativas estan incluidas; la validacion fisica queda pendiente, sin ESP32
+conectado a este Debian en esta entrega.
 
 ## Capacidad y significado de los programas
 
-| Elemento | Propuesta inicial |
+| Elemento | Capacidad implementada |
 | --- | --- |
 | Subprogramas | A–J, diez posiciones fijas |
 | Temperatura por subprograma | 20–80 °C, pasos de 1 °C |
@@ -118,7 +119,8 @@ e inactivo y recupera los últimos ajustes manuales. Elegir un programa tampoco
 inicia calor: selecciona qué ejecutará INICIO.
 Durante un ciclo se puede consultar y editar la biblioteca, pero se rechaza
 cambiar el modo o la selección activa. Todos los borradores secundarios
-vencen a los 5 s sin interacción y vuelven a la principal sin guardar, conservando
+vencen a los 20 s en todo el arbol MAN y a los 5 s en CFG/demas secundarias.
+Vuelven a la principal sin guardar, conservando
 el foco en el botón de origen: CFG o MAN/P01, también desde sus pantallas
 anidadas. Lo mismo ocurre al volver mediante Volver; el foco no salta de CFG
 a MAN. El control continúa y los giros y pulsaciones renuevan ese plazo.
@@ -130,8 +132,8 @@ una línea, con límites al inicio/final; pulsar vuelve al menú
 con el foco en Ayuda Programas. Leer no guarda ni modifica la ejecución.
 En el mockup, los nombres de opciones/comandos aparecen en video invertido
 y la explicación en letra normal, conservando el formato al desplazar el texto.
-La equivalencia de ese resaltado en el LCD físico queda por resolver al
-implementar el firmware; el prototipo aplica el formato con CSS.
+El driver del LCD fisico no ofrece ese video invertido: el firmware destaca
+los nombres en mayusculas. Ambos conservan las cuatro filas de lectura.
 
 En manual se mantienen la edición de temperatura/horas en principal, su
 timeout de 30 s y los cambios durante marcha sin reiniciar el contador.
@@ -139,7 +141,7 @@ En combinado esos campos muestran los valores del paso y no se editan;
 el foco los omite. Pulsar el botón de programa permite entrar al menú y
 consultar su ejecución. Los mensajes de rechazo deben explicar la causa.
 
-Esta incorporación requiere actualizar puntualmente AGENTS.md: permitir
+AGENTS.md se actualiza para permitir
 editar recetas en su editor, diferenciar esos borradores de los ajustes
 manuales y documentar los nuevos botones y coordenadas de la principal,
 la ayuda y la nueva cuarta fila de CFG. Se preservan timeouts, reloj, icono
@@ -152,7 +154,7 @@ CFG muestra las funciones existentes y dos acciones en la última fila:
 ```text
 >Reloj RTC
  WiFi
- Tiempo       v1.5.5
+ Tiempo       v1.6.0
 [Ayuda]     [Volver]
 ```
 
@@ -160,7 +162,8 @@ Ayuda ocupa columnas 0–6 y Volver 12–19, alineado a la derecha. Son focos
 independientes después de Tiempo. La ayuda explica ajuste de fecha/hora y
 Guardado, estado WiFi y portal manual de cinco minutos, y los modos de tiempo
 Pas/Res/Fin, incluyendo los requisitos de RTC y último paso para mostrar Fin.
-Usa el mismo lector con encoder, vuelta al pulsar y timeout de cinco segundos.
+Usa el mismo lector con encoder y vuelta al pulsar. Su timeout es de cinco
+segundos; Ayuda Programas pertenece a MAN y tiene veinte segundos.
 
 ## Crear y guardar un subprograma con el encoder
 
@@ -243,8 +246,8 @@ el programa y vuelve a principal. Para secuencias largas, la revisión permite
 recorrer todos los pasos, sin truncar silenciosamente el contenido.
 
 Volver desde una subpantalla conserva el borrador de su editor padre. Volver
-desde el propio editor o el timeout global lo descartan. Se explica visualmente
-`Sin guardar` mientras haya cambios. Si no existen letras definidas se muestra
+desde el propio editor o el timeout de veinte segundos lo descartan. Confirmar
+campos solo actualiza el borrador; Guardar aplica el conjunto. Si no existen letras definidas se muestra
 `Cree un subprograma` y no se permite crear pasos.
 
 ## Información durante la marcha
@@ -281,18 +284,17 @@ y sus valores efectivos para evitar confundirlos con la biblioteca editada.
 
 ## Integración en el código actual
 
-| Archivo | Responsabilidad propuesta |
+| Archivo | Responsabilidad implementada |
 | --- | --- |
-| `ProgramTypes.h`, nuevo | Límites, subprograma, secuencia de referencias, copia de ejecución y validación sin Arduino |
-| `ProgramRun.h`, nuevo | Estado del paso, espera de objetivo y cálculo de avance/totales, sin acceso a hardware |
+| `ProgramTypes.h` | Limites, subprogramas, secuencias, copia de ejecucion, totales y validacion sin Arduino |
 | `Oven.h` | Integrar ese estado en el único controlador, conservar camino manual y protecciones comunes |
-| `ProgramStorage.h`, nuevo | Serialización y lectura/escritura verificadas de la biblioteca, con doble nativo |
-| `RunStorage.h`, nuevo | Registro completo de ejecución v2, validación y migración desde CycleStorage |
+| `ProgramStorage.h` | Serialización y lectura/escritura verificadas de la biblioteca, con doble nativo |
+| `RunStorage.h` | Registro completo de ejecución v2, validación y migración desde CycleStorage |
 | `CycleStorage.h` | Conservar lector y migración de formatos actuales como entrada de compatibilidad |
 | `Horno.ino` | Propietario de biblioteca, Oven, NVS y GPIO; ejecutar órdenes y conciliar persistencia/salida |
 | `Display.h/.cpp` | Menús, ventanas desplazables y borradores fijos; emitir órdenes completas, sin escribir NVS |
 | `OvenNetwork.h/.cpp` | Extender snapshots, informe y respuestas, conservando colas y aislamiento de red |
-| `TimeDisplay.h` | Conservar formatos manuales y añadir presentación de etapa/totales sin desbordes |
+| `TimeDisplay.h` | Formatos existentes reutilizados; Display restringe Fin al ultimo paso y presenta totales de 64 bits |
 
 No se crea otro controlador ni una tarea de secuenciación. Los helpers puros
 deciden la etapa dentro de Oven; únicamente el loop aplica el resultado al GPIO.
@@ -318,57 +320,54 @@ borradores ni un evento por cada campo. La cola remota Command conserva su
 contrato. El control valida límites, referencias, revisiones y origen local.
 
 Las revisiones permiten rechazar un borrador antiguo en vez de pisar cambios.
-Antes de Aplicar/INICIO se comprueba que el programa y las letras coincidan con
-la revisión mostrada; si cambiaron, se exige volver a revisar. La edición de
+Antes de Aplicar/INICIO se compara la revision global de biblioteca con la
+seleccionada; cualquier edicion exige volver a seleccionar antes del proximo
+inicio, aunque afecte otra letra. La copia de un ciclo ya activo no cambia. La edición de
 biblioteca no genera dirty del ciclo ni reinicia su contador. Una falla real
 de escritura/verificación sigue inhibiendo la salida y enclavando StorageFault.
 
 ## Persistencia de la biblioteca
 
-La biblioteca usa un namespace nuevo `horno-prog` para separar sus datos de
-la ejecución y credenciales. Claves propuestas: `slot-a`…`slot-j` y
-`prog-01`…`prog-10`. Se escribe únicamente el objeto confirmado:
+La biblioteca usa el namespace `horno-prog`, clave `library-v1`. Guarda un
+unico blob de **940 bytes** para las diez letras y los diez programas. Se eligio
+una escritura de biblioteca completa, en vez de claves por posicion, para
+verificar tambien las relaciones entre recetas y programas como una unidad.
+Solo se escribe al confirmar Guardar/Borrar, no durante los giros ni checkpoints.
 
-| Objeto | Contenido persistido |
-| --- | --- |
-| Subprograma | Magic propio, versión, ID, definido/vacío, revisión, temperatura, horas y checksum |
-| Programa | Magic propio, versión, ID, definido/vacío, revisión, cantidad, veinte referencias y checksum |
+El blob incluye magic `0x484C4201`, version 1, longitud, revision global,
+veinte valores de temperatura/horas, diez cantidades y sus veinte referencias,
+y checksum FNV-1a. Todos son uint32_t serializados little endian; no se escribe
+padding de structs. Posicion vacia: temperatura/horas cero, o programa con
+cantidad cero y referencias cero. Los campos fuera de longitud se validan a cero.
 
-Se serializan explícitamente enteros de ancho fijo y orden de bytes definido;
-no se escribe el padding de structs C++. Se reutiliza FNV-1a para detectar
-corrupción accidental. Los bytes reservados y referencias fuera del largo
-efectivo se inicializan a cero y se validan. No se almacena un mapa de ocupación
-separado que requiera otra escritura para ser coherente.
+Cada escritura relee tamano y contenido completo y exige igualdad antes de
+actualizar la RAM y responder exito. Borrar escribe esa posicion vacia dentro
+de la biblioteca; no borra otras letras ni elimina referencias automaticamente.
+Se rechaza borrar una letra usada y el programa seleccionado.
 
-Cada Guardar/Borrar realiza un putBytes del objeto completo, relee tamaño,
-contenido y checksum, y solo entonces actualiza la biblioteca en RAM y responde
-éxito. Girar y confirmar campos del borrador no escriben flash. Borrar escribe
-una posición vacía válida; no elimina claves ni referencias automáticamente.
+Clave ausente: biblioteca vacia en RAM, sin poblar recetas. Clave existente
+vacia/truncada, checksum, version o referencias invalidas: StorageFault y OFF,
+sin fabricar defaults ni recurrir a datos antiguos. Tambien se valida al
+arrancar. Las claves de red, reloj y modo de tiempo conservan sus formatos.
 
-Una clave ausente significa posición sin crear. Una existente vacía,
-truncada, con checksum/versión inválidos o relaciones incoherentes es corrupción:
-StorageFault, salida OFF y sin reemplazarla por valores inventados. Una versión
-desconocida tampoco autoriza reinterpretar datos. La validación de la biblioteca
-se realiza también al arrancar. WiFi, `horno-net`, time-view y rtc-manual conservan
-sus claves y formatos.
-
-La partición NVS actual tiene 20 KiB compartidos con los datos existentes
-(tabla documentada en PRUEBAS). Se fija como presupuesto inicial hasta 1 KiB
-de payload para la biblioteca completa y 512 bytes para run-v2, aparte de
-metadatos internos de NVS. La implementación debe comprobar tamaños y ocupación
-sin cambiar particiones, y probar falta de espacio sin borrar credenciales.
+La particion NVS actual sigue en 20 KiB compartidos (tabla en PRUEBAS).
+Biblioteca de 940 bytes y ejecucion de 320 bytes, aparte de metadatos internos,
+quedan dentro de los presupuestos de 1 KiB/512 bytes comprobados en compilacion.
+Las escrituras fallidas y falta de espacio se tratan como error, nunca como
+motivo para borrar NVS o credenciales. La ocupacion/latencia real queda para
+la prueba de banco con el equipo conectado.
 
 ## Registro de ejecución y migración
 
 No alcanza con guardar `cycle` y una clave separada para el índice del paso:
 un corte entre ambas escrituras podría combinar un contador viejo con otro paso.
-Se propone un único blob nuevo `horno/run-v2` como registro autoritativo de toda
+Se implementa un unico blob `horno/run-v2` de 320 bytes como registro autoritativo de toda
 la ejecución, tanto manual como combinada.
 
-Contendrá encabezado de formato propio, versión y longitud, el Record actual
+Contiene encabezado de formato propio, versión y longitud, el Record actual
 de 28 bytes sin modificar su layout/magic, modo, ajustes manuales preservados,
-programa seleccionado y huella de su revisión resuelta, identidad de ejecución,
-origen/revisión de programa, cantidad e índice de paso,
+programa seleccionado, revision global de biblioteca e identidad de ejecucion,
+cantidad e indice de paso,
 letras y valores congelados de los hasta veinte pasos, sentido de espera y
 checksum global. Los campos no aplicables tendrán valores canónicos validados.
 La fase sigue usando exactamente los ocho valores actuales; no se inserta una
@@ -439,9 +438,11 @@ La reserva ciclo/OTA cubre espera de enfriamiento y todos los pasos. Guardar o
 seleccionar desde UI se rechaza durante una transferencia OTA. El AP mantiene
 su activación local y timeout independiente de cinco minutos.
 
-## Etapas de implementación y pruebas
+## Etapas implementadas y verificacion
 
-Cada etapa deja un commit revisable en la rama, manteniendo las pruebas anteriores.
+Las siguientes etapas se implementaron en la rama. `make test` ejecuta las
+pruebas C++ anteriores y las nuevas de almacenamiento, ejecucion y Display;
+las pruebas fisicas siguen pendientes en PRUEBAS.
 
 1. **Tipos y biblioteca.** Crear validadores, formato y almacenamiento. Probar
    diez posiciones, límites 20/80 °C y 1/99 h, referencias repetidas, veinte
@@ -459,7 +460,7 @@ Cada etapa deja un commit revisable en la rama, manteniendo las pruebas anterior
    a edición de A y totales de 1980 h, con rollover de millis().
 4. **Encoder y LCD.** Agregar foco y editores con los stubs actuales. Probar
    recorrido completo para crear A/B/C y P01, inserción/quita, listas largas,
-   Guardar frente a Volver, vencimiento a 5 s en cada subpantalla, cero comandos
+   Guardar frente a Volver, vencimiento a 20 s en MAN y 5 s en CFG, cero comandos
    accidentales y mensajes de éxito únicamente con respuesta del control.
    Probar conservación del foco de origen, las dos ayudas desplazables sin
    escrituras, y Ayuda/Volver como focos independientes en la cuarta fila de CFG.
@@ -484,11 +485,11 @@ No se marcan realizados a partir de simulaciones nativas.
 
 ## Volver a main
 
-Mientras solo exista este plan, `git switch main` recupera el código original:
-main no recibe cambios ni necesita revert. La rama puede mantenerse para revisar
-la propuesta; no se publica ni fusiona automáticamente.
+`git switch main` recupera el codigo 1.5.5: main no recibe cambios ni necesita
+revert. La rama y el tag v1.6.0 se publican por orden del usuario, sin fusionar
+main. La release apunta a ese tag y contiene las fuentes completas.
 
-Si más adelante se carga firmware con run-v2, volver al código de main y volver
+Si se carga 1.6.0 con run-v2, volver al codigo de main y volver
 al firmware anterior serán operaciones distintas. El firmware 1.5.5 desconoce
 run-v2 y podría recuperar un cycle antiguo. Antes de una eventual degradación
 habrá que preparar, con orden explícita, ambos registros en estado inactivo y
@@ -500,5 +501,6 @@ main sobre una ejecución combinada para intentar deshacer la prueba.
 El 2026-11-29 se ejecutaron make test y make build sobre el firmware 1.5.5
 sin cambios de fuentes: tests aprobados y build ESP32 correcto. Aplicación OTA
 1277008 / 1966080 bytes (64,95 %); variables globales 55712 / 327680 bytes.
-Estos valores son la base de comparación, no una medición del firmware futuro.
+Estos valores son la base de comparacion. Los resultados de 1.6.0 se documentan
+en [PRUEBAS](PRUEBAS.md).
 No se cargó firmware ni se hicieron pruebas físicas en esta entrega.
