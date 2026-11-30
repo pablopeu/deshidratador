@@ -41,8 +41,9 @@ las letras A, B, A, C. Guardar no inicia: Seleccionar → Aplicar y luego INICIO
 Con un programa seleccionado e inactivo, Programas ofrece Volver a manual.
 Durante una ejecución combinada, esa lista permite consultar Ejecución.
 
-Ayuda Programas explica el recorrido dentro del propio LCD. Girar desplaza
-el texto una línea, con título y pie fijos; pulsar vuelve al menú. CFG también
+Ayuda Programas explica el recorrido dentro del propio LCD. Las cuatro filas
+se usan para texto, sin título ni pie. Girar desplaza una línea; pulsar vuelve
+al menú y el timeout regresa a la principal. CFG también
 tiene Ayuda a la izquierda de su cuarta fila y Volver alineado a la derecha.
 Su ayuda explica Reloj RTC, WiFi y los modos Pas/Res/Fin.
 

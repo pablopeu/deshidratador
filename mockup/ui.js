@@ -170,7 +170,7 @@
         edit(kind,value,low,high) { this.editing = { kind,value,low,high }; }
         rotate(delta) {
             this.interacted = this.wall;
-            if(this.page === 'help') { this.context.offset = clamp(this.context.offset + delta,0,Math.max(0,helpLines[this.context.topic].length-2)); return; }
+            if(this.page === 'help') { this.context.offset = clamp(this.context.offset + delta,0,Math.max(0,helpLines[this.context.topic].length-4)); return; }
             if(this.editing) { this.editing.value = clamp(this.editing.value+delta,this.editing.low,this.editing.high); return; }
             const length = this.items().length;
             this.focus = (this.focus + delta % length + length) % length;
@@ -399,9 +399,7 @@
                 selected=[[0,0],[1,0],[2,0],[3,0],[3,12]][this.focus];
             } else if(this.page==='help') {
                 const lines=helpLines[this.context.topic];
-                put(0,0,this.context.topic==='programs'?'AYUDA PROGRAMAS':'AYUDA CFG');
-                put(1,0,lines[this.context.offset]); put(2,0,lines[this.context.offset+1]);
-                put(3,0,'Girar: leer',11); put(3,12,'[Volver]'); selected=[3,12];
+                for(let row=0;row<4;row++) put(row,0,lines[this.context.offset+row] || '');
             } else if(this.page==='timeMode') {
                 items.forEach((v,i)=>put(i,0,v.label)); cursor={row:this.focus,col:0,underline:true};
             } else if(this.page==='wifi') {

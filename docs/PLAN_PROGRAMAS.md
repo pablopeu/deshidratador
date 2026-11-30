@@ -124,9 +124,9 @@ anidadas. Lo mismo ocurre al volver mediante Volver; el foco no salta de CFG
 a MAN. El control continúa y los giros y pulsaciones renuevan ese plazo.
 
 Ayuda Programas explica cómo crear y guardar una letra, agregarla a una
-secuencia, guardar/seleccionar el programa e iniciarlo. Se lee en el LCD:
-título fijo, dos líneas de texto y pie `Girar: leer [Volver]`. Cada paso del
-encoder desplaza una línea, con límites al inicio/final; pulsar vuelve al menú
+secuencia, guardar/seleccionar el programa e iniciarlo. Las cuatro filas del
+LCD se usan para texto, sin título ni pie. Cada paso del encoder desplaza
+una línea, con límites al inicio/final; pulsar vuelve al menú
 con el foco en Ayuda Programas. Leer no guarda ni modifica la ejecución.
 
 En manual se mantienen la edición de temperatura/horas en principal, su

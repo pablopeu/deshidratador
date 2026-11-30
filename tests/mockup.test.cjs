@@ -171,15 +171,15 @@ test('subprogramas primero y ayuda desplazable completa, acotada y sin escritura
     choose(model,'mode');
     assert.deepEqual(model.items().map(item=>item.label),['Subprogramas','Programas','[Ayuda Programas]','[Volver]']);
     choose(model,'[Ayuda Programas]');
-    assert.equal(model.view().rows[0].trim(),'AYUDA PROGRAMAS');
-    const first=model.view().rows[1];
+    assert.match(model.view().rows[0],/1\. Subprogramas:/);
+    const first=model.view().rows[0];
     model.tick(4); model.rotate(1); model.tick(4);
-    assert.equal(model.page,'help'); assert.notEqual(model.view().rows[1],first);
+    assert.equal(model.page,'help'); assert.notEqual(model.view().rows[0],first);
     model.rotate(1000);
-    assert.match(model.view().rows.slice(1,3).join(' '),/manual/);
+    assert.match(model.view().rows.join(' '),/manual/);
     const end=model.context.offset; model.rotate(1); assert.equal(model.context.offset,end);
     model.rotate(-1000); assert.equal(model.context.offset,0);
-    assert.equal(model.view().rows[1],first);
+    assert.equal(model.view().rows[0],first);
     assert.ok(model.view().rows.every(line=>line.length===20));
     model.press();
     assert.equal(model.page,'mode'); assert.equal(model.items()[model.focus].label,'[Ayuda Programas]');
@@ -191,9 +191,9 @@ test('CFG ofrece ayuda y Volver a la derecha; volver a manual sigue disponible',
     choose(model,'config');
     assert.equal(model.view().rows[3],'[Ayuda]     [Volver]');
     choose(model,'[Ayuda]');
-    assert.equal(model.view().rows[0].trim(),'AYUDA CFG');
+    assert.match(model.view().rows[0],/Reloj RTC:/);
     let text='';
-    for(let i=0;i<60;i++) { text+=model.view().rows.slice(1,3).join(' '); model.rotate(1); }
+    for(let i=0;i<60;i++) { text+=model.view().rows.join(' '); model.rotate(1); }
     for(const word of ['Reloj RTC','WiFi','Tiempo','Pas:','Res:','Fin:','5 minutos']) assert.ok(text.includes(word),word);
     model.press();
     assert.equal(model.page,'config'); assert.equal(model.view().rows[3],'>Ayuda]     [Volver]');
