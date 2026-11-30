@@ -7,7 +7,9 @@
     <title>Horno · Prueba de interfaz</title>
     <link rel="stylesheet" href="style.css">
     <script defer src="ui.js"></script>
+    <script defer src="help-editor.js"></script>
     <script defer src="app.js"></script>
+    <script defer src="help-editor-app.js"></script>
 </head>
 <body>
     <main>
@@ -19,6 +21,11 @@
             <div><p class="eyebrow">ENCODER + LCD 20 × 4</p><h1>Probá el próximo ciclo.</h1><p class="lede">Armá subprogramas, combiná sus letras y recorré la interfaz como en el controlador.</p></div>
             <p class="simulation-note">Simulación en este navegador.<br>Sin conexión con el ESP32.</p>
         </div>
+        <nav class="page-tabs" role="tablist" aria-label="Herramientas del mockup">
+            <button id="tab-simulator" role="tab" aria-selected="true" aria-controls="simulator-panel" tabindex="0">Simulador</button>
+            <button id="tab-help" role="tab" aria-selected="false" aria-controls="help-panel" tabindex="-1">Editor de ayudas</button>
+        </nav>
+        <div id="simulator-panel" role="tabpanel" aria-labelledby="tab-simulator">
         <div class="workspace">
             <section class="device-column" aria-label="Simulador del controlador">
                 <div class="device">
@@ -72,6 +79,50 @@
                 <section class="run-panel"><div class="section-heading"><h2>Ejecución</h2><span id="run-mode">MANUAL</span></div><p id="run-summary">Sin ciclo activo.</p><div id="run-steps"></div></section>
             </aside>
         </div>
+        </div>
+        <section id="help-panel" role="tabpanel" aria-labelledby="tab-help" hidden>
+            <div class="help-workspace">
+                <section class="help-writing-panel">
+                    <div class="section-heading"><h2>Escribí tu ayuda</h2><span>20 COLUMNAS</span></div>
+                    <label class="help-topic-label" for="help-topic">Ayuda que querés editar</label>
+                    <select id="help-topic"><option value="programs">Ayuda Programas · MAN</option><option value="config">Ayuda de CFG</option></select>
+                    <div class="help-toolbar" role="toolbar" aria-label="Formato del texto">
+                        <button id="help-inverse" class="format-inverse" aria-pressed="false">Texto invertido</button>
+                        <button id="help-normal" aria-pressed="false">Texto normal</button>
+                        <span class="toolbar-divider"></span>
+                        <button id="help-undo" title="Deshacer (Ctrl+Z)">Deshacer</button>
+                        <button id="help-redo" title="Rehacer (Ctrl+Shift+Z)">Rehacer</button>
+                    </div>
+                    <p class="help-instructions">Seleccioná letras y elegí su formato. El texto pasa a la fila siguiente al llegar a 20 caracteres. Enter fuerza una fila nueva.</p>
+                    <div class="editor-paper">
+                        <div class="editor-ruler" aria-hidden="true">12345678901234567890</div>
+                        <div class="editor-input-area">
+                            <pre id="help-highlight" aria-hidden="true"></pre>
+                            <textarea id="help-input" cols="20" wrap="soft" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Texto de ayuda, veinte columnas" aria-describedby="help-encoding"></textarea>
+                        </div>
+                    </div>
+                    <div class="help-editor-meta"><span id="help-position">Fila 1 · columna 1</span><span id="help-format-state">Texto normal</span></div>
+                    <p id="help-encoding" class="small">Texto ASCII del LCD: las tildes se convierten a letras simples. El formato no ocupa columnas.</p>
+                    <p id="help-save-status" class="help-save-status" role="status" aria-live="polite">Guardado en este navegador.</p>
+                    <div class="help-file-actions">
+                        <button id="help-download" class="primary">Descargar ayudas</button>
+                        <button id="help-import">Importar ayudas</button>
+                        <button id="help-header">Exportar HelpText.h</button>
+                        <button id="help-restore" class="quiet">Restaurar esta ayuda</button>
+                        <input id="help-file" type="file" accept=".json,application/json" hidden>
+                    </div>
+                    <p class="small">Descargar guarda ambas ayudas y sus letras invertidas en un JSON. El archivo HelpText.h usa mayúsculas para destacar en el LCD real. Exportar no modifica el firmware.</p>
+                </section>
+                <aside class="help-preview-panel">
+                    <div class="section-heading"><h2>Así se ve en el LCD</h2><span>20 × 4</span></div>
+                    <div class="help-preview-device"><div class="lcd-bezel"><div id="help-lcd" class="lcd" role="img" aria-label="Vista previa de la ayuda en LCD"></div></div></div>
+                    <div class="help-preview-heading"><span id="help-window-label">Filas 1–4</span><label class="check-row"><input id="help-follow" type="checkbox" checked> Seguir el cursor</label></div>
+                    <input id="help-scroll" type="range" min="0" max="0" value="0" step="1" aria-label="Desplazar vista previa de ayuda">
+                    <div class="help-preview-controls"><button id="help-previous">Fila anterior</button><button id="help-next">Fila siguiente</button><button id="help-try">Ver en simulador</button></div>
+                    <p class="small">Las cuatro filas son de lectura, sin título ni pie. Al volver al simulador, las ayudas usan tus textos guardados.</p>
+                </aside>
+            </div>
+        </section>
         <footer><span>Propuesta de interfaz · rama feature/programas-combinados</span><span>Girás para elegir. Pulsás para confirmar.</span></footer>
     </main>
 </body>

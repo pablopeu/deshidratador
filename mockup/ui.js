@@ -80,6 +80,7 @@
             this.actual = 25; this.relay = false; this.demand = false;
             this.editing = null; this.slotDraft = null; this.programDraft = null;
             this.pauseTimeout = false; this.apUntil = 0; this.messageId = 0;
+            this.helpOverrides = {};
             this.feedback = 'Listo para probar. Girá hasta [MAN] para abrir los programas.';
             this.error = false;
             this.recovering = active(this.state.run.phase);
@@ -124,6 +125,18 @@
             this.focus = Math.max(0, this.mainItems().indexOf(focus));
         }
         item(label, action) { return { label, action }; }
+        defaultHelp(topic) {
+            if(!Object.hasOwn(helpLines,topic)) throw new Error('Ayuda desconocida.');
+            return clone(helpLines[topic]);
+        }
+        helpContent(topic) { return this.helpOverrides[topic] || helpLines[topic]; }
+        setHelpContent(topic,lines) {
+            if(!Object.hasOwn(helpLines,topic) || !Array.isArray(lines) || !lines.length ||
+                !lines.every(line=>typeof line.text==='string' && line.text.length<=20 && Array.isArray(line.inverse) && line.inverse.length===line.text.length && line.inverse.every(v=>typeof v==='boolean'))) throw new Error('Texto de ayuda inválido.');
+            this.helpOverrides[topic]=lines.map(line=>({text:line.text,inverse:[...line.inverse]}));
+            while(this.helpOverrides[topic].length<4) this.helpOverrides[topic].push({text:'',inverse:[]});
+            if(this.page==='help' && this.context.topic===topic) this.context.offset=clamp(this.context.offset,0,this.helpOverrides[topic].length-4);
+        }
         items() {
             const item = (label, action) => this.item(label, action);
             const back = () => this.back();
@@ -182,7 +195,7 @@
         edit(kind,value,low,high) { this.editing = { kind,value,low,high }; }
         rotate(delta) {
             this.interacted = this.wall;
-            if(this.page === 'help') { this.context.offset = clamp(this.context.offset + delta,0,Math.max(0,helpLines[this.context.topic].length-4)); return; }
+            if(this.page === 'help') { this.context.offset = clamp(this.context.offset + delta,0,Math.max(0,this.helpContent(this.context.topic).length-4)); return; }
             if(this.editing) { this.editing.value = clamp(this.editing.value+delta,this.editing.low,this.editing.high); return; }
             const length = this.items().length;
             this.focus = (this.focus + delta % length + length) % length;
@@ -416,7 +429,7 @@
                 put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'Tiempo'); put(2,14,'v1.6.0'); put(3,0,'[Ayuda]'); put(3,12,'[Volver]');
                 selected=[[0,0],[1,0],[2,0],[3,0],[3,12]][this.focus];
             } else if(this.page==='help') {
-                const lines=helpLines[this.context.topic];
+                const lines=this.helpContent(this.context.topic);
                 for(let row=0;row<4;row++) {
                     const line=lines[this.context.offset+row];
                     put(row,0,line ? line.text : '');

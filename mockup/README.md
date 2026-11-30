@@ -82,12 +82,46 @@ del sensor, watchdog, tareas FreeRTOS, Telegram o exclusión OTA. Sus resultados
 no verifican firmware ni hardware. El registro v2 y la migracion se implementan y prueban en C++
 por separado; el mockup no verifica esas transacciones fisicas.
 
+## Editor de ayudas
+
+La pestaña Editor de ayudas tambien se abre con `/#ayudas` en la URL del
+servidor. Permite editar por separado Ayuda Programas y Ayuda de CFG.
+
+El area de escritura y el LCD muestran veinte caracteres por fila. Al llegar
+al borde el texto continua en la siguiente; Enter fuerza un salto. La regla
+de veinte columnas y el contador de la fila ayudan a ajustar cada renglon.
+Seleccionar letras y pulsar Texto invertido o Texto normal aplica ese formato
+sin ocupar columnas. Sin seleccion, los botones eligen el formato para escribir.
+Deshacer/Rehacer incluye texto y formato; tambien Ctrl+Z y Ctrl+Shift+Z.
+
+La vista previa usa las cuatro filas completas. Sigue al cursor o se puede
+desplazar con su deslizador/botones. Ver en simulador abre esa ayuda con los
+textos editados para probar el encoder y su timeout. El editor no vence por
+inactividad ni modifica recetas o fase; el contador simulado sigue funcionando.
+
+Los borradores se guardan automaticamente en este navegador y origen, en
+`horno.ui.ayudas.v1`, separado de la memoria del ciclo. Se conserva la ultima
+ayuda seleccionada. Las tildes se normalizan a ASCII y se informa la adaptacion;
+los archivos importados se validan antes de reemplazar datos.
+
+- Descargar ayudas guarda ambas ayudas y su formato en `horno-ayudas.json`.
+- Importar ayudas recupera ese JSON en otro navegador o computadora.
+- Exportar HelpText.h descarga los arrays PROGRAM_HELP y CONFIG_HELP compatibles
+  con el firmware: filas de hasta veinte caracteres y al menos cuatro filas,
+  completadas con vacios si hace falta. El texto invertido se representa en
+  mayusculas en ese archivo, de acuerdo al driver del LCD real.
+- Restaurar esta ayuda recupera solo el tema actual; se puede deshacer.
+
+Exportar no escribe Horno/HelpText.h, no compila, no carga el ESP32 ni modifica
+la release 1.6.0. El archivo descargado queda disponible para una actualizacion
+posterior de los textos del firmware.
+
 ## Verificación del mockup
 
 Sin compilar firmware, con Node disponible:
 
 ```sh
-node --test tests/mockup.test.cjs
+node --test tests/mockup.test.cjs tests/help-editor.test.cjs
 ```
 
 Las once pruebas recorren creación completa, borradores y timeout, inserción/
@@ -95,6 +129,14 @@ quita y límite de pasos, espera de bajada, copia congelada, recuperación,
 confirmación de parada, fallas y presentación del LCD. También verifican foco
 de origen al vencer CFG, ayudas desplazables sin escrituras y regreso a manual.
 Son pruebas del prototipo.
+
+Seis pruebas adicionales del editor verifican ancho, formato entre filas,
+insercion/borrado con letras repetidas, ASCII, deshacer/rehacer, JSON validado,
+cabecera con cuatro filas minimas y aislamiento respecto del estado termico.
+En Chrome se comprobo tambien la alineacion real con formatos mezclados,
+seleccion, descargas/importacion, persistencia al recargar, enlace directo,
+uso de textos en CFG y vista movil sin desborde. La cabecera exportada de
+prueba compila como C++17; estas pruebas no requieren compilacion Arduino.
 
 El 2026-11-29 también se probó en Chrome headless mediante Playwright: creación
 de A/B/C y P01 usando los botones visibles, selección/inicio, espera de bajada,

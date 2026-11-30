@@ -27,6 +27,7 @@
         event.preventDefault(); encoder(event.deltaY>0?1:-1);
     },{passive:false});
     document.addEventListener('keydown',event=>{
+        if($('simulator-panel').hidden || event.target.closest('[role="tab"]')) return;
         if(event.altKey || event.ctrlKey || event.metaKey || ['INPUT','SELECT','TEXTAREA'].includes(event.target.tagName)) return;
         if(['ArrowLeft','ArrowDown','ArrowRight','ArrowUp'].includes(event.key)) {
             event.preventDefault(); encoder(['ArrowLeft','ArrowUp'].includes(event.key)?-1:1);
