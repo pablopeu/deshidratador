@@ -1,5 +1,6 @@
 #pragma once
 #include "Config.h"
+#include "ProgramTypes.h"
 #include <stdint.h>  // C/C++ standard library (no Arduino library to install)
 #include <math.h>  // C/C++ standard library (no Arduino library to install)
 #include <stddef.h>  // C/C++ standard library (no Arduino library to install)
@@ -84,8 +85,8 @@ inline bool validRecord(const Record& r, int minTemp = cfg::MIN_TEMP)
 // Usar solo tras reconocimiento local aceptado por Oven::acknowledge().
 inline bool acknowledgeStoredThermalFault(Record& r)
 {
-    if (!validRecord(r) || (r.phase != (uint32_t)Phase::SensorFault &&
-                            r.phase != (uint32_t)Phase::Overheat))
+    if (!validRecord(r) ||
+        (r.phase != (uint32_t)Phase::SensorFault && r.phase != (uint32_t)Phase::Overheat))
         return false;
     r.phase = (uint32_t)Phase::Idle;
     r.hash = recordHash(r);
@@ -105,6 +106,8 @@ class Oven
     uint32_t elapsedMs = 0, lastTick = 0, lastOff = 0, lastSample = 0;
     bool sampled = false;
     bool recovering = false;
+    ProgramRun program;
+    bool stepPending = false;
     void begin(uint32_t now)
     {
         lastTick = lastOff = now;
@@ -119,6 +122,10 @@ class Oven
     // sensor valido.
     void restore(const Record& r, uint32_t now)
     {
+        program = ProgramRun{};
+        program.manualTemp = r.temp;
+        program.manualHours = r.hours;
+        stepPending = false;
         temp = r.temp;
         hours = r.hours;
         phase = (Phase)r.phase;
@@ -219,6 +226,13 @@ class Oven
         {
             recovering = false;
             dt = 0;
+            if (program.combined() && phase == Phase::Preheat)
+                waitDirection();
+        }
+        if (stepPending)
+        {
+            output(false, now);
+            return;
         }
         // Acumular solo en marcha y saturar al tiempo objetivo, incluso si se redujeron las
         // horas.
@@ -228,17 +242,37 @@ class Oven
             elapsedMs += dt < left ? dt : left;
             if (elapsedMs >= duration())
             {
+                if (program.combined() && program.index + 1 < program.count)
+                {
+                    // El indice, ajustes y contador se guardan juntos antes de otro ON.
+                    output(false, now);
+                    ++program.index;
+                    temp = program.steps[program.index].temp;
+                    hours = program.steps[program.index].hours;
+                    elapsedMs = 0;
+                    waitDirection();
+                    change(Phase::Preheat, now);
+                    dirty = stepPending = true;
+                    return;
+                }
                 change(Phase::Done, now);
                 return;
             }
         }
         // Primer cruce del setpoint: pasa a marcha. El tiempo comienza en la siguiente iteracion.
-        if (phase == Phase::Preheat && actual >= temp)
+        if (phase == Phase::Preheat &&
+            (program.combined() && program.wait == 2 ? actual <= temp : actual >= temp))
         {
             change(Phase::Running, now);
         }
         if (!active(phase))
         {
+            output(false, now);
+            return;
+        }
+        if (phase == Phase::Preheat && program.combined() && program.wait == 2)
+        {
+            demand = false;
             output(false, now);
             return;
         }
@@ -260,11 +294,74 @@ class Oven
         if (active(phase) || fault(phase) || !fresh(now) || actual >= cfg::HIGH_LIMIT)
             return false;
         elapsedMs = 0;
+        if (program.combined())
+        {
+            program.index = 0;
+            temp = program.steps[0].temp;
+            hours = program.steps[0].hours;
+            waitDirection();
+        }
+        ++program.serial;
         lastTick = now;
         demand = actual < temp;
         change(Phase::Preheat, now);
         dirty = true;
         tick(now);
+        return true;
+    }
+
+    void waitDirection()
+    {
+        program.wait = actual > temp ? 2 : 1;
+        demand = program.wait == 1 && actual < temp;
+    }
+
+    bool selectionCurrent(const ProgramLibrary& lib) const
+    {
+        return !program.combined() ||
+               (program.selected < (int)PROGRAM_COUNT && validLibrary(lib) &&
+                program.revision == lib.revision && lib.programs[program.selected].count != 0);
+    }
+
+    bool selectProgram(const ProgramLibrary& lib, int id, uint32_t now)
+    {
+        if (active(phase) || fault(phase) || id < 0 || id >= (int)PROGRAM_COUNT ||
+            !validLibrary(lib) || !lib.programs[id].count)
+            return false;
+        const auto serial = program.serial;
+        const auto mt = program.manualTemp, mh = program.manualHours;
+        program = ProgramRun{};
+        program.manualTemp = mt;
+        program.manualHours = mh;
+        program.serial = serial;
+        program.selected = id;
+        program.count = lib.programs[id].count;
+        program.revision = lib.revision;
+        for (unsigned i = 0; i < program.count; ++i)
+        {
+            const auto slot = lib.programs[id].slots[i];
+            program.steps[i] = {slot, lib.slots[slot].temp, lib.slots[slot].hours};
+        }
+        temp = program.steps[0].temp;
+        hours = program.steps[0].hours;
+        elapsedMs = 0;
+        change(Phase::Idle, now);
+        dirty = true;
+        return true;
+    }
+
+    bool selectManual(uint32_t now)
+    {
+        if (active(phase) || fault(phase))
+            return false;
+        const auto mt = program.manualTemp, mh = program.manualHours, serial = program.serial;
+        program = ProgramRun{};
+        program.manualTemp = temp = mt;
+        program.manualHours = hours = mh;
+        program.serial = serial;
+        elapsedMs = 0;
+        change(Phase::Idle, now);
+        dirty = true;
         return true;
     }
 
@@ -289,11 +386,12 @@ class Oven
 
     bool setTemp(int n, uint32_t now)
     {
-        if (n < cfg::MIN_TEMP || n > cfg::MAX_TEMP)
+        if (program.combined() || n < cfg::MIN_TEMP || n > cfg::MAX_TEMP)
             return false;
         if (temp != n)
         {
             temp = n;
+            program.manualTemp = n;
             dirty = true;
         }
         tick(now);
@@ -303,11 +401,12 @@ class Oven
     // Reevaluar de inmediato: reducir horas por debajo de lo transcurrido finaliza el ciclo.
     bool setHours(int n, uint32_t now)
     {
-        if (n < cfg::MIN_HOURS || n > cfg::MAX_HOURS)
+        if (program.combined() || n < cfg::MIN_HOURS || n > cfg::MAX_HOURS)
             return false;
         if (hours != n)
         {
             hours = n;
+            program.manualHours = n;
             dirty = true;
         }
         tick(now);

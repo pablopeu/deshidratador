@@ -3,15 +3,17 @@
 #include <LiquidCrystal_I2C.h>  // https://github.com/markub3327/LiquidCrystal_I2C
 #include "OvenNetwork.h"
 #include "RtcClock.h"
-// All layout coordinates and text templates are in Display.cpp.
+
 class Display
 {
    public:
     void begin();
-    void rotate(int d, const Snapshot& s);
-    void press(const Snapshot& s);
-    void render(const Snapshot& s);
+    void rotate(int d, const Snapshot& s, const ProgramLibrary* library = nullptr);
+    void press(const Snapshot& s, const ProgramLibrary* library = nullptr);
+    void render(const Snapshot& s, const ProgramLibrary* library = nullptr);
     bool read(Action& a, int& value);
+    bool read(LocalCommand& command);
+    void result(bool ok, RejectReason reason);
 
    private:
     enum Page
@@ -22,34 +24,61 @@ class Display
         FaultConfirm,
         Clock,
         Config,
-        TimeMode
+        TimeMode,
+        Mode,
+        Slots,
+        SlotEdit,
+        Programs,
+        ProgramDetail,
+        ProgramEdit,
+        StepActions,
+        LetterPicker,
+        ProgramReview,
+        SlotDelete,
+        ProgramDelete,
+        HelpPrograms,
+        HelpConfig,
+        Execution,
+        Outcome
     };
-    // Estado local de la UI. draft no modifica el setpoint hasta confirmar.
     Page page = Main;
-    int focus = 0, draft = 0;
+    int focus = 0, draft = 0, origin = 3;
     ClockFields clockDraft;
     bool editing = false, pending = false;
     Action action = Action::Status;
     int value = 0;
     uint32_t interacted = 0, lastDraw = 0;
-    bool force = true;
-    bool wifiWasAP = false;
-    // Cache de cuatro filas para evitar escrituras I2C innecesarias y parpadeos.
+    bool force = true, wifiWasAP = false;
+    unsigned slotId = 0, programId = 0, stepIndex = 0, letterOperation = 0, helpOffset = 0;
+    ProgramSlot slotDraft;
+    ProgramDefinition programDraft;
+    uint32_t draftRevision = 0;
+    bool slotExisted = false, awaiting = false;
+    LocalCommand local;
+    Page destination = Main, errorBack = Main;
+    int destinationFocus = 0, errorFocus = 0;
+    RejectReason error = RejectReason::None;
     char previous[4][21]{};
     bool cursorVisible = false, cursorBlink = false;
     int cursorRow = -1, cursorCol = -1;
+    LiquidCrystal_I2C lcd{cfg::LCD_ADDR, 20, 4};
     void writeChanges(char (&rows)[4][21]);
     void updateCursor(bool visible, bool blink, int col, int row);
-    LiquidCrystal_I2C lcd{cfg::LCD_ADDR, 20, 4};
-    // Buzon de una accion para la tarea de control.
+    int count(const Snapshot& s, const ProgramLibrary& library) const;
+    int letterAt(int index, const ProgramLibrary& library) const;
+    void itemText(int index, const Snapshot& s, const ProgramLibrary& library,
+                  char (&out)[40]) const;
+    void queueLocal(Action a, int v, Page next, int f);
+    void reject(RejectReason reason);
     void emit(Action a, int v = 0)
     {
         pending = true;
         action = a;
         value = v;
+        local = LocalCommand{};
+        local.action = a;
+        local.value = v;
     }
-
-    // Cambiar de pagina y cancelar cualquier borrador anterior.
     void navigate(Page p, int f = 0)
     {
         page = p;

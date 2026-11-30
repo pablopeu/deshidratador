@@ -24,7 +24,7 @@
             'Agregar paso: elija letras, ej. A-B-A-C.',
             'Guardar. Seleccionar y Aplicar lo eligen.',
             'INICIO comienza. Cada paso espera su C.',
-            'Sin guardar, Volver o 5 s cancelan cambios.',
+            'Sin guardar, Volver o 20 s cancelan cambios.',
             'Para usar manual: Programas, Volver a manual.'
         ],
         config: [
@@ -32,8 +32,8 @@
             'WiFi: muestra estado. Config. abre el portal local por 5 minutos.',
             'Tiempo: elige Pas, Res o Fin en la principal.',
             'Pas: transcurrido. Res: restante. Fin: hora de finalizacion.',
-            'Fin usa RTC valido. En programas, solo en el ultimo paso.',
-            'Girar navega; pulsar elige. Sin tocar 5 s vuelve a principal.'
+            'Fin: requiere RTC valido. En programas se estima al contar el ultimo paso.',
+            'En CFG, girar recorre opciones y pulsar entra. Sin uso 5 s vuelve a principal.'
         ]
     };
     const helpTerms = ['Subprogramas','Programas','Reloj RTC','WiFi','Tiempo','Pas','Res','Fin','Config.','Guardar','Volver a manual','Volver','Agregar paso','Seleccionar','Aplicar','INICIO','Crear'];
@@ -160,12 +160,12 @@
                 case 'letters': return [...s.slots.flatMap((slot,id) => slot ? [item(`${letters[id]} ${slot.temp}C ${pad(slot.hours)}h`, () => this.chooseLetter(id))] : []), item('[Volver]',back)];
                 case 'review': {
                     const steps = this.resolve(this.context.id);
-                    return [item('Aplicar seleccion', () => this.selectProgram()), ...steps.map((v,i) => item(`${pad(i+1)} ${letters[v.id]} ${v.temp}C ${pad(v.hours)}h`, () => {})), item(`Total: ${steps.reduce((n,v) => n+v.hours,0)}h + espera`, () => {}), item('[Volver]',back)];
+                    return [item(`Aplicar ${pname(this.context.id)}`, () => this.selectProgram()), ...steps.map((v,i) => item(`${pad(i+1)} ${letters[v.id]} ${v.temp}C ${pad(v.hours)}h`, () => {})), item(`Total: ${steps.reduce((n,v) => n+v.hours,0)}h`, () => {}), item('[Volver]',back)];
                 }
                 case 'execution': {
                     const r = s.run, passed = r.steps.slice(0,r.index).reduce((n,v) => n+v.hours*3600,0)+r.elapsed;
                     const total = r.steps.reduce((n,v) => n+v.hours*3600,0);
-                    return [item(`${pname(r.source)} ${pad(r.index+1)}/${pad(r.steps.length)} ${letters[r.steps[r.index].id]}`, () => {}), item(`Paso: ${duration(r.elapsed)}`, () => {}), item(`Pas: ${duration(passed)}`, () => {}), item(`Res: ${duration(total-passed,true)}`, () => {}), item('Sin esperas termicas', () => {}), ...r.steps.map((v,i) => item(`${pad(i+1)} ${letters[v.id]} ${v.temp}C ${pad(v.hours)}h`, () => {})), item('[Volver]',back)];
+                    return [item(`${pname(r.source)} ${pad(r.index+1)}/${pad(r.steps.length)} ${letters[r.steps[r.index].id]}`, () => {}), item(`Paso: ${duration(r.elapsed)}`, () => {}), item(`Pas: ${duration(passed)}`, () => {}), item(`Res: ${duration(total-passed,true)}`, () => {}), item('Sin contar esperas', () => {}), ...r.steps.map((v,i) => item(`${pad(i+1)} ${letters[v.id]} ${v.temp}C ${pad(v.hours)}h`, () => {})), item('[Volver]',back)];
                 }
                 case 'config': return [item('Reloj RTC', () => this.openClock()), item('WiFi', () => this.open('wifi',{},1)), item('Tiempo', () => this.open('timeMode',{},s.timeView)), item('[Ayuda]', () => this.open('help',{ topic:'config',offset:0 })), item('[Volver]',back)];
                 case 'help': return [item('[Volver]',back)];
@@ -328,7 +328,7 @@
             this.wall+=realSeconds; this.sim+=realSeconds*rate;
             this.control(realSeconds*rate);
             if(active(this.state.run.phase) && this.sim-(this.checkpoint || 0)>=30) { this.checkpoint=this.sim; this.persist(); }
-            const timeout=this.page==='main' ? this.editing ? 30 : 0 : 5;
+            const timeout=this.timeout();
             if(this.pauseTimeout) this.interacted=this.wall;
             if(timeout && this.wall-this.interacted>=timeout) {
                 const wasSecondary=this.page!=='main';
@@ -338,6 +338,11 @@
                 } else this.editing=null;
                 this.note('Timeout: se descartó el borrador sin guardar ni detener el ciclo.');
             }
+        }
+        timeout() {
+            if(this.page==='main') return this.editing?30:0;
+            const origin=this.stack.find(entry=>entry.page==='main');
+            return origin && this.mainItems()[origin.focus]==='mode' ? 20 : 5;
         }
         advanceHour() { this.sim+=3600; this.control(3600); this.persist(); if(this.state.run.phase==='Preheat') this.note('Sigue esperando temperatura: no se contó esa hora.'); }
         clockDate() { return new Date(Date.now()+this.state.clockOffset-3*3600*1000); }
@@ -408,7 +413,7 @@
                 selected=[[1,0],[2,0],[3,0],[3,12]][this.focus];
                 if(this.editing) cursor={row:this.focus+1,col:14,blink:true};
             } else if(this.page==='config') {
-                put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'Tiempo'); put(2,14,'v1.5.5'); put(3,0,'[Ayuda]'); put(3,12,'[Volver]');
+                put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'Tiempo'); put(2,14,'v1.6.0'); put(3,0,'[Ayuda]'); put(3,12,'[Volver]');
                 selected=[[0,0],[1,0],[2,0],[3,0],[3,12]][this.focus];
             } else if(this.page==='help') {
                 const lines=helpLines[this.context.topic];
@@ -441,7 +446,7 @@
                 selected=[this.focus-first+(title?1:0),0];
             }
             if(selected) rows[selected[0]][selected[1]]='>';
-            const timeout=this.page==='main' ? this.editing?30:0 : 5;
+            const timeout=this.timeout();
             return { rows:rows.map(row=>row.join('')),inverse,cursor,timeout,remaining:timeout?Math.max(0,timeout-(this.wall-this.interacted)):0,...this.help() };
         }
         help() {
@@ -449,7 +454,7 @@
                 main:['Pantalla principal','La tercera fila reúne INICIO, CFG y MAN/P01. CFG abre la configuración; MAN/P01 permite crear o elegir programas. Temperatura y horas quedan arriba.'],
                 mode:['Subprogramas y programas','Primero definí las letras en Subprogramas; después combinalas en Programas. Ayuda Programas explica el recorrido con el encoder.'],
                 slots:['Subprogramas A–J','Girá para recorrer las diez letras. Pulsá una posición para crearla o editarla. Los cambios se conservan únicamente al elegir Guardar.'],
-                slotEdit:[`Editar ${this.slotDraft?letters[this.slotDraft.id]:''}`,'Pulsá temperatura u horas, girá y pulsá para confirmar el campo. Después elegí Guardar. Volver o 5 segundos sin interacción descartan el borrador.'],
+                slotEdit:[`Editar ${this.slotDraft?letters[this.slotDraft.id]:''}`,'Pulsá temperatura u horas, girá y pulsá para confirmar el campo. Después elegí Guardar. Volver o 20 segundos sin interacción descartan el borrador.'],
                 programs:['Programas P01–P10','Cada programa puede tener hasta veinte pasos y repetir letras. Con uno seleccionado e inactivo aparece Volver a manual; durante la marcha, Ejecución permite consultar la copia activa.'],
                 programDetail:[this.context.id!==undefined?pname(this.context.id):'Programa','Seleccionar permite revisar y aplicar; Editar pasos modifica la secuencia. Guardar o seleccionar nunca inicia calor.'],
                 programEdit:['Armar la secuencia','Agregar paso permite elegir una letra. Pulsá una fila para cambiarla, insertar antes o quitarla. Al terminar recorré la lista hasta Guardar.'],
@@ -458,7 +463,7 @@
                 review:['Revisar y seleccionar','Recorré los pasos y el total de mantenimiento. Aplicar selecciona este programa; luego INICIO en la principal comienza el ciclo.'],
                 execution:['Copia en ejecución','Estos valores se congelaron al iniciar. Editar la biblioteca no modifica esta secuencia. Los totales excluyen las esperas térmicas.'],
                 config:['Configuración','Reloj RTC, WiFi y Tiempo conservan sus funciones. Abajo, Ayuda explica cada opción y Volver regresa a CFG en la principal.'],
-                help:['Ayuda del controlador','Girá para desplazar el texto una línea por paso. Pulsá para volver al menú y conservar el foco en su ayuda. Cada giro renueva el timeout de cinco segundos.'],
+                help:['Ayuda del controlador','Girá para desplazar el texto una línea por paso. Pulsá para volver al menú. Cada giro renueva el timeout: 20 segundos en MAN y 5 en CFG.'],
                 timeMode:['Presentación del tiempo','En combinado, Pas y Res corresponden al paso actual. Fin solo aparece durante el mantenimiento del último paso. Pulsar guarda la preferencia.'],
                 wifi:['WiFi simulado','Este menú reproduce el portal manual y su plazo independiente de cinco minutos. No configura WiFi real.'],
                 clock:['Reloj simulado','Hora, minuto, día, mes y año se editan con el encoder. Guardar aplica el conjunto. No modifica el contador del ciclo.'],

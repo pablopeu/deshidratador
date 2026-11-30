@@ -43,15 +43,15 @@ test('crear A/B/C y armar A-B-A-C con giros, pulsaciones y guardado explícito',
     assert.ok(validState(model.state));
 });
 
-test('timeout de 5 s descarta campos confirmados y secuencias sin guardar',()=>{
+test('timeout de 20 s en MAN descarta campos confirmados y secuencias sin guardar',()=>{
     const model=new Model();
     choose(model,'mode'); choose(model,'Subprogramas'); choose(model,'A vacio');
     choose(model,'Temperatura:'); model.rotate(20); model.press();
-    model.tick(4.99); assert.equal(model.page,'slotEdit');
+    model.tick(19.99); assert.equal(model.page,'slotEdit');
     model.tick(.01); assert.equal(model.page,'main'); assert.equal(model.state.slots[0],null);
     model.loadExample(); choose(model,'mode'); choose(model,'Programas'); choose(model,'P01'); choose(model,'Editar');
     choose(model,'Agregar paso'); choose(model,'C ');
-    model.tick(5);
+    model.tick(20);
     assert.deepEqual(model.state.programs[0],[0,1,0,2]);
     assert.equal(model.programDraft,null);
 });
@@ -138,7 +138,7 @@ test('LCD de 80 celdas, CONFIG preservado, modo fin y timeout AP independiente',
     assert.equal(model.view().rows[2].slice(18),' -');
     choose(model,'config');
     assert.deepEqual(model.view().rows.map(v=>v.length),[20,20,20,20]);
-    assert.equal(model.view().rows[2].slice(14),'v1.5.5');
+    assert.equal(model.view().rows[2].slice(14),'v1.6.0');
     choose(model,'Tiempo'); choose(model,'Hora de finalizacion');
     model.tick(5); assert.match(model.view().rows[1],/Fin:--:--/);
     choose(model,'config'); choose(model,'WiFi'); choose(model,'[Config.]');
@@ -160,7 +160,8 @@ test('timeout conserva el foco de origen en CFG y sus pantallas anidadas',()=>{
     }
     choose(model,'config'); choose(model,'[Volver]');
     assert.equal(model.mainItems()[model.focus],'config');
-    choose(model,'mode'); model.tick(5);
+    choose(model,'mode'); model.tick(5); assert.equal(model.page,'mode'); model.tick(15.01);
+    assert.equal(model.page,'main');
     assert.equal(model.mainItems()[model.focus],'mode');
     assert.equal(writes.length,0);
 });
@@ -173,7 +174,7 @@ test('subprogramas primero y ayuda desplazable completa, acotada y sin escritura
     choose(model,'[Ayuda Programas]');
     assert.match(model.view().rows[0],/1\. Subprogramas:/);
     const first=model.view().rows[0];
-    model.tick(4); model.rotate(1); model.tick(4);
+    model.tick(19); model.rotate(1); model.tick(19);
     assert.equal(model.page,'help'); assert.notEqual(model.view().rows[0],first);
     model.rotate(1000);
     assert.match(model.view().rows.join(' '),/manual/);

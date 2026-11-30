@@ -6,12 +6,30 @@
 uint32_t fakeMillis = 0;
 bool fakeAP = false;
 uint32_t fakeIP = 0;
-bool networkAP() { return fakeAP; }
-bool networkConnected() { return fakeIP != 0; }
-uint32_t networkStationIP() { return fakeIP; }
-bool networkBotReady() { return false; }
-bool networkOTAUpdating() { return false; }
-unsigned networkOTAProgress() { return 0; }
+bool networkAP()
+{
+    return fakeAP;
+}
+bool networkConnected()
+{
+    return fakeIP != 0;
+}
+uint32_t networkStationIP()
+{
+    return fakeIP;
+}
+bool networkBotReady()
+{
+    return false;
+}
+bool networkOTAUpdating()
+{
+    return false;
+}
+unsigned networkOTAProgress()
+{
+    return 0;
+}
 
 void draw(Display& d, const Snapshot& s)
 {
@@ -37,7 +55,7 @@ int main()
     // Giro antihorario desde el primer foco: debe ir al ultimo y volver.
     d.rotate(-1, s);
     draw(d, s);
-    assert(LiquidCrystal_I2C::cells[2][9] == '>');
+    assert(LiquidCrystal_I2C::cells[2][13] == '>');
     assert(LiquidCrystal_I2C::cells[0][5] == ':');
     d.rotate(1, s);
     draw(d, s);
@@ -77,7 +95,7 @@ int main()
 
     // El LCD no debe escribir texto sin cambios y solo una celda cuando cambia un digito.
     draw(d, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[3]+1, "RESET SENSOR", 12));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 1, "RESET SENSOR", 12));
     puts("PASS recovered sensor shows RESET SENSOR while fault remains latched");
     int n = LiquidCrystal_I2C::writes;
     draw(d, s);
@@ -92,7 +110,7 @@ int main()
     draw(d, s);
     const uint8_t wifiGlyph[] = {21, 21, 10, 0, 29, 16, 25, 17};
     const uint8_t glyph = (uint8_t)LiquidCrystal_I2C::cells[2][19];
-    assert(LiquidCrystal_I2C::cells[2][17] == ' ' && LiquidCrystal_I2C::cells[2][18] == ' ');
+    assert(LiquidCrystal_I2C::cells[2][17] == ']' && LiquidCrystal_I2C::cells[2][18] == ' ');
     assert(glyph > 0 && glyph < 8);
     assert(!memcmp(LiquidCrystal_I2C::glyphs[glyph], wifiGlyph, sizeof(wifiGlyph)));
     n = LiquidCrystal_I2C::writes;
@@ -152,7 +170,7 @@ int main()
     fakeMillis += cfg::EDIT_TIMEOUT_MS;
     edit.render(s);
     assert(!LiquidCrystal_I2C::blinking && !edit.read(action, value));
-    assert(!memcmp(LiquidCrystal_I2C::cells[0]+6, "60", 2));
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 6, "60", 2));
     puts("PASS UI edit timeout cancels unconfirmed changes");
 
     // Confirmacion local: No no emite parada; Si emite exactamente una orden.
@@ -176,24 +194,24 @@ int main()
     s.rtcStamp = (uint32_t)clockUTCMinutes({2026, 11, 28, 9, 5}) * 60;
     clockView.begin();
     draw(clockView, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[3]+15, " 9:05", 5));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 15, " 9:05", 5));
     s.rtcStamp = (uint32_t)clockUTCMinutes({2026, 11, 28, 18, 5}) * 60;
     draw(clockView, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[3]+15, "18:05", 5));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 15, "18:05", 5));
     s.rtcStamp = (uint32_t)clockUTCMinutes({2026, 11, 28, 0, 5}) * 60;
     draw(clockView, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[3]+15, " 0:05", 5));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 15, " 0:05", 5));
     s.phase = Phase::SensorFault;
     draw(clockView, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[3]+1, "RESET SENSOR", 12));
-    assert(!memcmp(LiquidCrystal_I2C::cells[3]+16, "0:05", 4));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 1, "RESET SENSOR", 12));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 16, "0:05", 4));
     clockView.rotate(-1, s);
     draw(clockView, s);
-    assert(LiquidCrystal_I2C::cells[2][9] == '>');
-    assert(!memcmp(LiquidCrystal_I2C::cells[3]+1, "RESET SENSOR", 12));
+    assert(LiquidCrystal_I2C::cells[2][13] == '>');
+    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 1, "RESET SENSOR", 12));
     s.rtcOK = false;
     draw(clockView, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[3]+15, "--:--", 5));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 15, "--:--", 5));
     puts("PASS local 24-hour clock, no zero hour padding, invalid RTC and full fault label");
 
     // Editar hora y minutos no toca el hardware hasta elegir Guardar.
@@ -208,7 +226,7 @@ int main()
     clockEdit.rotate(9, s);
     draw(clockEdit, s);
     assert(LiquidCrystal_I2C::blinking);
-    assert(!memcmp(LiquidCrystal_I2C::cells[2]+5, "18", 2));
+    assert(!memcmp(LiquidCrystal_I2C::cells[2] + 5, "18", 2));
     clockEdit.press(s);
     assert(!clockEdit.read(action, value));
     clockEdit.rotate(1, s);
@@ -222,7 +240,8 @@ int main()
     assert(value == clockUTCMinutes({2026, 1, 31, 18, 12}));
     assert(!clockEdit.read(action, value));
     assert(s.phase == Phase::Running && s.elapsedMs == 123456);
-    puts("PASS clock editor saves one UTC action only on explicit confirmation during a live cycle");
+    puts(
+        "PASS clock editor saves one UTC action only on explicit confirmation during a live cycle");
 
     // Fecha: enero 31 -> febrero bisiesto -> anio no bisiesto, sin fechas imposibles.
     Display calendar;
@@ -259,34 +278,35 @@ int main()
     fakeMillis += cfg::MENU_TIMEOUT_MS;
     cancelClock.render(s);
     assert(!cancelClock.read(action, value) && !LiquidCrystal_I2C::blinking);
-    assert(!memcmp(LiquidCrystal_I2C::cells[2]+10, "CONFIG]", 7));
+    assert(!memcmp(LiquidCrystal_I2C::cells[2] + 9, "CFG]", 4));
     puts("PASS clock editor cancel and timeout leave RTC unchanged");
     // CONFIG sin titulo: version corta a la derecha del tercer renglon, Volver debajo.
     Display menu;
     menu.begin();
     menu.rotate(3, s);
     draw(menu, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[2]+10, "CONFIG]", 7));
+    assert(!memcmp(LiquidCrystal_I2C::cells[2] + 9, "CFG]", 4));
     menu.press(s);
     draw(menu, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[0]+1, "Reloj RTC", 9));
-    assert(!memcmp(LiquidCrystal_I2C::cells[1]+1, "WiFi", 4));
-    assert(!memcmp(LiquidCrystal_I2C::cells[2]+1, "Tiempo", 6));
-    assert(!memcmp(LiquidCrystal_I2C::cells[3], "[Volver]", 8));
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "Reloj RTC", 9));
+    assert(!memcmp(LiquidCrystal_I2C::cells[1] + 1, "WiFi", 4));
+    assert(!memcmp(LiquidCrystal_I2C::cells[2] + 1, "Tiempo", 6));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3], "[Ayuda]", 7));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 12, "[Volver]", 8));
     char version[32];
     snprintf(version, sizeof(version), "v%s", cfg::VERSION);
-    assert(!memcmp(LiquidCrystal_I2C::cells[2]+20-strlen(version), version, strlen(version)));
+    assert(!memcmp(LiquidCrystal_I2C::cells[2] + 20 - strlen(version), version, strlen(version)));
     assert(!menu.read(action, value));
     menu.rotate(-1, s);
     draw(menu, s);
-    assert(LiquidCrystal_I2C::cells[3][0] == '>');
+    assert(LiquidCrystal_I2C::cells[3][12] == '>');
     menu.rotate(1, s);
     draw(menu, s);
     assert(LiquidCrystal_I2C::cells[0][0] == '>');
     menu.rotate(-1, s);
     menu.press(s);
     draw(menu, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[2]+10, "CONFIG]", 7));
+    assert(!memcmp(LiquidCrystal_I2C::cells[2] + 9, "CFG]", 4));
     puts("PASS fixed CONFIG layout, right-aligned short version, return below and navigation wrap");
 
     // Duracion se ajusta desde la principal, sin pagina duplicada en CONFIG.
@@ -311,7 +331,7 @@ int main()
     const uint32_t opened = fakeMillis;
     fakeMillis = opened + cfg::MENU_TIMEOUT_MS - 1;
     timeout.render(s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[0]+1, "Reloj RTC", 9));
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "Reloj RTC", 9));
     fakeMillis = opened + cfg::MENU_TIMEOUT_MS;
     timeout.render(s);
     fakeMillis += 50;  // Respetar refresco diferencial maximo de 20 Hz.
@@ -330,7 +350,7 @@ int main()
     activity.rotate(1, s);
     fakeMillis += 4500;
     activity.render(s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[0]+1, "Reloj RTC", 9));
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "Reloj RTC", 9));
     fakeMillis += 500;
     activity.render(s);
     fakeMillis += 50;
@@ -409,16 +429,16 @@ int main()
     s.rtcStamp = (uint32_t)clockUTCMinutes({2026, 11, 28, 9, 5}) * 60;
     s.timeView = TimeView::Elapsed;
     draw(times, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[1]+10, "Pas:01:00", 9));
+    assert(!memcmp(LiquidCrystal_I2C::cells[1] + 10, "Pas:01:00", 9));
     s.timeView = TimeView::Remaining;
     draw(times, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[1]+10, "Res:07:00", 9));
+    assert(!memcmp(LiquidCrystal_I2C::cells[1] + 10, "Res:07:00", 9));
     s.timeView = TimeView::Finish;
     draw(times, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[1]+10, "Fin:16:05", 9));
+    assert(!memcmp(LiquidCrystal_I2C::cells[1] + 10, "Fin:16:05", 9));
     s.rtcOK = false;
     draw(times, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[1]+10, "Fin:--:--", 9));
+    assert(!memcmp(LiquidCrystal_I2C::cells[1] + 10, "Fin:--:--", 9));
     assert(s.elapsedMs == 3600000 && s.phase == Phase::Running && s.hours == 8);
     puts("PASS main time modes share the same unchanged cycle counter and duration");
 }

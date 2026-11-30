@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v1.5.5
+// Horno de deshidratacion ESP32 - v1.6.0
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -13,7 +13,7 @@
 #include <time.h>  // C/C++ standard library (no Arduino library to install)
 #include "Config.h"
 #include "Version.h"
-#include "CycleStorage.h"
+#include "RunStorage.h"
 #include "RtcClock.h"
 #include "Oven.h"
 #include "Display.h"
@@ -25,6 +25,9 @@ Oven oven;
 Display display;
 RTC_DS3231 rtc;
 Preferences storage;
+Preferences programStorage;
+ProgramLibrary library;
+RejectReason commandReject = RejectReason::Unavailable;
 OneWire ow(cfg::ONE_WIRE);
 DallasTemperature ds(&ow);
 // Indicadores de salud; distinguir RTC ausente, hora invalida, NVS y watchdog.
@@ -35,6 +38,7 @@ TimeView timeView = TimeView::Elapsed;
 uint32_t conversionStart = 0, lastRequest = 0, lastSave = 0, lastRTC = 0, lastStamp = 0,
          outageApprox = 0;
 Phase announced = Phase::Idle;
+uint32_t announcedStep = 0, announcedSerial = 0;
 bool physicalRelay = false;
 
 // Diagnostico de la tarea de entradas: la cola publica una copia de sus contadores.
@@ -48,33 +52,34 @@ void debugReport(uint32_t now)
 
     debugLast = now;
     inputStats(debugStats);
-    Serial.printf("[UI] A=%d B=%d SW=%d | derecha=%lu izquierda=%lu taps=%lu perdidos=%lu | pausa_max=%lu us\n",
-                  debugStats.a, debugStats.b, debugStats.sw,
-                  (unsigned long)debugStats.right, (unsigned long)debugStats.left,
-                  (unsigned long)debugStats.taps, (unsigned long)debugStats.dropped,
-                  (unsigned long)debugStats.maxGapUs);
-    Serial.printf("[ESTADO] %s sensorOK=%d RTC=%d NVS=%d WDT=%d WiFi=%d\n",
-                  phaseName(oven.phase), oven.sensorOK, rtcOK, storageOK,
-                  watchdogOK, networkConnected());
-    Serial.printf("[CICLO] T=%d H=%d transcurrido=%lu ms restante=%lu ms rele=%d\n",
-                  oven.temp, oven.hours, (unsigned long)oven.elapsedMs,
-                  (unsigned long)(oven.elapsedMs < oven.duration() ? oven.duration() - oven.elapsedMs : 0),
-                  physicalRelay);
+    Serial.printf(
+        "[UI] A=%d B=%d SW=%d | derecha=%lu izquierda=%lu taps=%lu perdidos=%lu | pausa_max=%lu "
+        "us\n",
+        debugStats.a, debugStats.b, debugStats.sw, (unsigned long)debugStats.right,
+        (unsigned long)debugStats.left, (unsigned long)debugStats.taps,
+        (unsigned long)debugStats.dropped, (unsigned long)debugStats.maxGapUs);
+    Serial.printf("[ESTADO] %s sensorOK=%d RTC=%d NVS=%d WDT=%d WiFi=%d\n", phaseName(oven.phase),
+                  oven.sensorOK, rtcOK, storageOK, watchdogOK, networkConnected());
+    Serial.printf(
+        "[CICLO] T=%d H=%d transcurrido=%lu ms restante=%lu ms rele=%d\n", oven.temp, oven.hours,
+        (unsigned long)oven.elapsedMs,
+        (unsigned long)(oven.elapsedMs < oven.duration() ? oven.duration() - oven.elapsedMs : 0),
+        physicalRelay);
 }
 
 // Unico punto de conmutacion durante el funcionamiento. La demanda logica no basta: NVS, watchdog
 // y sensor deben estar sanos.
 void applyRelay()
 {
-    bool on = active(oven.phase) && oven.relay && storageOK &&
-              watchdogOK && oven.fresh(millis()) && !networkOTAUpdating();
+    bool on = active(oven.phase) && oven.relay && storageOK && watchdogOK && oven.fresh(millis()) &&
+              !networkOTAUpdating();
     if (on != physicalRelay)
     {
         digitalWrite(cfg::RELAY, on ? (cfg::RELAY_ACTIVE_LOW ? LOW : HIGH)
                                     : (cfg::RELAY_ACTIVE_LOW ? HIGH : LOW));
         physicalRelay = on;
-        Serial.printf("[RELE] %s real=%.2f C objetivo=%d C\n",
-                      on ? "ON" : "OFF", oven.actual, oven.temp);
+        Serial.printf("[RELE] %s real=%.2f C objetivo=%d C\n", on ? "ON" : "OFF", oven.actual,
+                      oven.temp);
     }
 }
 
@@ -82,11 +87,13 @@ void applyRelay()
 Snapshot snapshot()
 {
     const time_t systemStamp = time(nullptr);
-    const uint32_t clockStamp = rtcOK ? lastStamp :
-        systemStamp >= CLOCK_MIN_STAMP && systemStamp < CLOCK_MAX_STAMP ? (uint32_t)systemStamp : 0;
+    const uint32_t clockStamp = rtcOK ? lastStamp
+                                : systemStamp >= CLOCK_MIN_STAMP && systemStamp < CLOCK_MAX_STAMP
+                                    ? (uint32_t)systemStamp
+                                    : 0;
     return {oven.temp,     oven.hours,    oven.actual, oven.elapsedMs, oven.phase,
-            physicalRelay, oven.sensorOK, rtcOK,       outageApprox,
-            clockStamp, rtcPresent, timeView};
+            physicalRelay, oven.sensorOK, rtcOK,       outageApprox,   clockStamp,
+            rtcPresent,    timeView,      oven.program};
 }
 
 // Consultar el RTC una vez por segundo. Sincronizar con la hora del sistema cuando es valida; el
@@ -138,7 +145,8 @@ bool setClock(int utcMinutes)
         const timeval tv{(time_t)lastStamp, 0};
         settimeofday(&tv, nullptr);
     }
-    Serial.printf("[RTC] Ajuste manual %s UTC=%lu\n", rtcOK ? "OK" : "ERROR", (unsigned long)lastStamp);
+    Serial.printf("[RTC] Ajuste manual %s UTC=%lu\n", rtcOK ? "OK" : "ERROR",
+                  (unsigned long)lastStamp);
     return rtcOK;
 }
 
@@ -148,8 +156,7 @@ bool persist(uint32_t now)
 {
     if (!storageOK)
         return false;
-    Record r = oven.record(lastStamp);
-    if (!writeCycleRecord(storage, r))
+    if (!writeRun(storage, runRecord(oven, lastStamp)))
     {
         Serial.println("[NVS] ERROR: escritura o lectura de verificacion fallida");
         storageOK = false;
@@ -158,10 +165,11 @@ bool persist(uint32_t now)
         return false;
     }
     oven.dirty = false;
+    oven.stepPending = false;
     lastSave = now;
     if (cfg::SERIAL_VERBOSE)
-        Serial.printf("[NVS] Guardado %s T=%d H=%d transcurrido=%lu ms\n",
-                      phaseName(oven.phase), oven.temp, oven.hours, (unsigned long)oven.elapsedMs);
+        Serial.printf("[NVS] Guardado %s T=%d H=%d transcurrido=%lu ms\n", phaseName(oven.phase),
+                      oven.temp, oven.hours, (unsigned long)oven.elapsedMs);
     return true;
 }
 
@@ -177,11 +185,21 @@ void reconcile(uint32_t now)
     if (!active(oven.phase) && !physicalRelay)
         networkReleaseStart();
     // Notificar solo transiciones, no en cada vuelta del loop.
-    if (announced != oven.phase)
+    if (announced != oven.phase ||
+        (oven.program.combined() &&
+         (announcedStep != oven.program.index || announcedSerial != oven.program.serial)))
     {
         announced = oven.phase;
+        announcedStep = oven.program.index;
+        announcedSerial = oven.program.serial;
         char b[100];
-        snprintf(b, sizeof(b), "Horno: %s", phaseName(announced));
+        if (oven.program.combined())
+            snprintf(b, sizeof(b), "P%02ld paso %lu/%lu %c: %s", (long)oven.program.selected + 1,
+                     (unsigned long)oven.program.index + 1, (unsigned long)oven.program.count,
+                     'A' + (int)oven.program.steps[oven.program.index].slot,
+                     oven.phase == Phase::Preheat ? "ESPERA TEMPERATURA" : phaseName(announced));
+        else
+            snprintf(b, sizeof(b), "Horno: %s", phaseName(announced));
         networkNotice(b);
         Serial.println(b);
     }
@@ -216,13 +234,72 @@ void sensorService(uint32_t now)
     }
 }
 
+// La biblioteca se cambia en una sola escritura verificada, sin tocar el ciclo activo.
+bool modifyLibrary(const LocalCommand& c, uint32_t now)
+{
+    commandReject = RejectReason::Invalid;
+    if (!storageOK)
+        return false;
+    if (c.revision != library.revision)
+    {
+        commandReject = RejectReason::Changed;
+        return false;
+    }
+    ProgramLibrary candidate = library;
+    if (c.action == Action::SaveSlot || c.action == Action::DeleteSlot)
+    {
+        if (c.value < 0 || c.value >= (int)SLOT_COUNT)
+            return false;
+        if (c.action == Action::DeleteSlot && slotUsed(library, c.value))
+        {
+            commandReject = RejectReason::Used;
+            return false;
+        }
+        if (c.action == Action::SaveSlot && !validSlot(c.slot, false))
+            return false;
+        candidate.slots[c.value] = c.action == Action::SaveSlot ? c.slot : ProgramSlot{};
+    }
+    else
+    {
+        if (c.value < 0 || c.value >= (int)PROGRAM_COUNT)
+            return false;
+        if (c.action == Action::DeleteProgram && oven.program.selected == c.value)
+        {
+            commandReject = RejectReason::Used;
+            return false;
+        }
+        if (c.action == Action::SaveProgram && !c.program.count)
+        {
+            commandReject = RejectReason::EmptyProgram;
+            return false;
+        }
+        if (c.action == Action::SaveProgram && !validDefinition(c.program, library))
+            return false;
+        candidate.programs[c.value] =
+            c.action == Action::SaveProgram ? c.program : ProgramDefinition{};
+    }
+    ++candidate.revision;
+    if (!writeLibrary(programStorage, candidate))
+    {
+        storageOK = false;
+        oven.fail(Phase::StorageFault, now);
+        applyRelay();
+        commandReject = RejectReason::Storage;
+        Serial.println("[NVS] ERROR al guardar biblioteca");
+        return false;
+    }
+    library = candidate;
+    return true;
+}
+
 // Entrada comun para las acciones locales y remotas. Se validan contra el mismo controlador y se
 // persiste cualquier cambio.
-bool execute(Action a, int v)
+bool execute(Action a, int v, const LocalCommand* local = nullptr)
 {
     uint32_t now = millis();
     oven.tick(now);
     bool ok = false;
+    commandReject = RejectReason::Unavailable;
     if (networkOTAUpdating() && a != Action::Status && a != Action::Stop)
     {
         reconcile(now);
@@ -235,6 +312,11 @@ bool execute(Action a, int v)
             break;
         // Reservar el bloqueo antes de iniciar para excluir una transferencia OTA concurrente.
         case Action::Start:
+            if (!oven.selectionCurrent(library))
+            {
+                commandReject = RejectReason::Changed;
+                break;
+            }
             ok = storageOK && watchdogOK && !active(oven.phase) && !fault(oven.phase) &&
                  networkReserveStart() && oven.start(now);
             break;
@@ -244,19 +326,27 @@ bool execute(Action a, int v)
         case Action::Acknowledge:
             ok = oven.acknowledge(now);
             if (cfg::SERIAL_VERBOSE)
-                Serial.printf("[RESET] aceptado=%d sensorFresco=%d temp=%.2f C\n",
-                              ok, oven.fresh(now), oven.actual);
+                Serial.printf("[RESET] aceptado=%d sensorFresco=%d temp=%.2f C\n", ok,
+                              oven.fresh(now), oven.actual);
             break;
         case Action::Temp:
+            commandReject =
+                oven.program.combined() ? RejectReason::ProgramMode : RejectReason::Invalid;
             ok = oven.setTemp(v, now);
             break;
         case Action::Hours:
+            commandReject =
+                oven.program.combined() ? RejectReason::ProgramMode : RejectReason::Invalid;
             ok = oven.setHours(v, now);
             break;
         case Action::TempDelta:
+            commandReject =
+                oven.program.combined() ? RejectReason::ProgramMode : RejectReason::Invalid;
             ok = oven.setTemp(oven.temp + v, now);
             break;
         case Action::HoursDelta:
+            commandReject =
+                oven.program.combined() ? RejectReason::ProgramMode : RejectReason::Invalid;
             ok = oven.setHours(oven.hours + v, now);
             break;
         case Action::PortalOn:
@@ -277,8 +367,28 @@ bool execute(Action a, int v)
             else
                 Serial.println("[UI] ERROR: no se pudo guardar el modo de tiempo");
             break;
+        case Action::SelectManual:
+            ok = local && oven.selectManual(now);
+            commandReject = RejectReason::Active;
+            break;
+        case Action::SelectProgram:
+            ok =
+                local && local->revision == library.revision && oven.selectProgram(library, v, now);
+            commandReject = active(oven.phase) || fault(oven.phase) ? RejectReason::Active
+                                                                    : RejectReason::Changed;
+            break;
+        case Action::SaveSlot:
+        case Action::DeleteSlot:
+        case Action::SaveProgram:
+        case Action::DeleteProgram:
+            ok = local && modifyLibrary(*local, now);
+            break;
     }
     reconcile(now);
+    if (ok)
+        commandReject = RejectReason::None;
+    if (!storageOK && a != Action::Status && a != Action::Stop)
+        commandReject = RejectReason::Storage;
     return ok && (storageOK || a == Action::Status || a == Action::Stop || a == Action::PortalOn ||
                   a == Action::PortalOff);
 }
@@ -292,9 +402,9 @@ void setup()
     pinMode(cfg::RELAY, OUTPUT);
     Serial.begin(115200);
     Serial.printf("\n=== HORNO v%s ===\n", cfg::VERSION);
-    Serial.printf("SDA=%d SCL=%d ENC=%d/%d/%d DS=%d RELAY=%d STEPS=%d\n",
-                  cfg::SDA_PIN, cfg::SCL_PIN, cfg::ENC_A, cfg::ENC_B,
-                  cfg::ENC_SW, cfg::ONE_WIRE, cfg::RELAY, cfg::ENC_STEPS);
+    Serial.printf("SDA=%d SCL=%d ENC=%d/%d/%d DS=%d RELAY=%d STEPS=%d\n", cfg::SDA_PIN,
+                  cfg::SCL_PIN, cfg::ENC_A, cfg::ENC_B, cfg::ENC_SW, cfg::ONE_WIRE, cfg::RELAY,
+                  cfg::ENC_STEPS);
     Wire.begin(cfg::SDA_PIN, cfg::SCL_PIN);
     Wire.setTimeOut(50);
     // Arduino ESP32 core 3.x (IDF 5). Subscribe this control task, not network task.
@@ -330,6 +440,7 @@ void setup()
     // inicio automatico.
     storageOK = storage.begin("horno", false);
     bool resumed = false;
+    Phase persistedPhase = Phase::Idle;
     if (storageOK)
     {
         rtcManual = storage.getBool("rtc-manual", false);
@@ -339,21 +450,31 @@ void setup()
         formatClock(rtcOK ? lastStamp : 0, clock);
         Serial.printf("[RTC] Local=%s modo=%s\n", clock, rtcManual ? "manual" : "automatico");
         Serial.printf("[NVS] Claves presentes: cycle=%d record-debug=%d record=%d\n",
-                      storage.isKey(CYCLE_KEY), storage.isKey("record-debug"), storage.isKey("record"));
-        CycleLoad loaded = loadCycle(storage);
-        if (loaded.ok)
+                      storage.isKey(CYCLE_KEY), storage.isKey("record-debug"),
+                      storage.isKey("record"));
+        CycleLoad loaded;
+        RunRecord saved;
+        const bool hadRun = storage.isKey(RUN_KEY);
+        const bool runOK = loadRun(storage, saved, loaded);
+        const bool libraryOK =
+            programStorage.begin("horno-prog", false) && loadLibrary(programStorage, library);
+        if (runOK && libraryOK)
         {
-            oven.restore(loaded.record, now);
+            persistedPhase = storedPhaseForRecovery(saved, loaded);
+            restoreRun(oven, saved, now);
             resumed = active(oven.phase);
             Serial.printf("[NVS] Fuente=%d restaurado %s T=%d H=%d transcurrido=%lu ms\n",
                           (int)loaded.source, phaseName(oven.phase), oven.temp, oven.hours,
                           (unsigned long)oven.elapsedMs);
-            if (loaded.source == CycleSource::Defaults)
-                Serial.println("[NVS] Sin registros previos: creados valores de fabrica 60 C / 8 h");
+            if (!hadRun && loaded.source == CycleSource::Defaults)
+                Serial.println(
+                    "[NVS] Sin registros previos: creados valores de fabrica 60 C / 8 h");
             if (loaded.stoppedLegacy)
-                Serial.println("[NVS] Ciclo activo de record antiguo importado PARADO; nuevo inicio explicito");
-            if (resumed && lastStamp && loaded.record.rtcStamp && lastStamp >= loaded.record.rtcStamp)
-                outageApprox = lastStamp - loaded.record.rtcStamp;
+                Serial.println(
+                    "[NVS] Ciclo activo de record antiguo importado PARADO; nuevo inicio "
+                    "explicito");
+            if (resumed && lastStamp && saved.cycle.rtcStamp && lastStamp >= saved.cycle.rtcStamp)
+                outageApprox = lastStamp - saved.cycle.rtcStamp;
         }
         else
         {
@@ -394,7 +515,7 @@ void setup()
             break;
     }
     Serial.printf("[BOOT] Motivo reset=%d\n", (int)reason);
-    if (recoveryBlocked(oven.phase, cycleReset, watchdogOK))
+    if (recoveryBlocked(persistedPhase, cycleReset, watchdogOK))
     {
         oven.fail(Phase::SystemFault, now);
         resumed = false;
@@ -431,6 +552,8 @@ void setup()
     }
     networkBegin();
     announced = oven.phase;
+    announcedStep = oven.program.index;
+    announcedSerial = oven.program.serial;
     if (resumed && active(oven.phase))
     {
         char b[100];
@@ -466,15 +589,18 @@ void loop()
     for (int i = 0; i < 32 && inputRead(event); ++i)
     {
         if (event == InputEvent::Tap)
-            display.press(snapshot());
+            display.press(snapshot(), &library);
         else
-            display.rotate((event == InputEvent::Right ? 1 : -1) * cfg::ENC_SIGN, snapshot());
+            display.rotate((event == InputEvent::Right ? 1 : -1) * cfg::ENC_SIGN, snapshot(),
+                           &library);
 
-        Action a;
-        int v;
-        if (display.read(a, v))
+        LocalCommand local;
+        if (display.read(local))
         {
-            bool ok = execute(a, v);
+            const Action a = local.action;
+            const int v = local.value;
+            bool ok = execute(a, v, &local);
+            display.result(ok, commandReject);
             if (cfg::SERIAL_VERBOSE)
                 Serial.printf("[ACCION] tipo=%d valor=%d aceptada=%d\n", (int)a, v, ok);
         }
@@ -485,16 +611,15 @@ void loop()
     // son solo locales.
     while (networkRead(c))
     {
-        bool allowed = c.action != Action::Acknowledge && c.action != Action::PortalOn &&
-                       c.action != Action::PortalOff && c.action != Action::SetClock &&
-                       c.action != Action::SetTimeView;
+        commandReject = RejectReason::Unavailable;
+        bool allowed = remoteActionAllowed(c.action);
         bool ok = allowed && millis() - c.issued < 3000 && execute(c.action, c.value);
-        networkReply({c.id, ok, snapshot()});
+        networkReply({c.id, ok, snapshot(), commandReject});
     }
 
     // Actualizar perifericos despues de resolver el control y las ordenes.
     rtcService(millis());
-    display.render(snapshot());
+    display.render(snapshot(), &library);
     debugReport(millis());
     delay(2);
 }
