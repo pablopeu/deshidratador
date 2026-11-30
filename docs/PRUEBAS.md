@@ -344,3 +344,33 @@ Pendiente con hardware, solo bajo orden explicita de carga/prueba:
 
 No se adjuntan binarios ni secretos a la release. El firmware <=1.5.5 desconoce
 run-v2: no degradar sin preparar explicitamente registros compatibles inactivos.
+
+## Version 1.6.1 — 2026-11-30 — ayudas e integracion en main
+
+Entrega solicitada por el usuario: integrar `feature/programas-combinados` en
+`main`, conservar los textos exportados a Horno/HelpText.h y publicar nueva release.
+El ESP32 sigue sin estar conectado a este Debian; no se ejecuto carga, reset,
+monitor serie ni prueba fisica.
+
+- [x] Suite anterior reproducida en un worktree aislado, antes de cambiar fuentes:
+      diez ejecutables C++, 76 grupos PASS. Con la ayuda subida, la unica asercion
+      desactualizada esperaba el encabezado anterior; se actualizo al nuevo texto.
+- [x] Ayudas recibidas conservadas: 32 filas de Programas y 26 de CFG, ASCII y ancho
+      maximo de 20 caracteres. Mismos timeouts y desplazamiento de cuatro filas.
+- [x] `make test`: diez ejecutables y 76 grupos PASS con los textos nuevos.
+- [x] `node --test tests/mockup.test.cjs tests/help-editor.test.cjs`: 17 pruebas PASS.
+- [x] Mockup sincronizado con los mismos textos y saltos del firmware; version 1.6.1
+      visible. Chrome verifica igualdad de ambas ayudas, editor, tema recordado,
+      borrador conservado al recargar y movil de 390 px sin desborde ni errores JS.
+      Pruebas con perfil aislado: no se modifica la memoria del navegador del usuario.
+- [x] `make build` con el lock vigente: aplicacion OTA 1289328 / 1966080 bytes
+      (65,58 %), ambos slots verificados. RAM estatica 57192 bytes; 270488 libres
+      antes de asignaciones dinamicas. Version.h y encabezado del INO sincronizados.
+- [x] Mockups del README actualizados a 1.6.1 desde el renderizador C++ con LCD doble;
+      captura del editor con textos predeterminados nuevos. No son pruebas fisicas.
+- [x] `make secrets`: archivos e indice, claves locales conocidas e historial completo
+      con gitleaks, sin hallazgos antes de publicar.
+
+Se conservan NVS, biblioteca, registros, control, protecciones, GPIO y credenciales.
+Siguen pendientes las comprobaciones fisicas de la seccion 1.6.0; la carga desde el
+otro equipo debera usar ahora el tag v1.6.1 completo y Secrets.h privado vigente.

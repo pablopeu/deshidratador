@@ -73,7 +73,7 @@ El mockup también permite comprobar la falla a 85 °C y su RESET local bajo 83 
 El guardado usa localStorage en este navegador y este origen (IP/puerto), con
 la clave `horno.ui.programas.v1`. Otro navegador o una URL distinta tienen su
 propia memoria. Las pantallas de WiFi y reloj son simuladas; CFG abre el menú
-de configuración con la nueva fila Ayuda/Volver. La version visible 1.6.0 corresponde
+de configuración con la nueva fila Ayuda/Volver. La version visible 1.6.1 corresponde
 a la entrega del firmware.
 
 La UI está escrita en JavaScript para explorar el diseño sin compilar. No ejecuta
@@ -113,7 +113,7 @@ los archivos importados se validan antes de reemplazar datos.
 - Restaurar esta ayuda recupera solo el tema actual; se puede deshacer.
 
 Exportar no escribe Horno/HelpText.h, no compila, no carga el ESP32 ni modifica
-la release 1.6.0. El archivo descargado queda disponible para una actualizacion
+el firmware publicado. El archivo descargado queda disponible para una actualizacion
 posterior de los textos del firmware.
 
 ## Verificación del mockup
@@ -155,3 +155,8 @@ mantiene el menu mas alla de 5 s y vuelve a los 20 s, mientras CFG conserva
 5 s; ambos mantienen el foco de origen. Las once pruebas de JavaScript pasan.
 El firmware real usa nombres en mayusculas en las ayudas; el video invertido
 es propio del prototipo HTML, no una capacidad del driver LCD actual.
+
+El 2026-11-30, para 1.6.1, las ayudas predeterminadas se sincronizaron con
+HelpText.h editado por el usuario, conservando cada salto de fila. Los borradores
+guardados en cada navegador siguen teniendo prioridad; no se reemplazan al
+actualizar los archivos del mockup. Version 1.6.1 visible en CFG.

@@ -6,7 +6,7 @@ Contexto confirmado por el usuario: proyecto personal en banco, sin horno real n
 conectados. No se conectara al horno hasta que el usuario este satisfecho con el firmware.
 Recordar este contexto y no repetir advertencias de desconectar un horno inexistente.
 El 2026-11-30 el usuario confirma que el ESP32 no esta conectado a este Debian;
-compilara desde otra computadora. La entrega 1.6.0 se verifica en PC, sin carga.
+compilara desde otra computadora. Las entregas 1.6.x se verifican en PC, sin carga.
 Las protecciones del firmware siguen vigentes. El usuario prueba 33 C con ciclo activo:
 no interrumpir esa prueba sin orden de carga. El usuario autorizo y se ejecuto la carga
 USB 1.5.1 y 1.5.2 con fase activa: conservar fase/ajustes/contador y no ejecutar PARAR como
@@ -195,9 +195,10 @@ una parada que destruya la fase que se quiere probar. USB puerto explicito o
 unico inequívoco; nunca arbitrario. OTA solo aplicacion, no merged.bin ni SPIFFS;
 sin fallback a USB ni parar ciclo. OTA_LOCAL_IP/PORT para conexion TCP de retorno.
 
-Rama de esta funcionalidad: `feature/programas-combinados`; conservar main hasta
-que se solicite fusion. Cada nueva entrega que cambie el INO incrementa Version.h
-y encabezado, lleva commit, push, tag vX.Y.Z y release GitHub con fuentes. No
+La funcionalidad de `feature/programas-combinados` se integra en main por orden
+explicita del usuario para la entrega 1.6.1. Cada nueva entrega que cambie el INO
+incrementa Version.h y encabezado, lleva commit, push, tag vX.Y.Z y release GitHub
+con fuentes. No
 adjuntar binarios ni ZIP propios; GitHub genera los archivos de fuentes del tag.
 
 Git main local y remoto solicitado por el usuario: https://github.com/pablopeu/deshidratador.

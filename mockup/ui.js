@@ -16,48 +16,82 @@
     const active = phase => phase === 'Preheat' || phase === 'Running';
     const fault = phase => ['SensorFault', 'Overheat', 'StorageFault', 'SystemFault'].includes(phase);
     const phases = { Idle:'PARADO', Preheat:'CALENTANDO', Running:'EN MARCHA', Done:'FINALIZADO', SensorFault:'RESET SENSOR', Overheat:'EXCESO TEMP', StorageFault:'ERROR MEMORIA', SystemFault:'ERROR SISTEMA' };
+    // Filas de HelpText.h 1.6.1; respetar los saltos elegidos en el editor.
     const helpArticles = {
-        programs: [
-            '1. Subprogramas: elija una letra A-J.',
-            'Edite C y horas; luego Guardar.',
-            '2. Programas: elija P01-P10 y Crear.',
-            'Agregar paso: elija letras, ej. A-B-A-C.',
-            'Guardar. Seleccionar y Aplicar lo eligen.',
-            'INICIO comienza. Cada paso espera su C.',
-            'Sin guardar, Volver o 20 s cancelan cambios.',
-            'Para usar manual: Programas, Volver a manual.'
+        "programs": [
+            "Los subprogramas ",
+            "forman parte de un ",
+            "programa, no se ",
+            "pueden usar sueltos.",
+            "Permiten crear ",
+            "ciclos de ",
+            "temperatura/tiempo",
+            "1. SUBPROGRAMAS:",
+            "elija una letra A-J.",
+            "Edite Temperatura(C)",
+            "y duracion en horas;",
+            "luego GUARDAR.",
+            "Un programa combina",
+            "subprogramas en un",
+            "ciclo continuo.",
+            "2. PROGRAMAS: elija",
+            "P01-P10 y CREAR.",
+            "AGREGAR PASO: elija",
+            "letras, ej. A-B-A-C.",
+            "GUARDAR. ",
+            "SELECCIONARy APLICAR",
+            " lo eligen.",
+            "INICIO comienza.",
+            "Cada paso espera su",
+            "temperatura (C) para",
+            " comenzar.",
+            "Si no se guarda, ",
+            "VOLVER o 20s timeout",
+            "cancela los cambios.",
+            "Para usar manual:",
+            "PROGRAMAS, VOLVER A",
+            "MANUAL."
         ],
-        config: [
-            'Reloj RTC: edita fecha y hora. Guardar aplica; Volver descarta.',
-            'WiFi: muestra estado. Config. abre el portal local por 5 minutos.',
-            'Tiempo: elige Pas, Res o Fin en la principal.',
-            'Pas: transcurrido. Res: restante. Fin: hora de finalizacion.',
-            'Fin: requiere RTC valido. En programas se estima al contar el ultimo paso.',
-            'En CFG, girar recorre opciones y pulsar entra. Sin uso 5 s vuelve a principal.'
+        "config": [
+            "RELOJ RTC: edita",
+            "fecha y hora.",
+            "GUARDAR aplica;",
+            "VOLVER descarta.",
+            "WIFI: muestra",
+            "estado. ",
+            "CONFIG. abre el ",
+            "portal local por",
+            "5 minutos.",
+            "TIEMPO: elige PAS,",
+            "RES o FIN en la",
+            "pantalla principal.",
+            "PAS: transcurrido.",
+            "RES: restante. ",
+            "FIN:hora de",
+            "finalizacion.",
+            "FIN: requiere RTC",
+            "valido. ",
+            "Al usar programas",
+            "se estima contando",
+            "el ultimo paso.",
+            "En menu CFG, girar",
+            "recorre opciones y",
+            "pulsar entra. ",
+            "Timeout 5seg vuelve",
+            "a principal."
         ]
     };
     const helpTerms = ['Subprogramas','Programas','Reloj RTC','WiFi','Tiempo','Pas','Res','Fin','Config.','Guardar','Volver a manual','Volver','Agregar paso','Seleccionar','Aplicar','INICIO','Crear'];
-    // Conservar el resaltado semantico al ajustar las palabras a veinte columnas.
-    const helpLines = Object.fromEntries(Object.entries(helpArticles).map(([topic, paragraphs]) => [topic, paragraphs.flatMap(text => {
-        const inverse = Array(text.length).fill(false);
+    // El firmware usa mayusculas; el mockup agrega el resaltado sin ocupar columnas.
+    const helpLines = Object.fromEntries(Object.entries(helpArticles).map(([topic, lines]) => [topic, lines.map(text => {
+        const inverse = Array(text.length).fill(false), normalized = text.toLowerCase();
         for (const term of helpTerms) {
-            for (let start = text.indexOf(term); start >= 0; start = text.indexOf(term, start + term.length)) {
-                if (!/[a-z]/i.test(text[start-1] || '') && !/[a-z]/i.test(text[start+term.length] || '')) inverse.fill(true,start,start+term.length);
+            const query = term.toLowerCase();
+            for (let start = normalized.indexOf(query); start >= 0; start = normalized.indexOf(query, start + query.length)) {
+                if (!/[a-z]/i.test(text[start-1] || '') && !/[a-z]/i.test(text[start+query.length] || '')) inverse.fill(true,start,start+query.length);
             }
         }
-        const lines = [''];
-        for (const word of text.split(' ')) {
-            const last = lines.length - 1;
-            if (!lines[last]) lines[last] = word;
-            else if (lines[last].length + 1 + word.length <= 20) lines[last] += ' ' + word;
-            else lines.push(word);
-        }
-        let offset = 0;
-        return lines.map(line => {
-            const start = text.indexOf(line,offset);
-            offset = start + line.length;
-            return {text:line,inverse:inverse.slice(start,offset)};
-        });
+        return {text,inverse};
     })]));
     function defaults() {
         return { schema:1, slots:Array(10).fill(null), programs:Array(10).fill(null), manual:{ temp:60, hours:8 }, selected:null, timeView:0, clockOffset:0, rtcManual:false, rtcValid:true, wifi:false, run:{ phase:'Idle', kind:'manual', temp:60, hours:8, elapsed:0, steps:[], index:0, source:null, wait:null } };
@@ -426,7 +460,7 @@
                 selected=[[1,0],[2,0],[3,0],[3,12]][this.focus];
                 if(this.editing) cursor={row:this.focus+1,col:14,blink:true};
             } else if(this.page==='config') {
-                put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'Tiempo'); put(2,14,'v1.6.0'); put(3,0,'[Ayuda]'); put(3,12,'[Volver]');
+                put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'Tiempo'); put(2,14,'v1.6.1'); put(3,0,'[Ayuda]'); put(3,12,'[Volver]');
                 selected=[[0,0],[1,0],[2,0],[3,0],[3,12]][this.focus];
             } else if(this.page==='help') {
                 const lines=this.helpContent(this.context.topic);

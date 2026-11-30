@@ -202,7 +202,7 @@ int main()
     ui.tap();
     ui.turn(2);
     ui.tap();
-    assert(!memcmp(LiquidCrystal_I2C::cells[0], "1. SUBPROGRAMAS:", 15));
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "Los subprogramas ", 16));
     assert(LiquidCrystal_I2C::cells[3][0] != ' ');
     char previous[20];
     memcpy(previous, LiquidCrystal_I2C::cells[1], 20);

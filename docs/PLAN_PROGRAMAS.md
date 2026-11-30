@@ -1,4 +1,7 @@
-# Subprogramas y ciclos combinados en 1.6.0
+# Subprogramas y ciclos combinados
+
+Implementados en 1.6.0. Integrados en `main` por orden del usuario en 1.6.1,
+con los textos de ayuda exportados desde el editor HTML.
 
 La version 1.6.0 implementa una biblioteca de diez subprogramas A–J, cada uno con
 temperatura y horas, y diez programas P01–P10 que encadenan esas letras. El modo
@@ -483,18 +486,19 @@ medir la latencia de escrituras con la biblioteca completa frente al servicio
 del sensor y watchdog.
 No se marcan realizados a partir de simulaciones nativas.
 
-## Volver a main
+## Integracion en main y versiones anteriores
 
-`git switch main` recupera el codigo 1.5.5: main no recibe cambios ni necesita
-revert. La rama y el tag v1.6.0 se publican por orden del usuario, sin fusionar
-main. La release apunta a ese tag y contiene las fuentes completas.
+El usuario solicito integrar la rama `feature/programas-combinados` en `main`
+para la entrega 1.6.1. Cambiar a main ya no recupera el firmware 1.5.5: main
+incluye los programas, el editor HTML y las ayudas actualizadas. El tag v1.6.0
+conserva la primera entrega aislada; v1.6.1 fija la integracion y los nuevos textos.
 
-Si se carga 1.6.0 con run-v2, volver al codigo de main y volver
-al firmware anterior serán operaciones distintas. El firmware 1.5.5 desconoce
-run-v2 y podría recuperar un cycle antiguo. Antes de una eventual degradación
-habrá que preparar, con orden explícita, ambos registros en estado inactivo y
-verificar que cycle represente ajustes/fallas vigentes. No borrar NVS ni cargar
-main sobre una ejecución combinada para intentar deshacer la prueba.
+Cambiar de rama Git y cambiar el firmware cargado son operaciones distintas.
+El firmware <=1.5.5 desconoce run-v2 y podria recuperar un cycle antiguo. Antes
+de una eventual degradacion habra que preparar, con orden explicita, ambos registros
+en estado inactivo y verificar que cycle represente ajustes/fallas vigentes.
+No borrar NVS ni cargar una version antigua sobre una ejecucion combinada para
+intentar deshacer la prueba.
 
 ## Verificación de la base
 
