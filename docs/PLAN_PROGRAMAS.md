@@ -6,7 +6,8 @@ manual conserva su funcionamiento. Todo se configura con giros y pulsaciones
 cortas del encoder, sin teléfono ni gestos nuevos.
 
 Trabajo aislado en `feature/programas-combinados`, desde `main` en `5fed178`
-(firmware 1.5.5). Esta entrega contiene el plan; la implementación del firmware
+(firmware 1.5.5). El [mockup HTML local](../mockup/README.md) permite probar
+esta interfaz con encoder virtual, sin compilar. La implementación del firmware
 queda organizada por etapas al final.
 
 ## Capacidad y significado de los programas

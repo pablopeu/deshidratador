@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#10171b">
+    <title>Horno · Prueba de interfaz</title>
+    <link rel="stylesheet" href="style.css">
+    <script defer src="ui.js"></script>
+    <script defer src="app.js"></script>
+</head>
+<body>
+    <main>
+        <header class="topbar">
+            <a class="brand" href="./" aria-label="Horno, inicio"><span class="brand-mark">h.</span> HORNO <span class="separator">/</span> <span class="muted">Interfaz de programas</span></a>
+            <span class="prototype-label">PROTOTIPO LOCAL</span>
+        </header>
+        <div class="intro">
+            <div><p class="eyebrow">ENCODER + LCD 20 × 4</p><h1>Probá el próximo ciclo.</h1><p class="lede">Armá subprogramas, combiná sus letras y recorré la interfaz como en el controlador.</p></div>
+            <p class="simulation-note">Simulación en este navegador.<br>Sin conexión con el ESP32.</p>
+        </div>
+        <div class="workspace">
+            <section class="device-column" aria-label="Simulador del controlador">
+                <div class="device">
+                    <i class="screw tl" aria-hidden="true"></i><i class="screw tr" aria-hidden="true"></i><i class="screw bl" aria-hidden="true"></i><i class="screw br" aria-hidden="true"></i>
+                    <div class="device-top"><span>DESHIDRATADOR</span><span>ESP32 / PREVIEW</span></div>
+                    <div class="lcd-bezel">
+                        <div id="lcd" class="lcd" role="img" aria-label="Pantalla LCD del controlador" tabindex="0"></div>
+                    </div>
+                    <div class="device-bottom">
+                        <div class="device-status"><span id="relay-light" class="lamp"></span><span>SALIDA <strong id="relay-state">OFF</strong></span><small>Orden simulada</small></div>
+                        <div class="encoder-unit">
+                            <span class="encoder-caption">GIRAR · PULSAR</span>
+                            <div class="encoder-controls">
+                                <button class="turn" id="left" aria-label="Girar encoder a la izquierda" title="Izquierda">↶</button>
+                                <button class="knob" id="press" aria-label="Pulsar encoder" title="Pulsar encoder"><span class="knob-index"></span><span class="knob-center"></span></button>
+                                <button class="turn" id="right" aria-label="Girar encoder a la derecha" title="Derecha">↷</button>
+                            </div>
+                            <span class="encoder-hint">También rueda del mouse</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="keyboard-hint"><span><kbd>←</kbd> <kbd>→</kbd> girar</span><span><kbd>Enter</kbd> pulsar</span><span>En celular, usá los botones.</span></div>
+                <div id="feedback" class="feedback" role="status" aria-live="polite">Listo para probar.</div>
+                <section class="simulation-panel" aria-labelledby="sim-title">
+                    <div class="section-heading"><h2 id="sim-title">Banco virtual</h2><span>Solo simulación</span></div>
+                    <div class="temperature-heading"><label for="temperature">Lectura del sensor</label><output id="temperature-value" for="temperature">25.0 °C</output></div>
+                    <input id="temperature" type="range" min="15" max="90" step="0.5" value="25" aria-label="Temperatura simulada del sensor">
+                    <div class="simulation-actions"><button id="target">Alcanzar objetivo</button><button id="hour">Avanzar 1 hora</button><button id="reboot">Simular reinicio</button></div>
+                    <div class="settings-row"><label for="speed">Velocidad del contador</label><select id="speed"><option value="1">Tiempo real</option><option value="60">1 minuto por segundo</option><option value="600">10 minutos por segundo</option><option value="3600">1 hora por segundo</option></select></div>
+                    <label class="check-row"><input id="pause-timeout" type="checkbox"> Pausar timeout para explorar los menús</label>
+                    <p class="small">El sensor se mueve con el deslizador. Al bajar de 80 a 50 °C, el ciclo espera: usá «Alcanzar objetivo» para continuar. A 85 °C se simula la falla térmica.</p>
+                </section>
+            </section>
+            <aside class="inspector">
+                <section class="context-panel">
+                    <div class="section-heading"><h2>Estás en</h2><span id="page-number">PRINCIPAL</span></div>
+                    <h3 id="context-title">Pantalla principal</h3>
+                    <p id="context-help"></p>
+                    <div class="timeout-meta"><span id="timeout-label">Sin timeout</span><span id="draft-state"></span></div>
+                    <div class="timeout-track"><div id="timeout-bar"></div></div>
+                </section>
+                <section class="library-panel">
+                    <div class="section-heading"><h2>Memoria del navegador</h2><span id="save-state">LOCAL</span></div>
+                    <div class="library-subtitle">SUBPROGRAMAS A–J</div>
+                    <div id="slots" class="slot-grid"></div>
+                    <div class="library-subtitle program-heading">PROGRAMAS P01–P10</div>
+                    <div id="programs" class="program-list"></div>
+                    <div class="library-actions"><button id="example" class="primary">Cargar ejemplo A-B-A-C</button><button id="clear" class="quiet">Empezar de cero</button></div>
+                    <p class="small">Se conserva al recargar este navegador. Representa el guardado propuesto; no escribe la NVS del controlador.</p>
+                </section>
+                <section class="run-panel"><div class="section-heading"><h2>Ejecución</h2><span id="run-mode">MANUAL</span></div><p id="run-summary">Sin ciclo activo.</p><div id="run-steps"></div></section>
+            </aside>
+        </div>
+        <footer><span>Propuesta de interfaz · rama feature/programas-combinados</span><span>Girás para elegir. Pulsás para confirmar.</span></footer>
+    </main>
+</body>
+</html>

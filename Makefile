@@ -1,5 +1,5 @@
 SHELL := /bin/bash
-.PHONY: setup build test ports usb ota monitor clean secrets
+.PHONY: setup build test ports usb ota monitor clean secrets mockup
 
 setup:
 	@./scripts/setup.sh
@@ -17,5 +17,7 @@ monitor:
 	@./scripts/device.sh monitor "$(PORT)"
 secrets:
 	@python3 scripts/check-secrets.py
+mockup:
+	@bash scripts/mockup.sh
 clean:
 	@rm -rf -- "$(CURDIR)/build" "$(CURDIR)/build-baseline"

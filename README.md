@@ -6,6 +6,10 @@ Proyecto personal actualmente en banco, sin horno conectado hasta que el usuario
 valide el firmware. Conserva el control local, Telegram y ArduinoOTA. Reglas de mantenimiento y pinout en
 [AGENTS.md](AGENTS.md); resultados y banco pendiente en [PRUEBAS](docs/PRUEBAS.md).
 
+En la rama `feature/programas-combinados`: [plan de subprogramas y ciclos](docs/PLAN_PROGRAMAS.md)
+y [mockup de LCD/encoder para navegador](mockup/README.md). `make mockup` muestra
+su URL en la red local, sin compilar ni comunicarse con el ESP32.
+
 ## Preparar Debian
 
 Herramientas: git, curl, ca-certificates, g++, make, python3, unzip y avahi-utils.
