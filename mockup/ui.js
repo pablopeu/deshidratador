@@ -7,6 +7,7 @@
     const letters = 'ABCDEFGHIJ';
     const pad = n => String(n).padStart(2, '0');
     const pname = n => `P${pad(n + 1)}`;
+    const sanitizeProgramName = text => String(text).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9 \t\r\n_-]/g,'').toUpperCase().replace(/[ \t\r\n]+/g,' ').trim().slice(0,8).trimEnd();
     const clone = value => JSON.parse(JSON.stringify(value));
     const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
     const duration = (seconds, ceil = false) => {
@@ -94,12 +95,13 @@
         return {text,inverse};
     })]));
     function defaults() {
-        return { schema:1, slots:Array(10).fill(null), programs:Array(10).fill(null), manual:{ temp:60, hours:8 }, selected:null, timeView:0, clockOffset:0, rtcManual:false, rtcValid:true, wifi:false, run:{ phase:'Idle', kind:'manual', temp:60, hours:8, elapsed:0, steps:[], index:0, source:null, wait:null } };
+        return { schema:1, slots:Array(10).fill(null), programs:Array(10).fill(null), names:Array(10).fill(''), manual:{ temp:60, hours:8 }, selected:null, timeView:0, clockOffset:0, rtcManual:false, rtcValid:true, wifi:false, run:{ phase:'Idle', kind:'manual', temp:60, hours:8, elapsed:0, steps:[], index:0, source:null, wait:null } };
     }
     function validState(s) {
         const settings = v => v && Number.isInteger(v.temp) && v.temp >= 20 && v.temp <= 80 && Number.isInteger(v.hours) && v.hours >= 1 && v.hours <= 99;
         return s && s.schema === 1 && Array.isArray(s.slots) && s.slots.length === 10 && s.slots.every(v => v === null || settings(v)) &&
             Array.isArray(s.programs) && s.programs.length === 10 && s.programs.every(p => p === null || (Array.isArray(p) && p.length >= 1 && p.length <= 20 && p.every(id => Number.isInteger(id) && id >= 0 && id < 10 && s.slots[id]))) &&
+            (s.names === undefined || (Array.isArray(s.names) && s.names.length === 10 && s.names.every(name => typeof name === 'string' && name === sanitizeProgramName(name)))) &&
             settings(s.manual) && (s.selected === null || (Number.isInteger(s.selected) && s.selected >= 0 && s.selected < 10 && s.programs[s.selected])) &&
             [0,1,2].includes(s.timeView) && Number.isFinite(s.clockOffset) && typeof s.rtcValid === 'boolean' && s.run && settings(s.run) &&
             Object.hasOwn(phases, s.run.phase) && ['manual','program'].includes(s.run.kind) && Number.isFinite(s.run.elapsed) && s.run.elapsed >= 0 && s.run.elapsed <= s.run.hours * 3600 &&
@@ -108,6 +110,7 @@
     class Model {
         constructor(saved, save = () => {}) {
             this.state = saved && validState(saved) ? clone(saved) : defaults();
+            if(!this.state.names) this.state.names=Array(10).fill('');
             this.save = save;
             this.page = 'main'; this.focus = 0; this.context = {}; this.stack = [];
             this.wall = 0; this.interacted = 0; this.sim = 0; this.lastOff = 0;
@@ -133,6 +136,18 @@
             }
         }
         output(on) { if (this.relay && !on) this.lastOff = this.sim; this.relay = on; }
+        programLabel(id,width=19) {
+            const name=this.state.names[id], count=this.state.programs[id]?.length || 0;
+            const base=pname(id)+(name?' '+name:'');
+            const text=base+(count?' '+pad(count)+' pasos':' vacio');
+            return text.length>width?base+' '+pad(count)+' p.':text;
+        }
+        setProgramName(id,text) {
+            if(!Number.isInteger(id) || id<0 || id>=10) return false;
+            this.state.names[id]=sanitizeProgramName(text);
+            if(this.persist()) { this.note(`${pname(id)}: nombre simulado ${this.state.names[id] || '(sin nombre)'}. No inicia el ciclo.`); return true; }
+            return false;
+        }
         selectedSteps() { return this.state.selected === null ? [] : this.resolve(this.state.selected); }
         resolve(id) { return (this.state.programs[id] || []).map(slot => ({ id:slot, ...clone(this.state.slots[slot]) })); }
         isCombined() { return this.state.selected !== null; }
@@ -188,7 +203,7 @@
                 }
                 case 'programs': return [
                     ...(active(s.run.phase) && s.run.kind === 'program' ? [item('Ejecucion', () => this.open('execution'))] : []),
-                    ...s.programs.map((p, id) => item(p ? `${pname(id)} ${pad(p.length)} pasos` : `${pname(id)} vacio`, () => this.open('programDetail',{ id }))),
+                    ...s.programs.map((p, id) => item(this.programLabel(id), () => this.open('programDetail',{ id }))),
                     ...(this.isCombined() && !active(s.run.phase) && !fault(s.run.phase) ? [item('Volver a manual', () => this.selectManual())] : []),
                     item('[Volver]', back)
                 ];
@@ -212,7 +227,7 @@
                 case 'execution': {
                     const r = s.run, passed = r.steps.slice(0,r.index).reduce((n,v) => n+v.hours*3600,0)+r.elapsed;
                     const total = r.steps.reduce((n,v) => n+v.hours*3600,0);
-                    return [item(`${pname(r.source)} ${pad(r.index+1)}/${pad(r.steps.length)} ${letters[r.steps[r.index].id]}`, () => {}), item(`Paso: ${duration(r.elapsed)}`, () => {}), item(`Pas: ${duration(passed)}`, () => {}), item(`Res: ${duration(total-passed,true)}`, () => {}), item('Sin contar esperas', () => {}), ...r.steps.map((v,i) => item(`${pad(i+1)} ${letters[v.id]} ${v.temp}C ${pad(v.hours)}h`, () => {})), item('[Volver]',back)];
+                    return [item(this.state.names[r.source]?`${pname(r.source)} ${this.state.names[r.source]} ${pad(r.index+1)}/${pad(r.steps.length)}`:`${pname(r.source)} ${pad(r.index+1)}/${pad(r.steps.length)} ${letters[r.steps[r.index].id]}`, () => {}), item(`Paso: ${duration(r.elapsed)}`, () => {}), item(`Pas: ${duration(passed)}`, () => {}), item(`Res: ${duration(total-passed,true)}`, () => {}), item('Sin contar esperas', () => {}), ...r.steps.map((v,i) => item(`${pad(i+1)} ${letters[v.id]} ${v.temp}C ${pad(v.hours)}h`, () => {})), item('[Volver]',back)];
                 }
                 case 'config': return [item('Reloj RTC', () => this.openClock()), item('WiFi', () => this.open('wifi',{},1)), item('Tiempo', () => this.open('timeMode',{},s.timeView)), item('[Ayuda]', () => this.open('help',{ topic:'config',offset:0 })), item('[Volver]',back)];
                 case 'help': return [item('[Volver]',back)];
@@ -303,6 +318,7 @@
         deleteProgram(id) {
             if(this.state.selected === id || (active(this.state.run.phase) && this.state.run.source === id)) { this.back(); this.note('Programa seleccionado o activo. Volvé a manual antes de borrarlo.',true); return; }
             this.state.programs[id]=null;
+            this.state.names[id]='';
             if(this.persist()) { this.returnTo('programs'); this.note(`${pname(id)} borrado de la memoria simulada.`); }
         }
         selectManual() {
@@ -460,7 +476,7 @@
                 selected=[[1,0],[2,0],[3,0],[3,12]][this.focus];
                 if(this.editing) cursor={row:this.focus+1,col:14,blink:true};
             } else if(this.page==='config') {
-                put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'Tiempo'); put(2,14,'v1.6.1'); put(3,0,'[Ayuda]'); put(3,12,'[Volver]');
+                put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'Tiempo'); put(2,14,'v1.7.0'); put(3,0,'[Ayuda]'); put(3,12,'[Volver]');
                 selected=[[0,0],[1,0],[2,0],[3,0],[3,12]][this.focus];
             } else if(this.page==='help') {
                 const lines=this.helpContent(this.context.topic);
@@ -486,7 +502,7 @@
                 selected=[f[0],f[1]-(this.focus<5?1:0)];
                 if(this.editing) cursor={row:f[0],col:f[1],blink:true};
             } else {
-                const title=this.page==='programDetail' ? `${pname(this.context.id)} ${s.programs[this.context.id] ? pad(s.programs[this.context.id].length)+' pasos' : 'vacio'}` : null;
+                const title=this.page==='programDetail' ? this.programLabel(this.context.id,20) : null;
                 const available=title?3:4, first=Math.max(0,this.focus-available+1);
                 if(title) put(0,0,title);
                 for(let i=0;i<available;i++) if(items[first+i]) put(i+(title?1:0),1,items[first+i].label,19);
@@ -520,5 +536,5 @@
             return { title,description };
         }
     }
-    return {Model,defaults,validState,letters,pname,duration,active,fault};
+    return {Model,defaults,validState,letters,pname,duration,active,fault,sanitizeProgramName};
 }));

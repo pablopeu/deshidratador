@@ -88,3 +88,9 @@ button:disabled { cursor:default; opacity:.35; transform:none; }
 .help-preview-controls button { font-size:13px; flex:1 1 auto; }
 @media(max-width:900px) { .help-workspace { gap:18px; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }.help-writing-panel,.help-preview-panel { padding:18px; }.help-toolbar .toolbar-divider { display:none; }.help-preview-device { padding:10px; }.help-preview-heading { flex-direction:column; align-items:flex-start; } }
 @media(max-width:720px) { .help-workspace { grid-template-columns:1fr; gap:20px; }.help-preview-panel { position:static; grid-row:1; }.help-preview-heading { flex-direction:row; align-items:center; }.page-tabs { width:100%; }.page-tabs button { flex:1; padding:10px; }.help-editor-meta { font-size:11px; } }
+
+.name-config { display:grid; gap:9px; }
+.name-config h2,.name-config p { margin:0; }
+.name-config label { color:var(--muted); font-size:12px; }
+.name-config #name-program,.name-config input[type="text"] { box-sizing:border-box; width:100%; max-width:100%; min-width:0; padding:10px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--text); font:inherit; }
+.name-config #name-preview { color:var(--accent); overflow-wrap:anywhere; }

@@ -73,7 +73,7 @@ El mockup también permite comprobar la falla a 85 °C y su RESET local bajo 83 
 El guardado usa localStorage en este navegador y este origen (IP/puerto), con
 la clave `horno.ui.programas.v1`. Otro navegador o una URL distinta tienen su
 propia memoria. Las pantallas de WiFi y reloj son simuladas; CFG abre el menú
-de configuración con la nueva fila Ayuda/Volver. La version visible 1.6.1 corresponde
+de configuración con la nueva fila Ayuda/Volver. La version visible 1.7.0 corresponde
 a la entrega del firmware.
 
 La UI está escrita en JavaScript para explorar el diseño sin compilar. No ejecuta
@@ -160,3 +160,15 @@ El 2026-11-30, para 1.6.1, las ayudas predeterminadas se sincronizaron con
 HelpText.h editado por el usuario, conservando cada salto de fila. Los borradores
 guardados en cada navegador siguen teniendo prioridad; no se reemplazan al
 actualizar los archivos del mockup. Version 1.6.1 visible en CFG.
+
+## Nombres de programas (1.7.0)
+
+El panel Nombre desde Telegram · simulado permite elegir P01-P10, escribir un
+nombre y ver la adaptacion a ocho caracteres ASCII antes de aplicarla. Proba
+con ABCDEFGHIJK: guarda ABCDEFGH. Abri MAN > Programas y entra a P01 para
+comprobar nombre completo y abreviatura p. cuando pasos no entra. El nombre
+se conserva al recargar y las memorias anteriores del mockup reciben nombres
+vacios sin perder recetas. No envia Telegram ni reproduce el asistente real.
+
+La prueba JavaScript adicional verifica nombres, compatibilidad de la memoria
+simulada y filas de veinte columnas; ahora son 18 pruebas junto al editor.

@@ -10,6 +10,14 @@
         if(text) saved=JSON.parse(text);
     } catch { saved={schema:-1}; }
     const model=new Model(saved,state=>localStorage.setItem(storageKey,JSON.stringify(state)));
+    for(let id=0;id<10;id++) {
+        const option=document.createElement('option'); option.value=id; option.textContent=pname(id); $('name-program').append(option);
+    }
+    const namePreview=()=>$('name-preview').textContent=window.HornoMock.sanitizeProgramName($('program-name').value) || '(sin nombre)';
+    $('program-name').addEventListener('input',namePreview);
+    $('name-program').addEventListener('change',()=>{ $('program-name').value=model.state.names[Number($('name-program').value)]; namePreview(); });
+    $('program-name').value=model.state.names[0]; namePreview();
+    $('name-save').addEventListener('click',()=>{ model.setProgramName(Number($('name-program').value),$('program-name').value); render(); });
     let rotation=0, speed=1, lastMessage=-1;
     const lcd=$('lcd');
     const cells=Array.from({length:80},()=>{
@@ -58,7 +66,7 @@
     });
     let lastLibrary='', lastRun='';
     function renderLibrary() {
-        const serial=JSON.stringify([model.state.slots,model.state.programs]);
+        const serial=JSON.stringify([model.state.slots,model.state.programs,model.state.names]);
         if(serial===lastLibrary) return;
         lastLibrary=serial;
         $('slots').replaceChildren(...model.state.slots.map((slot,id)=>{
@@ -70,7 +78,7 @@
         const programs=model.state.programs.flatMap((p,id)=>{
             if(!p) return [];
             const row=document.createElement('div'); row.className='program-row';
-            const label=document.createElement('b'); label.textContent=pname(id);
+            const label=document.createElement('b'); label.textContent=pname(id)+(model.state.names[id]?' '+model.state.names[id]:'');
             const value=document.createElement('span'); value.textContent=`${p.map(i=>letters[i]).join('-')} · ${p.reduce((n,i)=>n+model.state.slots[i].hours,0)} h`;
             row.append(label,value); return [row];
         });

@@ -6,7 +6,7 @@ Contexto confirmado por el usuario: proyecto personal en banco, sin horno real n
 conectados. No se conectara al horno hasta que el usuario este satisfecho con el firmware.
 Recordar este contexto y no repetir advertencias de desconectar un horno inexistente.
 El 2026-11-30 el usuario confirma que el ESP32 no esta conectado a este Debian;
-compilara desde otra computadora. Las entregas 1.6.x se verifican en PC, sin carga.
+compilara desde otra computadora. Las entregas 1.6.x/1.7.x se verifican en PC, sin carga.
 Las protecciones del firmware siguen vigentes. El usuario prueba 33 C con ciclo activo:
 no interrumpir esa prueba sin orden de carga. El usuario autorizo y se ejecuto la carga
 USB 1.5.1 y 1.5.2 con fase activa: conservar fase/ajustes/contador y no ejecutar PARAR como
@@ -83,7 +83,7 @@ con verbose false. No agregar selectores de comportamiento DEBUG/produccion.
 ## Subprogramas y programas
 
 Diez letras A-J con 20-80 C y 1-99 h; diez programas P01-P10, 1-20 pasos,
-con repeticiones. Biblioteca editable por encoder; solo Guardar escribe. No
+con repeticiones. Biblioteca editable por encoder y Telegram autorizado; Guardar confirma cambios. No
 borrar letras usadas ni el programa seleccionado. Ordenes locales completas,
 revision validada por control; red usa lista positiva de acciones permitidas.
 Al iniciar se congelan todos los pasos; editar biblioteca no altera ese ciclo.
@@ -101,8 +101,12 @@ contador de paso uint32_t; Fin global solo en Running del ultimo paso con RTC.
 
 Canonico `horno/run-v2`: blob little endian de 320 bytes, magic propio, FNV-1a,
 Record v1, ajustes manuales, seleccion/revision/identidad, pasos congelados e indice.
-Biblioteca `horno-prog/library-v1`: blob completo de 940 bytes con revision,
-diez letras y diez secuencias; se escribe solo al confirmar cambios, no checkpoints.
+Biblioteca `horno-prog/library-v2`: 1020 bytes con revision, diez letras, diez
+secuencias y nombres ASCII de hasta ocho caracteres. Prioridad por existencia
+v2 > v1 (940 bytes) > vacia. Migrar v1 conservando revision y verificando escritura
+v2; no borrar v1 ni rescatarlo si v2 existe corrupto. Firmware <=1.6.1 desconoce
+los cambios de library-v2: no degradar sin preparar datos compatibles. La biblioteca
+se escribe solo al confirmar cambios, no checkpoints.
 Toda escritura se relee y compara; corrupcion existente bloquea sin fallback.
 Ausencia de biblioteca crea posiciones vacias en RAM, no recetas inventadas.
 
@@ -166,7 +170,9 @@ webhook/conflicto y AsyncTelegram2 para identificacion/envio confirmado. TLS con
 nunca setInsecure(). Autorizar usuario y remitente del chat privado por ID int64_t;
 rechazar antiguedad >90 s y reloj invalido, UTC RTC/NTP. Mantener /start, /estado,
 /iniciar, /detener, /temp N, /time N y teclado Estado/Iniciar/Detener/Temp +/-1/Horas
-+/-1/Ayuda. Inicio remoto directo sujeto a protecciones. Responder exito/rechazo;
++/-1/Ayuda. Inicio remoto directo sujeto a protecciones. TelegramPrograms implementa asistentes
+y atajos para biblioteca/seleccion; borrador 5 min, revision validada en control.
+Guardar no inicia; durante un borrador Iniciar suelto no arranca, /iniciar explicito si. Responder exito/rechazo;
 notificar fases/fin sin repetir cada tick ni prometer entrega. Timeouts de red reintentan
 sin bloquear control. RESET y portal solo locales.
 
@@ -194,6 +200,10 @@ de cargar con ciclo activo autoriza el reinicio conservando su registro; no apli
 una parada que destruya la fase que se quiere probar. USB puerto explicito o
 unico inequívoco; nunca arbitrario. OTA solo aplicacion, no merged.bin ni SPIFFS;
 sin fallback a USB ni parar ciclo. OTA_LOCAL_IP/PORT para conexion TCP de retorno.
+
+Nueva etapa `feature/programas-telegram`, desde main 1.6.1: mantener aislada hasta
+una nueva orden de fusion. Incluye asistente Telegram y nombres de programa de
+8 caracteres; LCD conserva el nombre y abrevia pasos a p. si falta ancho.
 
 La funcionalidad de `feature/programas-combinados` se integra en main por orden
 explicita del usuario para la entrega 1.6.1. Cada nueva entrega que cambie el INO

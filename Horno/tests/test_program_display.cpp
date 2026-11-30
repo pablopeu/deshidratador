@@ -45,6 +45,8 @@ struct UI
     {
         Snapshot s{oven.temp, oven.hours, 25, oven.elapsedMs, oven.phase, false, true, false, 0};
         s.program = oven.program;
+        if (s.program.combined())
+            memcpy(s.programName, lib.programs[s.program.selected].name, sizeof(s.programName));
         return s;
     }
     void draw()
@@ -264,6 +266,29 @@ int main()
     times.render(state, &ui.lib);
     assert(!memcmp(LiquidCrystal_I2C::cells[1] + 10, "Fin:12:05", 9));
     puts("PASS native finish estimate appears only while counting the final combined step");
+    UI named;
+    named.lib.slots[0] = {80, 99};
+    named.lib.programs[0].count = PROGRAM_STEPS;
+    memcpy(named.lib.programs[0].name, "ABCDEFGH", 9);
+    named.turn(-1);
+    named.tap();
+    named.turn(1);
+    named.tap();
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "P01 ABCDEFGH 20 p.", 18));
+    named.tap();
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "P01 ABCDEFGH 20 p.", 18));
+    named.tap();
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "Aplicar P01", 11));
+    named.tap();
+    named.tap();
+    named.turn(2);
+    named.tap();
+    named.turn(1);
+    named.tap();
+    named.turn(PROGRAM_COUNT);
+    named.tap();
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "P01 ABCDEFGH 01/20", 18));
+    puts("PASS eight-character program name fits list, entry, review and active execution screens");
     UI deletion;
     deletion.lib.revision = 7;
     deletion.lib.slots[0] = {60, 1};

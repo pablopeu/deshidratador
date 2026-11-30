@@ -60,6 +60,14 @@
                 </section>
             </section>
             <aside class="inspector">
+                <section class="context-panel name-config" aria-labelledby="name-title">
+                    <h2 id="name-title">Nombre desde Telegram · simulado</h2>
+                    <p class="small">Probá cómo queda en el selector y la entrada del programa. No envía mensajes al bot.</p>
+                    <label for="name-program">Programa</label><select id="name-program" aria-label="Programa para nombrar"></select>
+                    <label for="program-name">Nombre</label><input id="program-name" type="text" maxlength="128" placeholder="Ej. Piñas secas" autocomplete="off">
+                    <p class="small">Se guardará: <strong id="name-preview">(sin nombre)</strong> · hasta 8 caracteres ASCII.</p>
+                    <button id="name-save">Simular nombre recibido</button>
+                </section>
                 <section class="context-panel">
                     <div class="section-heading"><h2>Estás en</h2><span id="page-number">PRINCIPAL</span></div>
                     <h3 id="context-title">Pantalla principal</h3>
@@ -123,7 +131,7 @@
                 </aside>
             </div>
         </section>
-        <footer><span>Interfaz 1.6.1 · rama main</span><span>Girás para elegir. Pulsás para confirmar.</span></footer>
+        <footer><span>Interfaz 1.7.0 · rama feature/programas-telegram</span><span>Girás para elegir. Pulsás para confirmar.</span></footer>
     </main>
 </body>
 </html>

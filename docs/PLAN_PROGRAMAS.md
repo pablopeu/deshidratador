@@ -3,6 +3,11 @@
 Implementados en 1.6.0. Integrados en `main` por orden del usuario en 1.6.1,
 con los textos de ayuda exportados desde el editor HTML.
 
+La etapa 1.7.0 se desarrolla aislada en `feature/programas-telegram` y agrega
+[edicion por Telegram y nombres](TELEGRAM_PROGRAMAS.md). Las restricciones de
+Telegram/localidad y el formato library-v1 descritos para 1.6.0 mas abajo
+se amplian con esa etapa; run-v2 y el control termico conservan su formato.
+
 La version 1.6.0 implementa una biblioteca de diez subprogramas A–J, cada uno con
 temperatura y horas, y diez programas P01–P10 que encadenan esas letras. El modo
 manual conserva su funcionamiento. Todo se configura con giros y pulsaciones

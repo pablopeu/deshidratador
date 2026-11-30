@@ -138,7 +138,7 @@ test('LCD de 80 celdas, CONFIG preservado, modo fin y timeout AP independiente',
     assert.equal(model.view().rows[2].slice(18),' -');
     choose(model,'config');
     assert.deepEqual(model.view().rows.map(v=>v.length),[20,20,20,20]);
-    assert.equal(model.view().rows[2].slice(14),'v1.6.1');
+    assert.equal(model.view().rows[2].slice(14),'v1.7.0');
     choose(model,'Tiempo'); choose(model,'Hora de finalizacion');
     model.tick(5); assert.match(model.view().rows[1],/Fin:--:--/);
     choose(model,'config'); choose(model,'WiFi'); choose(model,'[Config.]');
@@ -203,4 +203,23 @@ test('CFG ofrece ayuda y Volver a la derecha; volver a manual sigue disponible',
     assert.equal(model.state.selected,null);
     assert.equal(model.settings().temp,60); assert.equal(model.settings().hours,8);
     assert.deepEqual(model.state.programs[0],[0,1,0,2]);
+});
+
+test('nombres de ocho letras: memoria anterior, ASCII, listas y entrada sin desbordar',()=>{
+    const {sanitizeProgramName}=require('../mockup/ui.js');
+    assert.equal(sanitizeProgramName('  Piñás secas 🍏'),'PINAS SE');
+    const old=new Model();old.loadExample();delete old.state.names;
+    const model=new Model(old.state);
+    assert.deepEqual(model.state.programs[0],[0,1,0,2]);
+    assert.equal(model.state.names[0],'');
+    assert.ok(model.setProgramName(0,'ABCDEFGHIJK'));
+    model.state.programs[0]=Array(20).fill(0);
+    choose(model,'mode');choose(model,'Programas');
+    assert.match(model.view().rows[0],/P01 ABCDEFGH 20 p\./);
+    choose(model,'P01');
+    assert.equal(model.view().rows[0].trimEnd(),'P01 ABCDEFGH 20 p.');
+    assert.ok(model.view().rows.every(row=>row.length===20));
+    const restored=new Model(model.state);
+    assert.equal(restored.state.names[0],'ABCDEFGH');
+    assert.equal(restored.state.run.phase,'Idle');
 });

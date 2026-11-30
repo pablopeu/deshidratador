@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v1.6.1
+// Horno de deshidratacion ESP32 - v1.7.0
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -14,6 +14,7 @@
 #include "Config.h"
 #include "Version.h"
 #include "RunStorage.h"
+#include "ProgramEdits.h"
 #include "RtcClock.h"
 #include "Oven.h"
 #include "Display.h"
@@ -91,9 +92,13 @@ Snapshot snapshot()
                                 : systemStamp >= CLOCK_MIN_STAMP && systemStamp < CLOCK_MAX_STAMP
                                     ? (uint32_t)systemStamp
                                     : 0;
-    return {oven.temp,     oven.hours,    oven.actual, oven.elapsedMs, oven.phase,
-            physicalRelay, oven.sensorOK, rtcOK,       outageApprox,   clockStamp,
-            rtcPresent,    timeView,      oven.program};
+    Snapshot state{oven.temp,     oven.hours,    oven.actual, oven.elapsedMs, oven.phase,
+                   physicalRelay, oven.sensorOK, rtcOK,       outageApprox,   clockStamp,
+                   rtcPresent,    timeView,      oven.program};
+    if (oven.program.combined())
+        memcpy(state.programName, library.programs[oven.program.selected].name,
+               sizeof(state.programName));
+    return state;
 }
 
 // Consultar el RTC una vez por segundo. Sincronizar con la hora del sistema cuando es valida; el
@@ -240,45 +245,9 @@ bool modifyLibrary(const LocalCommand& c, uint32_t now)
     commandReject = RejectReason::Invalid;
     if (!storageOK)
         return false;
-    if (c.revision != library.revision)
-    {
-        commandReject = RejectReason::Changed;
+    ProgramLibrary candidate;
+    if (!prepareLibraryEdit(c, library, oven.program.selected, candidate, commandReject))
         return false;
-    }
-    ProgramLibrary candidate = library;
-    if (c.action == Action::SaveSlot || c.action == Action::DeleteSlot)
-    {
-        if (c.value < 0 || c.value >= (int)SLOT_COUNT)
-            return false;
-        if (c.action == Action::DeleteSlot && slotUsed(library, c.value))
-        {
-            commandReject = RejectReason::Used;
-            return false;
-        }
-        if (c.action == Action::SaveSlot && !validSlot(c.slot, false))
-            return false;
-        candidate.slots[c.value] = c.action == Action::SaveSlot ? c.slot : ProgramSlot{};
-    }
-    else
-    {
-        if (c.value < 0 || c.value >= (int)PROGRAM_COUNT)
-            return false;
-        if (c.action == Action::DeleteProgram && oven.program.selected == c.value)
-        {
-            commandReject = RejectReason::Used;
-            return false;
-        }
-        if (c.action == Action::SaveProgram && !c.program.count)
-        {
-            commandReject = RejectReason::EmptyProgram;
-            return false;
-        }
-        if (c.action == Action::SaveProgram && !validDefinition(c.program, library))
-            return false;
-        candidate.programs[c.value] =
-            c.action == Action::SaveProgram ? c.program : ProgramDefinition{};
-    }
-    ++candidate.revision;
     if (!writeLibrary(programStorage, candidate))
     {
         storageOK = false;
@@ -381,6 +350,7 @@ bool execute(Action a, int v, const LocalCommand* local = nullptr)
         case Action::DeleteSlot:
         case Action::SaveProgram:
         case Action::DeleteProgram:
+        case Action::RenameProgram:
             ok = local && modifyLibrary(*local, now);
             break;
     }
@@ -613,8 +583,9 @@ void loop()
     {
         commandReject = RejectReason::Unavailable;
         bool allowed = remoteActionAllowed(c.action);
-        bool ok = allowed && millis() - c.issued < 3000 && execute(c.action, c.value);
-        networkReply({c.id, ok, snapshot(), commandReject});
+        bool ok = allowed && c.edit.action == c.action && c.edit.value == c.value &&
+                  millis() - c.issued < 3000 && execute(c.action, c.value, &c.edit);
+        networkReply({c.id, ok, snapshot(), commandReject, library});
     }
 
     // Actualizar perifericos despues de resolver el control y las ordenes.

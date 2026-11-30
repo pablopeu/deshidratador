@@ -374,3 +374,65 @@ monitor serie ni prueba fisica.
 Se conservan NVS, biblioteca, registros, control, protecciones, GPIO y credenciales.
 Siguen pendientes las comprobaciones fisicas de la seccion 1.6.0; la carga desde el
 otro equipo debera usar ahora el tag v1.6.1 completo y Secrets.h privado vigente.
+
+## Version 1.7.0 — 2026-11-30 — Telegram y nombres de programas
+
+Etapa aislada en `feature/programas-telegram`, desde main 1.6.1, por orden del
+usuario. Main conserva 1.6.1. El ESP32 no esta conectado a este Debian: no hubo
+carga, reset, monitor serie ni mensajes de prueba al bot real.
+
+- [x] Antes de modificar: 76 grupos C++ y 17 pruebas JavaScript de 1.6.1 aprobados.
+- [x] `make test`: once ejecutables y **85 grupos PASS**. La nueva suite comprueba
+      asistentes/atajos, guardado explicito, seleccion sin inicio, cancelacion y
+      timeout 5 min, rollover, orden Detener prioritaria y nombre Iniciar sin arranque.
+- [x] Nombres ASCII 0-8, tildes/eñes, UTF-8 incompleto, simbolos y controles, NUL y
+      relleno invalidos; guardas de buffer intactas. Secuencias de 20 pasos aceptadas
+      y 21 rechazadas, sin modificar parcialmente el borrador.
+- [x] Validacion comun de encoder/Telegram: revision obsoleta rechazada, letras en uso
+      y programa seleccionado protegidos, edicion activa conserva pasos congelados,
+      nombre conservado al editar secuencia local y lista positiva remota explicita.
+- [x] Migracion library-v1 (940 bytes) a library-v2 (1020), misma revision/letras/pasos
+      y nombres vacios; guardado/relectura, idempotencia y prioridad por existencia.
+      Corrupcion, escritura parcial/fallida y falsa confirmacion no habilitan fallback.
+      Un fallo no expone la candidata parcialmente decodificada al LCD/red.
+      run-v2 sigue en 320 bytes y conserva sus pruebas anteriores.
+- [x] LCD nativo: nombre de ocho letras y veinte pasos en lista, entrada, revision y
+      ejecucion; todas las longitudes 0-8 con 0/1/20 pasos entran en ancho 19/20.
+      Se conserva el nombre y se abrevia pasos a p. solo cuando hace falta.
+- [x] AddressSanitizer y UndefinedBehaviorSanitizer en test_telegram_programs y
+      test_program_display, sin hallazgos.
+- [x] JSON de los ocho teclados del asistente validado; cada uno entra en su buffer
+      y conserva Detener. Mensajes y payloads acotados; espera de red solo en su tarea.
+- [x] `node --test tests/mockup.test.cjs tests/help-editor.test.cjs`: **18 pruebas**.
+      Compatibilidad con memorias de navegador anteriores sin nombres, normalizacion,
+      persistencia y pantallas de veinte columnas.
+- [x] Chrome aislado: panel de nombre, vista previa de saneado, botones, nombre completo
+      en lista/entrada con veinte pasos, recarga conserva nombre/secuencia, Enter en
+      entrada de texto no pulsa el encoder, movil 390 px sin desborde y editor de
+      ayudas operativo, sin errores JavaScript. No se modifica el navegador del usuario.
+- [x] `make build`, toolchain/FQBN/particiones del lock: aplicacion OTA
+      **1297824 / 1966080 bytes (66,01%)**; RAM estatica **60880 bytes**, quedan
+      **266800 bytes** antes de asignaciones dinamicas. Ambos slots OTA verificados.
+      Version.h, encabezado del INO y version del mockup sincronizados a 1.7.0.
+- [x] `make secrets`: archivos, indice y valores de claves locales conocidos, mas
+      historial completo con gitleaks; sin hallazgos antes de publicar.
+- [x] Buffers grandes de red fuera del stack. El objeto compilado fija 2144 bytes
+      de marco para la tarea de red (entry 0x860), con stack reservado de 12288.
+      Esto no mide el maximo anidado de TLS ni reemplaza su comprobacion fisica.
+
+Pendiente en el equipo, bajo orden de carga/prueba:
+
+- [ ] Cargar v1.7.0 completo con Secrets.h vigente, conservando NVS y fase/contador.
+- [ ] Telegram real: asistentes, teclados, confirmaciones, nombres de ocho letras,
+      rechazos de chat/fecha y reconexion; confirmar entrega de respuestas.
+- [ ] Migracion NVS real, corte/reset autorizado y recuperacion de la biblioteca
+      y ciclo activo; sin borrar v1 ni credenciales.
+- [ ] Edicion simultanea por encoder/bot y edicion durante ciclo; bloqueo de inicio
+      ante OTA y conservacion de los pasos congelados.
+- [ ] LCD/encoder fisicos: nombre completo, abreviatura y cuatro filas sin desborde.
+- [ ] Heap/stack maximos durante TLS, watchdog y latencia NVS, junto a las pruebas
+      termicas y de rele pendientes anteriores.
+
+Firmware <=1.6.1 desconoce library-v2; una degradacion requiere preparar datos
+compatibles explicitamente. Las pruebas de PC no autorizan una carga ni sustituyen
+las comprobaciones fisicas pendientes.

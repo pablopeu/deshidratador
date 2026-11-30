@@ -1,5 +1,6 @@
 #pragma once
 #include "Config.h"
+#include "ProgramName.h"
 #include <stdint.h>  // Biblioteca estandar C++
 
 constexpr unsigned SLOT_COUNT = 10, PROGRAM_COUNT = 10, PROGRAM_STEPS = 20;
@@ -24,6 +25,7 @@ struct ProgramDefinition
 {
     uint32_t count = 0;
     uint32_t slots[PROGRAM_STEPS]{};
+    char name[PROGRAM_NAME_LENGTH + 1]{};
 };
 
 struct ProgramLibrary
@@ -35,7 +37,7 @@ struct ProgramLibrary
 
 inline bool validDefinition(const ProgramDefinition& p, const ProgramLibrary& lib)
 {
-    if (p.count > PROGRAM_STEPS)
+    if (p.count > PROGRAM_STEPS || !validProgramName(p.name))
         return false;
     for (unsigned i = 0; i < PROGRAM_STEPS; ++i)
         if (i < p.count ? p.slots[i] >= SLOT_COUNT || !lib.slots[p.slots[i]].defined()

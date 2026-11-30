@@ -557,11 +557,8 @@ void Display::itemText(int index, const Snapshot& s, const ProgramLibrary& lib,
         case Programs:
             if (index < (int)PROGRAM_COUNT)
             {
-                if (lib.programs[index].count)
-                    snprintf(out, sizeof(out), "P%02d %02lu pasos", index + 1,
-                             (unsigned long)lib.programs[index].count);
-                else
-                    snprintf(out, sizeof(out), "P%02d vacio", index + 1);
+                const auto& p = lib.programs[index];
+                formatProgramLabel(out, sizeof(out), index, p.name, p.count);
             }
             else
                 label = index == (int)PROGRAM_COUNT && s.program.combined() && !fault(s.phase)
@@ -623,7 +620,12 @@ void Display::itemText(int index, const Snapshot& s, const ProgramLibrary& lib,
         }
         case Execution:
         {
-            if (index == 0)
+            if (index == 0 && *s.programName)
+                snprintf(out, sizeof(out), "P%02u %.8s %02u/%02u",
+                         (unsigned)(uint8_t)(s.program.selected + 1), s.programName,
+                         (unsigned)(uint8_t)(s.program.index + 1),
+                         (unsigned)(uint8_t)s.program.count);
+            else if (index == 0)
                 snprintf(out, sizeof(out), "P%02ld %02lu/%02lu %c", (long)s.program.selected + 1,
                          (unsigned long)s.program.index + 1, (unsigned long)s.program.count,
                          'A' + (int)s.program.steps[s.program.index].slot);
@@ -933,8 +935,8 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
         const int first = focus >= available ? focus - available + 1 : 0;
         if (title)
         {
-            snprintf(b, sizeof(b), "P%02u %02lu pasos", programId + 1,
-                     (unsigned long)lib.programs[programId].count);
+            const auto& p = lib.programs[programId];
+            formatProgramLabel(b, sizeof(b), programId, p.name, p.count, 20);
             put(rows[0], 0, 20, b);
         }
         for (int i = 0; i < available && first + i < n; ++i)
