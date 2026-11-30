@@ -1,22 +1,16 @@
 #include "Display.h"
 #include "Version.h"
+#include "HelpText.h"
 #include <stdio.h>  // C/C++ standard library (no Arduino library to install)
 #include <string.h>  // C/C++ standard library (no Arduino library to install)
 
 namespace
 {
+const ProgramLibrary emptyLibrary;
 // CGRAM 1: icono WiFi del usuario. Evitar 0 para no introducir NUL en las filas.
 constexpr uint8_t WIFI_CONNECTED_CHAR = 1;
-uint8_t wifiConnectedGlyph[] = {
-    0b10101,
-    0b10101,
-    0b01010,
-    0b00000,
-    0b11101,
-    0b10000,
-    0b11001,
-    0b10001
-};
+uint8_t wifiConnectedGlyph[] = {0b10101, 0b10101, 0b01010, 0b00000,
+                                0b11101, 0b10000, 0b11001, 0b10001};
 // Coordenadas LCD base cero: fila 0..3, columna 0..19, ancho en caracteres.
 struct Field
 {
@@ -25,28 +19,24 @@ struct Field
 // Orden de navegacion: temperatura, horas, inicio/parada y CONFIG. Mantener este orden si
 // se cambia el layout.
 constexpr Field mainFields[] = {
-    {0,  6,  2}, // Temperatura objetivo
-    {1,  6,  2}, // Horas objetivo
-    {2,  0,  8}, // Inicio / parar / reset
-    {2,  9,  8}  // CONFIG
+    {0, 6, 2},  // Temperatura objetivo
+    {1, 6, 2},  // Horas objetivo
+    {2, 0, 8},  // Inicio / parar / reset
+    {2, 8, 5},  // CFG
+    {2, 13, 5}  // MAN / P01
 };
 constexpr Field wifiFields[] = {{3, 0, 11}, {3, 12, 8}};
-constexpr Field configFields[] = {{0, 0, 20}, {1, 0, 20}, {2, 0, 11}, {3, 0, 8}};
+constexpr Field configFields[] = {{0, 0, 20}, {1, 0, 20}, {2, 0, 11}, {3, 0, 7}, {3, 12, 8}};
 constexpr Field timeModeFields[] = {{0, 0, 20}, {1, 0, 20}, {2, 0, 20}, {3, 0, 8}};
-constexpr int CONFIG_ITEMS = 4;
+
 // Hora/minuto primero; despues fecha, guardar y volver.
-constexpr Field clockFields[] = {
-    {2, 5, 2}, {2, 8, 2}, {1, 6, 2}, {1, 9, 2}, {1, 12, 4}, {3, 0, 9}, {3, 12, 8}
-};
+constexpr Field clockFields[] = {{2, 5, 2},  {2, 8, 2}, {1, 6, 2}, {1, 9, 2},
+                                 {1, 12, 4}, {3, 0, 9}, {3, 12, 8}};
 constexpr Field confirmFields[] = {{2, 0, 4}, {2, 14, 4}};
 // Plantillas de 20 caracteres. Al mover un campo, actualizar tambien sus coordenadas de
 // renderizado.
-constexpr const char* mainTemplate[] = {
-    "T.Set:00C Real:    C",
-    "H.Set:00h Pas:00:00 ",
-    "[INICIO] [CONFIG]   ",
-    "Est:                "
-};
+constexpr const char* mainTemplate[] = {"T.Set:00C Real:    C", "H.Set:00h Pas:00:00 ",
+                                        "[INICIO][CFG][MAN]  ", "Est:                "};
 // Limpiar el campo antes de escribir; recortar al borde de 20 columnas.
 void put(char* row, int pos, int width, const char* text)
 {
@@ -86,6 +76,8 @@ const char* mainState(const Snapshot& s)
         return "RESET SENSOR";
     if (s.phase == Phase::Overheat)
         return "EXCESO TEMP";
+    if (s.phase == Phase::Preheat && s.program.combined())
+        return "ESPERA TEMP";
     return phaseName(s.phase);
 }
 
@@ -106,38 +98,158 @@ void Display::begin()
     lcd.noBlink();
 }
 
-// Edicion: modificar borrador y limitar rango. Navegacion: recorrer campos circularmente.
-void Display::rotate(int d, const Snapshot& s)
+int Display::letterAt(int index, const ProgramLibrary& library) const
 {
-    (void)s;
+    for (unsigned i = 0; i < SLOT_COUNT; ++i)
+        if (library.slots[i].defined() && index-- == 0)
+            return (int)i;
+    return -1;
+}
+
+int Display::count(const Snapshot& s, const ProgramLibrary& library) const
+{
+    switch (page)
+    {
+        case Main:
+            return 5;
+        case Clock:
+            return 7;
+        case Config:
+            return 5;
+        case TimeMode:
+        case Mode:
+        case StepActions:
+            return 4;
+        case Slots:
+            return SLOT_COUNT + 1;
+        case SlotEdit:
+            return slotExisted ? 5 : 4;
+        case Programs:
+            return PROGRAM_COUNT + 1 + (s.program.combined() && !fault(s.phase) ? 1 : 0);
+        case ProgramDetail:
+            return library.programs[programId].count ? 4 : 2;
+        case ProgramEdit:
+            return programDraft.count + 3;
+        case ProgramReview:
+            return library.programs[programId].count + 3;
+        case LetterPicker:
+        {
+            int n = 1;
+            for (const auto& slot : library.slots)
+                if (slot.defined())
+                    ++n;
+            return n;
+        }
+        case Execution:
+            return s.program.count + 6;
+        case HelpPrograms:
+        case HelpConfig:
+        case Outcome:
+            return 1;
+        default:
+            return 2;
+    }
+}
+
+void Display::queueLocal(Action a, int v, Page next, int f)
+{
+    errorBack = page;
+    errorFocus = focus;
+    destination = next;
+    destinationFocus = f;
+    emit(a, v);
+    local.revision = draftRevision;
+    local.slot = slotDraft;
+    local.program = programDraft;
+    awaiting = true;
+}
+
+void Display::reject(RejectReason reason)
+{
+    errorBack = page;
+    errorFocus = focus;
+    error = reason;
+    navigate(Outcome);
+}
+
+void Display::result(bool ok, RejectReason reason)
+{
+    if (!awaiting)
+    {
+        if (!ok && action == Action::Start)
+        {
+            errorBack = Main;
+            errorFocus = 2;
+            error = reason;
+            navigate(Outcome);
+        }
+        return;
+    }
+    awaiting = false;
+    if (ok)
+        navigate(destination, destinationFocus);
+    else
+    {
+        error = reason;
+        navigate(Outcome);
+    }
+}
+
+bool Display::read(LocalCommand& command)
+{
+    if (!pending)
+        return false;
+    command = local;
+    pending = false;
+    return true;
+}
+
+void Display::rotate(int d, const Snapshot& s, const ProgramLibrary* library)
+{
+    const ProgramLibrary& lib = library ? *library : emptyLibrary;
     interacted = millis();
     force = true;
+    if (page == HelpPrograms || page == HelpConfig)
+    {
+        const int lines = page == HelpPrograms ? (int)(sizeof(PROGRAM_HELP) / sizeof(*PROGRAM_HELP))
+                                               : (int)(sizeof(CONFIG_HELP) / sizeof(*CONFIG_HELP));
+        helpOffset = constrain((int)helpOffset + d, 0, lines - 4);
+        return;
+    }
     if (editing)
     {
         if (page == Clock)
         {
             const int low[] = {0, 0, 1, 1, 2024};
-            const int high[] = {23, 59, clockMonthDays(clockDraft.year, clockDraft.month), 12, 2098};
+            const int high[] = {23, 59, clockMonthDays(clockDraft.year, clockDraft.month), 12,
+                                2098};
             draft = constrain(draft + d, low[focus], high[focus]);
-            return;
         }
-        const bool temp = focus == 0;
-        draft = constrain(draft + d, temp ? cfg::MIN_TEMP : cfg::MIN_HOURS,
-                          temp ? cfg::MAX_TEMP : cfg::MAX_HOURS);
+        else
+            draft = constrain(draft + d, focus == 0 ? cfg::MIN_TEMP : cfg::MIN_HOURS,
+                              focus == 0 ? cfg::MAX_TEMP : cfg::MAX_HOURS);
         return;
     }
-    int count = page == Main ? 4 : page == Clock ? 7 :
-                page == Config || page == TimeMode ? CONFIG_ITEMS : 2;
-    focus = (focus + d % count + count) % count;
+    if (page == Main && s.program.combined())
+    {
+        focus = ((focus >= 2 ? focus - 2 : 0) + d % 3 + 3) % 3 + 2;
+        return;
+    }
+    const int n = count(s, lib);
+    focus = (focus + d % n + n) % n;
 }
 
-// Confirmar borrador o ejecutar accion de menu. La orden real se consume desde Horno.ino.
-void Display::press(const Snapshot& s)
+void Display::press(const Snapshot& s, const ProgramLibrary* library)
 {
+    const ProgramLibrary& lib = library ? *library : emptyLibrary;
     interacted = millis();
     force = true;
+    if (awaiting)
+        return;
     if (page == Main)
     {
+        if (s.program.combined() && focus < 2)
+            focus = 2;
         if (editing)
         {
             emit(focus == 0 ? Action::Temp : Action::Hours, draft);
@@ -148,17 +260,21 @@ void Display::press(const Snapshot& s)
             draft = focus == 0 ? s.temp : s.hours;
             editing = true;
         }
-        else if (focus == 2)
+        else
         {
-            if (active(s.phase))
-                navigate(StopConfirm);
-            else if (fault(s.phase))
-                navigate(FaultConfirm);
+            origin = focus;
+            if (focus == 2)
+            {
+                if (active(s.phase))
+                    navigate(StopConfirm);
+                else if (fault(s.phase))
+                    navigate(FaultConfirm);
+                else
+                    emit(Action::Start);
+            }
             else
-                emit(Action::Start);
+                navigate(focus == 3 ? Config : Mode);
         }
-        else if (focus == 3)
-            navigate(Config);
     }
     else if (page == Config)
     {
@@ -169,13 +285,17 @@ void Display::press(const Snapshot& s)
         }
         else if (focus == 1)
         {
-            // Consultar WiFi no abre el AP; el foco inicial es Volver.
             wifiWasAP = networkAP();
             navigate(Wifi, 1);
         }
         else if (focus == 2)
             navigate(TimeMode, validTimeView((int)s.timeView) ? (int)s.timeView : 0);
         else if (focus == 3)
+        {
+            helpOffset = 0;
+            navigate(HelpConfig);
+        }
+        else if (focus == 4)
             navigate(Main, 3);
     }
     else if (page == TimeMode)
@@ -214,12 +334,328 @@ void Display::press(const Snapshot& s)
             navigate(Config);
         }
     }
+    else if (page == Mode)
+    {
+        if (focus == 0)
+            navigate(Slots);
+        else if (focus == 1)
+            navigate(Programs);
+        else if (focus == 2)
+        {
+            helpOffset = 0;
+            navigate(HelpPrograms);
+        }
+        else
+            navigate(Main, 4);
+    }
+    else if (page == Slots)
+    {
+        if (focus == (int)SLOT_COUNT)
+            navigate(Mode);
+        else
+        {
+            slotId = focus;
+            slotExisted = lib.slots[slotId].defined();
+            slotDraft = slotExisted ? lib.slots[slotId]
+                                    : ProgramSlot{s.program.manualTemp, s.program.manualHours};
+            draftRevision = lib.revision;
+            navigate(SlotEdit);
+        }
+    }
+    else if (page == SlotEdit)
+    {
+        if (focus < 2)
+        {
+            if (editing)
+            {
+                if (focus == 0)
+                    slotDraft.temp = draft;
+                else
+                    slotDraft.hours = draft;
+                editing = false;
+            }
+            else
+            {
+                draft = focus == 0 ? slotDraft.temp : slotDraft.hours;
+                editing = true;
+            }
+        }
+        else if (focus == 2)
+            queueLocal(Action::SaveSlot, slotId, Slots, slotId);
+        else if (focus == 3)
+            navigate(Slots, slotId);
+        else
+            navigate(SlotDelete);
+    }
+    else if (page == Programs)
+    {
+        if (focus < (int)PROGRAM_COUNT)
+        {
+            programId = focus;
+            navigate(ProgramDetail);
+        }
+        else if (focus == (int)PROGRAM_COUNT && s.program.combined() && !fault(s.phase))
+        {
+            if (active(s.phase))
+                navigate(Execution);
+            else
+            {
+                draftRevision = lib.revision;
+                queueLocal(Action::SelectManual, 0, Main, 4);
+            }
+        }
+        else
+            navigate(Mode, 1);
+    }
+    else if (page == ProgramDetail)
+    {
+        const bool exists = lib.programs[programId].count != 0;
+        if (focus == 0 && exists)
+        {
+            draftRevision = lib.revision;
+            navigate(ProgramReview);
+        }
+        else if ((focus == 0 && !exists) || (focus == 1 && exists))
+        {
+            programDraft = lib.programs[programId];
+            draftRevision = lib.revision;
+            navigate(ProgramEdit);
+        }
+        else if ((focus == 1 && !exists) || focus == 2)
+            navigate(Programs, programId);
+        else
+        {
+            draftRevision = lib.revision;
+            navigate(ProgramDelete);
+        }
+    }
+    else if (page == ProgramEdit)
+    {
+        if (focus < (int)programDraft.count)
+        {
+            stepIndex = focus;
+            navigate(StepActions);
+        }
+        else if (focus == (int)programDraft.count)
+        {
+            if (programDraft.count == PROGRAM_STEPS)
+                reject(RejectReason::StepLimit);
+            else if (letterAt(0, lib) < 0)
+                reject(RejectReason::NeedSlot);
+            else
+            {
+                letterOperation = 2;
+                navigate(LetterPicker);
+            }
+        }
+        else if (focus == (int)programDraft.count + 1)
+            queueLocal(Action::SaveProgram, programId, ProgramDetail, 0);
+        else
+            navigate(ProgramDetail, lib.programs[programId].count ? 1 : 0);
+    }
+    else if (page == StepActions)
+    {
+        if (focus == 0 || focus == 1)
+        {
+            if (focus == 1 && programDraft.count == PROGRAM_STEPS)
+                reject(RejectReason::StepLimit);
+            else
+            {
+                letterOperation = focus;
+                navigate(LetterPicker);
+            }
+        }
+        else if (focus == 2)
+        {
+            for (unsigned i = stepIndex; i + 1 < programDraft.count; ++i)
+                programDraft.slots[i] = programDraft.slots[i + 1];
+            programDraft.slots[--programDraft.count] = 0;
+            navigate(ProgramEdit, stepIndex);
+        }
+        else
+            navigate(ProgramEdit, stepIndex);
+    }
+    else if (page == LetterPicker)
+    {
+        const int letter = letterAt(focus, lib);
+        if (letter < 0)
+            navigate(letterOperation == 2 ? ProgramEdit : StepActions, 0);
+        else
+        {
+            unsigned pos = letterOperation == 2 ? programDraft.count : stepIndex;
+            if (letterOperation != 0)
+            {
+                for (unsigned i = programDraft.count; i > pos; --i)
+                    programDraft.slots[i] = programDraft.slots[i - 1];
+                ++programDraft.count;
+            }
+            programDraft.slots[pos] = letter;
+            navigate(ProgramEdit, letterOperation == 2 ? programDraft.count : pos);
+        }
+    }
+    else if (page == ProgramReview)
+    {
+        if (focus == 0)
+            queueLocal(Action::SelectProgram, programId, Main, 2);
+        else if (focus == count(s, lib) - 1)
+            navigate(ProgramDetail);
+    }
+    else if (page == Execution)
+    {
+        if (focus == count(s, lib) - 1)
+            navigate(Programs, PROGRAM_COUNT);
+    }
+    else if (page == HelpPrograms)
+        navigate(Mode, 2);
+    else if (page == HelpConfig)
+        navigate(Config, 3);
+    else if (page == Outcome)
+        navigate(errorBack, errorFocus);
+    else if (page == SlotDelete || page == ProgramDelete)
+    {
+        if (focus == 1)
+            queueLocal(page == SlotDelete ? Action::DeleteSlot : Action::DeleteProgram,
+                       page == SlotDelete ? slotId : programId,
+                       page == SlotDelete ? Slots : Programs,
+                       page == SlotDelete ? slotId : programId);
+        else
+            navigate(page == SlotDelete ? SlotEdit : ProgramDetail, page == SlotDelete ? 4 : 3);
+    }
     else
     {
         if (focus == 1)
             emit(page == StopConfirm ? Action::Stop : Action::Acknowledge);
         navigate(Main, 2);
     }
+}
+
+void Display::itemText(int index, const Snapshot& s, const ProgramLibrary& lib,
+                       char (&out)[40]) const
+{
+    out[0] = 0;
+    const char* label = nullptr;
+    switch (page)
+    {
+        case Mode:
+        {
+            const char* labels[] = {"Subprogramas", "Programas", "[Ayuda Programas]", "[Volver]"};
+            label = labels[index];
+            break;
+        }
+        case Slots:
+        {
+            if (index == (int)SLOT_COUNT)
+                label = "[Volver]";
+            else if (lib.slots[index].defined())
+                snprintf(out, sizeof(out), "%c %02luC %02luh", 'A' + index,
+                         (unsigned long)lib.slots[index].temp,
+                         (unsigned long)lib.slots[index].hours);
+            else
+                snprintf(out, sizeof(out), "%c vacio", 'A' + index);
+            break;
+        }
+        case Programs:
+            if (index < (int)PROGRAM_COUNT)
+            {
+                if (lib.programs[index].count)
+                    snprintf(out, sizeof(out), "P%02d %02lu pasos", index + 1,
+                             (unsigned long)lib.programs[index].count);
+                else
+                    snprintf(out, sizeof(out), "P%02d vacio", index + 1);
+            }
+            else
+                label = index == (int)PROGRAM_COUNT && s.program.combined() && !fault(s.phase)
+                            ? active(s.phase) ? "Ejecucion" : "Volver a manual"
+                            : "[Volver]";
+            break;
+        case ProgramDetail:
+            if (lib.programs[programId].count)
+            {
+                const char* labels[] = {"Seleccionar", "Editar pasos", "[Volver]", "Borrar"};
+                label = labels[index];
+            }
+            else
+                label = index == 0 ? "Crear" : "[Volver]";
+            break;
+        case ProgramEdit:
+        case ProgramReview:
+        {
+            const auto& p = page == ProgramEdit ? programDraft : lib.programs[programId];
+            const int row = page == ProgramReview ? index - 1 : index;
+            if (page == ProgramReview && index == 0)
+                snprintf(out, sizeof(out), "Aplicar P%02u", programId + 1);
+            else if (row >= 0 && row < (int)p.count)
+            {
+                const auto id = p.slots[row];
+                snprintf(out, sizeof(out), "%02d %c %02luC %02luh", row + 1, 'A' + (int)id,
+                         (unsigned long)lib.slots[id].temp, (unsigned long)lib.slots[id].hours);
+            }
+            else if (page == ProgramReview && row == (int)p.count)
+            {
+                unsigned total = 0;
+                for (unsigned i = 0; i < p.count; ++i)
+                    total += lib.slots[p.slots[i]].hours;
+                snprintf(out, sizeof(out), "Total: %uh", total);
+            }
+            else if (page == ProgramEdit && row == (int)p.count)
+                label = "Agregar paso";
+            else if (page == ProgramEdit && row == (int)p.count + 1)
+                label = "[Guardar]";
+            else
+                label = "[Volver]";
+            break;
+        }
+        case StepActions:
+        {
+            const char* labels[] = {"Cambiar letra", "Insertar antes", "Quitar paso", "[Volver]"};
+            label = labels[index];
+            break;
+        }
+        case LetterPicker:
+        {
+            const int id = letterAt(index, lib);
+            if (id < 0)
+                label = "[Volver]";
+            else
+                snprintf(out, sizeof(out), "%c %02luC %02luh", 'A' + id,
+                         (unsigned long)lib.slots[id].temp, (unsigned long)lib.slots[id].hours);
+            break;
+        }
+        case Execution:
+        {
+            if (index == 0)
+                snprintf(out, sizeof(out), "P%02ld %02lu/%02lu %c", (long)s.program.selected + 1,
+                         (unsigned long)s.program.index + 1, (unsigned long)s.program.count,
+                         'A' + (int)s.program.steps[s.program.index].slot);
+            else if (index <= 3)
+            {
+                uint64_t ms = index == 1   ? s.elapsedMs
+                              : index == 2 ? s.program.passedMs(s.elapsedMs)
+                                           : s.program.totalMs() - s.program.passedMs(s.elapsedMs);
+                const uint64_t minutes = ms / 60000u + (index == 3 && ms % 60000u ? 1 : 0);
+                snprintf(out, sizeof(out), "%s %llu:%02u",
+                         index == 1   ? "Paso:"
+                         : index == 2 ? "Pas:"
+                                      : "Res:",
+                         (unsigned long long)(minutes / 60), (unsigned)(minutes % 60));
+            }
+            else if (index == 4)
+                label = "Sin contar esperas";
+            else if (index < (int)s.program.count + 5)
+            {
+                const auto& step = s.program.steps[index - 5];
+                snprintf(out, sizeof(out), "%02d %c %02luC %02luh", index - 4, 'A' + (int)step.slot,
+                         (unsigned long)step.temp, (unsigned long)step.hours);
+            }
+            else
+                label = "[Volver]";
+            break;
+        }
+        default:
+            break;
+    }
+    if (label)
+        snprintf(out, sizeof(out), "%s", label);
 }
 
 // Entregar una accion pendiente una sola vez.
@@ -288,13 +724,19 @@ void Display::updateCursor(bool visible, bool blink, int col, int row)
 }
 
 // Refrescar hasta 20 veces/s al interactuar; en reposo cada 200 ms.
-void Display::render(const Snapshot& s)
+void Display::render(const Snapshot& s, const ProgramLibrary* library)
 {
+    const ProgramLibrary& lib = library ? *library : emptyLibrary;
     uint32_t now = millis();
     // Toda pantalla secundaria vuelve a la principal tras 5 s sin interaccion.
     // Descartar borradores, sin guardar ni cerrar el portal AP ya abierto.
-    if (page != Main && now - interacted >= cfg::MENU_TIMEOUT_MS)
-        navigate(Main, 3);
+    if (page != Main &&
+        now - interacted >= (origin == 4 ? cfg::PROGRAM_MENU_TIMEOUT_MS : cfg::MENU_TIMEOUT_MS))
+    {
+        programDraft = ProgramDefinition{};
+        slotDraft = ProgramSlot{};
+        navigate(Main, origin);
+    }
     if (editing && now - interacted >= cfg::EDIT_TIMEOUT_MS)
     {
         editing = false;
@@ -329,6 +771,8 @@ void Display::render(const Snapshot& s)
     // Pantalla principal: los campos editables y las lecturas tienen posiciones independientes.
     if (page == Main)
     {
+        if (s.program.combined() && focus < 2)
+            focus = 2;
         for (int i = 0; i < 4; i++)
             put(rows[i], 0, 20, mainTemplate[i]);
         number(rows[0], mainFields[0], editing && focus == 0 ? draft : s.temp);
@@ -339,9 +783,30 @@ void Display::render(const Snapshot& s)
         else
             snprintf(b, sizeof(b), " ERR");
         put(rows[0], 15, 4, b);
+        if (s.program.combined())
+        {
+            char actual[8];
+            if (s.sensorOK)
+                snprintf(actual, sizeof(actual), "%4.1f", s.actual);
+            else
+                snprintf(actual, sizeof(actual), " ERR");
+            snprintf(b, sizeof(b), "%c%02lu/%02lu %02dC R:%sC",
+                     'A' + (int)s.program.steps[s.program.index].slot,
+                     (unsigned long)s.program.index + 1, (unsigned long)s.program.count, s.temp,
+                     actual);
+            put(rows[0], 0, 20, b);
+        }
+        if (s.program.combined())
+            snprintf(b, sizeof(b), "[P%02ld]", (long)s.program.selected + 1);
+        else
+            snprintf(b, sizeof(b), "[MAN]");
+        put(rows[2], 13, 5, b);
         char timeLabel[5], timeValue[6];
-        formatCycleTime(s.timeView, s.phase, (uint32_t)s.hours * 3600000u, s.elapsedMs,
-                        s.rtcOK, s.rtcStamp, timeLabel, timeValue);
+        formatCycleTime(
+            s.timeView,
+            s.program.combined() && s.program.index + 1 < s.program.count ? Phase::Preheat
+                                                                          : s.phase,
+            (uint32_t)s.hours * 3600000u, s.elapsedMs, s.rtcOK, s.rtcStamp, timeLabel, timeValue);
         put(rows[1], 10, 4, timeLabel);
         put(rows[1], 14, 5, "");
         put(rows[1], 19 - strlen(timeValue), strlen(timeValue), timeValue);
@@ -401,7 +866,8 @@ void Display::render(const Snapshot& s)
         put(rows[2], 1, 10, "Tiempo");
         snprintf(b, sizeof(b), "v%s", cfg::VERSION);
         put(rows[2], 20 - strlen(b), strlen(b), b);
-        put(rows[3], 0, 8, "[Volver]");
+        put(rows[3], 0, 7, "[Ayuda]");
+        put(rows[3], 12, 8, "[Volver]");
         selected = configFields[focus];
     }
     else if (page == TimeMode)
@@ -428,11 +894,67 @@ void Display::render(const Snapshot& s)
         put(rows[3], 0, 20, "[Guardar]   [Volver]");
         selected = clockFields[focus];
     }
+    else if (page == HelpPrograms || page == HelpConfig)
+    {
+        const auto* lines = page == HelpPrograms ? PROGRAM_HELP : CONFIG_HELP;
+        for (unsigned row = 0; row < 4; ++row)
+            put(rows[row], 0, 20, lines[helpOffset + row]);
+    }
+    else if (page == SlotEdit)
+    {
+        snprintf(b, sizeof(b), "SUBPROGRAMA %c", 'A' + (int)slotId);
+        put(rows[0], 0, 20, b);
+        snprintf(b, sizeof(b), "Temperatura: %02luC",
+                 (unsigned long)(editing && focus == 0 ? draft : slotDraft.temp));
+        put(rows[1], 1, 19, b);
+        snprintf(b, sizeof(b), "Horas:       %02luh",
+                 (unsigned long)(editing && focus == 1 ? draft : slotDraft.hours));
+        put(rows[2], 1, 19, b);
+        if (focus == 4)
+            put(rows[3], 0, 8, "[Borrar]");
+        else
+            put(rows[3], 0, 20, "[Guardar]   [Volver]");
+        selected = focus < 2 ? Field{(uint8_t)(focus + 1), 14, 2}
+                             : Field{3, (uint8_t)(focus == 3 ? 12 : 0), 8};
+    }
+    else if (page == Outcome)
+    {
+        put(rows[0], 0, 20, "OPERACION RECHAZADA");
+        put(rows[1], 0, 20, rejectText(error));
+        put(rows[3], 0, 8, "[Volver]");
+        selected = {3, 0, 8};
+    }
+    else if (page >= Mode && page != SlotDelete && page != ProgramDelete)
+    {
+        const int n = count(s, lib);
+        focus = constrain(focus, 0, n - 1);
+        const bool title = page == ProgramDetail;
+        const int available = title ? 3 : 4;
+        const int first = focus >= available ? focus - available + 1 : 0;
+        if (title)
+        {
+            snprintf(b, sizeof(b), "P%02u %02lu pasos", programId + 1,
+                     (unsigned long)lib.programs[programId].count);
+            put(rows[0], 0, 20, b);
+        }
+        for (int i = 0; i < available && first + i < n; ++i)
+        {
+            itemText(first + i, s, lib, b);
+            put(rows[i + (title ? 1 : 0)], 1, 19, b);
+        }
+        selected = {(uint8_t)(focus - first + (title ? 1 : 0)), 0, 19};
+    }
     else
     {
-        put(rows[0], 0, 20, page == StopConfirm ? "DETENER EL HORNO?" : "RECONOCER ERROR?");
-        put(rows[1], 0, 20, page == StopConfirm ? "Se cancela el ciclo" :
-            s.sensorOK ? "Sensor OK. Sin calor" : "Sensor sin lectura");
+        put(rows[0], 0, 20,
+            page == SlotDelete || page == ProgramDelete ? "BORRAR GUARDADO?"
+            : page == StopConfirm                       ? "DETENER EL HORNO?"
+                                                        : "RECONOCER ERROR?");
+        put(rows[1], 0, 20,
+            page == SlotDelete || page == ProgramDelete ? "Se vacia la posicion"
+            : page == StopConfirm                       ? "Se cancela el ciclo"
+            : s.sensorOK                                ? "Sensor OK. Sin calor"
+                                                        : "Sensor sin lectura");
         put(rows[2], 0, 20, "[No]          [Si]");
         selected = confirmFields[focus];
     }
@@ -444,9 +966,9 @@ void Display::render(const Snapshot& s)
         if (focus < 2)
             markerCol = selected.col - 1;  // T.Set: / H.Set:
     }
-    else if (page == Clock && focus < 5)
+    else if ((page == Clock && focus < 5) || (page == SlotEdit && focus < 2))
         markerCol = selected.col - 1;
-    if (page != TimeMode)
+    if (page != TimeMode && page != HelpPrograms && page != HelpConfig)
         rows[selected.row][markerCol] = '>';
 
     writeChanges(rows);

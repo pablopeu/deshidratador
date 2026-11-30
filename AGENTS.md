@@ -5,6 +5,8 @@
 Contexto confirmado por el usuario: proyecto personal en banco, sin horno real ni carga
 conectados. No se conectara al horno hasta que el usuario este satisfecho con el firmware.
 Recordar este contexto y no repetir advertencias de desconectar un horno inexistente.
+El 2026-11-30 el usuario confirma que el ESP32 no esta conectado a este Debian;
+compilara desde otra computadora. Las entregas 1.6.x se verifican en PC, sin carga.
 Las protecciones del firmware siguen vigentes. El usuario prueba 33 C con ciclo activo:
 no interrumpir esa prueba sin orden de carga. El usuario autorizo y se ejecuto la carga
 USB 1.5.1 y 1.5.2 con fase activa: conservar fase/ajustes/contador y no ejecutar PARAR como
@@ -21,20 +23,24 @@ carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardwa
 ## Arquitectura y hardware inmutables
 
 - `Horno/Horno.ino`: unico propietario de Oven, NVS termica, LCD y salida GPIO.
-- `Oven.h`: control puro sin Arduino. `CycleStorage.h`: migracion y almacenamiento
-  verificable, compatible con Preferences y doble de prueba.
+- `Oven.h`: control puro sin Arduino. `CycleStorage.h`: migracion v1; `RunStorage.h`: ejecucion v2,
+  `ProgramStorage.h`: biblioteca. Almacenamiento verificable con Preferences y doble nativo.
 - `Input.cpp`: tarea FreeRTOS prioridad 2, ESPRotary y Button2 por callbacks,
   FIFO de 128 eventos ordenados. No sustituir por polling lento/posicion redondeada.
-- `Display.cpp`: LCD diferencial (texto ASCII e icono WiFi custom en CGRAM 1), 50 ms durante
-  interaccion / 200 ms reposo,
-  foco fijo `>` y bloque parpadeante al editar. Temperatura/horas se editan solo
-  en la principal (timeout de borrador 30 s). CONFIG sin titulo: Reloj RTC fila 1,
-  WiFi fila 2, Tiempo a la izquierda de fila 3 y version corta v<cfg::VERSION>
-  alineada a la derecha de fila 3; [Volver] en fila 4. En el selector Tiempo usar
-  cursor LCD subrayado para preservar las 20 letras de Hora de finalizacion. Sin pagina Estado ni ajustes duplicados. Toda pantalla secundaria retorna a principal tras 5 s sin
-  interaccion, cancelando borradores/confirmaciones sin acciones. No cerrar el AP
-  por timeout de pantalla: mantiene sus 5 min independientes. Icono WiFi columna 19 (ultima, alineado a la derecha), CONFIG columnas 9..16.
-  Reloj abajo a la derecha, H:MM 24 h sin cero inicial; fallas/RESET SENSOR legibles.
+- `Display.cpp`: LCD diferencial ASCII, icono WiFi CGRAM 1 inicializado una vez;
+  50 ms al interactuar / 200 ms reposo, foco fijo `>` y bloque al editar.
+  Ajustes manuales solo en principal, borrador 30 s. Tercera fila:
+  [INICIO][CFG][MAN] o [P01], inicio/parar/reset cols 0..7, CFG 8..12,
+  MAN/P01 13..17, WiFi en 19. CFG sin titulo: Reloj RTC fila 1, WiFi fila 2,
+  Tiempo y version corta alineada a la derecha fila 3; Ayuda izquierda y Volver
+  derecha (cols 12..19) en fila 4. Tiempo conserva cursor subrayado y texto completo.
+  MAN: Subprogramas, Programas, Ayuda Programas, Volver; todo ese arbol tiene
+  timeout de 20 s. CFG y demas secundarias: 5 s. Timeout descarta borradores sin
+  acciones y devuelve foco al boton de origen. No cierra AP: 5 min independientes.
+  Ayudas: cuatro filas de texto, girar desplaza una linea, pulsar vuelve; nombres
+  en mayusculas en LCD (el video invertido es solo del mockup HTML).
+  Sin pagina Estado ni ajustes manuales duplicados. Reloj abajo a la derecha,
+  H:MM 24 h sin cero inicial; fallas/RESET SENSOR legibles.
 - `OvenNetwork.cpp`: tarea independiente, snapshots/colas/atomicos; nunca toca Oven,
   LCD ni GPIO. Operaciones bloqueantes de red quedan fuera del control.
 - `OtaGate`: exclusion atomica ciclo/OTA, reservada por control desde el arranque.
@@ -74,18 +80,46 @@ pero sigue enclavada la falla. NVS/watchdog fallidos mantienen salida OFF.
 watchdog ni seguridad. Conservar version, fallas, transiciones de rele y eventos de red
 con verbose false. No agregar selectores de comportamiento DEBUG/produccion.
 
+## Subprogramas y programas
+
+Diez letras A-J con 20-80 C y 1-99 h; diez programas P01-P10, 1-20 pasos,
+con repeticiones. Biblioteca editable por encoder; solo Guardar escribe. No
+borrar letras usadas ni el programa seleccionado. Ordenes locales completas,
+revision validada por control; red usa lista positiva de acciones permitidas.
+Al iniciar se congelan todos los pasos; editar biblioteca no altera ese ciclo.
+Si cambia la revision de biblioteca, volver a seleccionar antes del proximo inicio.
+Cada paso espera su objetivo: subiendo >= objetivo, bajando <= objetivo con
+rele OFF (ventilador compartido, enfriamiento pasivo). Luego cuenta sin pausas
+por oscilaciones termicas. Avance sin Idle/Done intermedios ni soltar OtaGate;
+apagar y guardar nuevo indice/ajustes/contador juntos antes de permitir ON.
+PARAR cancela todo; nuevo INICIO vuelve al primer paso. Ultimo paso -> Done.
+Manual conserva ajustes y edicion en marcha; en combinado /temp y /time se
+rechazan. Volver a manual solo inactivo, dentro de Programas. Totales uint64_t,
+contador de paso uint32_t; Fin global solo en Running del ultimo paso con RTC.
+
 ## Persistencia y recuperacion
+
+Canonico `horno/run-v2`: blob little endian de 320 bytes, magic propio, FNV-1a,
+Record v1, ajustes manuales, seleccion/revision/identidad, pasos congelados e indice.
+Biblioteca `horno-prog/library-v1`: blob completo de 940 bytes con revision,
+diez letras y diez secuencias; se escribe solo al confirmar cambios, no checkpoints.
+Toda escritura se relee y compara; corrupcion existente bloquea sin fallback.
+Ausencia de biblioteca crea posiciones vacias en RAM, no recetas inventadas.
 
 Namespace `horno`, Record de siete uint32_t (28 bytes), magic `0x484F5201`, FNV-1a.
 Fase persistida en orden: Idle=0, Preheat=1, Running=2, Done=3, SensorFault=4,
 Overheat=5, StorageFault=6, SystemFault=7. No alterar layout, enum o magic sin migracion.
 
-Prioridad estricta por existencia: `cycle` > `record-debug` (20-80 C) > `record`
+Prioridad estricta por existencia: `run-v2` > `cycle` > `record-debug` (20-80 C) > `record`
 (historico 40-80 C) > defaults. Clave existente vacia/corrupta bloquea con falla de
 memoria, sin fallback. Debug importa ajustes/fase/contador/falla integramente. Activo
 de `record` antiguo importa ajustes pero queda Idle con contador cero; preservar fallas
 y Done. No borrar legados. Migrar escribiendo `cycle` y leyendo/validando igualdad
-antes de permitir calor; una vez canonico, ignorar legados. Guardar transiciones y
+antes de permitir calor. Sin run-v2, importar ese resultado a modo manual v2,
+escribir/releer igualdad; una vez v2, ignorar cycle y legados. No borrar ninguno.
+Firmware <=1.5.5 no entiende run-v2: no degradar sin preparar registros compatibles
+inactivos por orden explicita; cycle queda como fuente historica, no espejo actual.
+Guardar transiciones y
 ajustes inmediatamente y checkpoint cada 30 s activo; toda escritura se relee.
 
 POWERON/BROWNOUT/reset externo y reinicio software (incluido firmware nuevo) retoman
@@ -160,6 +194,12 @@ de cargar con ciclo activo autoriza el reinicio conservando su registro; no apli
 una parada que destruya la fase que se quiere probar. USB puerto explicito o
 unico inequívoco; nunca arbitrario. OTA solo aplicacion, no merged.bin ni SPIFFS;
 sin fallback a USB ni parar ciclo. OTA_LOCAL_IP/PORT para conexion TCP de retorno.
+
+La funcionalidad de `feature/programas-combinados` se integra en main por orden
+explicita del usuario para la entrega 1.6.1. Cada nueva entrega que cambie el INO
+incrementa Version.h y encabezado, lleva commit, push, tag vX.Y.Z y release GitHub
+con fuentes. No
+adjuntar binarios ni ZIP propios; GitHub genera los archivos de fuentes del tag.
 
 Git main local y remoto solicitado por el usuario: https://github.com/pablopeu/deshidratador.
 No modificar identidad global ni sobreescribir historial del usuario. Baseline v1.4.8

@@ -4,9 +4,9 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-**Esta guía describe la versión 1.6.0.** Podés ver la versión instalada entrando
+**Esta guía describe la versión 1.6.1.** Podés ver la versión instalada entrando
 en **CFG**, a la derecha de la tercera fila. Las fuentes están en la
-[release v1.6.0](https://github.com/pablopeu/deshidratador/releases/tag/v1.6.0).
+[release v1.6.1](https://github.com/pablopeu/deshidratador/releases/tag/v1.6.1).
 
 Los mockups de LCD que siguen muestran las mismas cuatro filas y veinte columnas
 que dibuja el firmware. Son ejemplos de interfaz, con datos ilustrativos.
@@ -474,7 +474,7 @@ Las instrucciones para iniciarlo están al final, en
 
 | Duda | Explicación |
 | --- | --- |
-| No veo MAN o Programas. | Revisá la versión en CFG. Esta guía describe 1.6.0; el firmware anterior tiene otros menús. |
+| No veo MAN o Programas. | Revisá la versión en CFG. Esta guía describe 1.6.1; el firmware anterior tiene otros menús. |
 | El contador está en cero, aunque ya inicié. | Todavía puede estar esperando alcanzar la temperatura del primer paso. Las horas cuentan después. |
 | El tiempo total no coincide con las 11 h del ejemplo. | Las 11 h son solo mantenimiento; faltan las esperas para subir o bajar la temperatura. |
 | Guardé P01 pero la principal sigue en MAN. | Falta entrar a P01 > Seleccionar > Aplicar P01. Después INICIO comienza el ciclo. |
@@ -491,12 +491,12 @@ Las instrucciones para iniciarlo están al final, en
 ## Notas técnicas
 
 A partir de acá se conserva la referencia de instalación, compilación, carga,
-persistencia e historial. La documentación del desarrollo 1.6.0 está en su tag
-y en la rama de programas; actualizar este README en main no integra ese firmware.
+persistencia e historial. La versión 1.6.1 integra los programas combinados y las ayudas editadas por el
+usuario en `main`. Las fuentes de cada entrega quedan fijadas en su tag.
 
 ### Herramienta de práctica local
 
-En una copia de `feature/programas-combinados`, con Python 3 disponible:
+En una copia de `main` o del tag `v1.6.1`, con Python 3 disponible:
 
 ```sh
 make mockup
@@ -505,7 +505,7 @@ make mockup
 El script muestra la URL LAN para abrirla desde un navegador de la misma red.
 El editor también se abre agregando `/#ayudas` a esa URL. Solo se sirve la carpeta
 `mockup/`, no la raíz del proyecto. Detalle y pruebas en
-[README del mockup](https://github.com/pablopeu/deshidratador/blob/feature/programas-combinados/mockup/README.md).
+[README del mockup](https://github.com/pablopeu/deshidratador/blob/main/mockup/README.md).
 Las capturas del editor se hicieron con un perfil de navegador aislado y los
 textos predeterminados. Los SVG de este README reproducen filas obtenidas del
 renderizador C++ `Display.cpp` con el LCD de prueba; sus datos son ejemplos.
@@ -517,10 +517,10 @@ por resistencia y ventilador. Un solo firmware, temperatura 20-80 °C y duracion
 Incluye diez subprogramas A-J y diez programas P01-P10 de hasta veinte pasos.
 Proyecto personal actualmente en banco, sin horno conectado hasta que el usuario
 valide el firmware. Conserva el control local, Telegram y ArduinoOTA. Reglas de mantenimiento y pinout en
-[AGENTS.md](https://github.com/pablopeu/deshidratador/blob/v1.6.0/AGENTS.md); resultados y banco pendiente en [PRUEBAS](https://github.com/pablopeu/deshidratador/blob/v1.6.0/docs/PRUEBAS.md).
+[AGENTS.md](https://github.com/pablopeu/deshidratador/blob/v1.6.1/AGENTS.md); resultados y banco pendiente en [PRUEBAS](https://github.com/pablopeu/deshidratador/blob/v1.6.1/docs/PRUEBAS.md).
 
-Version 1.6.0 en la rama `feature/programas-combinados`: [diseño de subprogramas y ciclos](https://github.com/pablopeu/deshidratador/blob/feature/programas-combinados/docs/PLAN_PROGRAMAS.md)
-y [mockup de LCD/encoder para navegador](https://github.com/pablopeu/deshidratador/blob/feature/programas-combinados/mockup/README.md). `make mockup` muestra
+Version 1.6.1 en `main`, integrada desde `feature/programas-combinados`: [diseño de subprogramas y ciclos](https://github.com/pablopeu/deshidratador/blob/main/docs/PLAN_PROGRAMAS.md)
+y [mockup de LCD/encoder para navegador](https://github.com/pablopeu/deshidratador/blob/main/mockup/README.md). `make mockup` muestra
 su URL en la red local, sin compilar ni comunicarse con el ESP32.
 
 ### Preparar Debian
@@ -696,12 +696,12 @@ recurso. El firmware no ofrece reset remoto de fallas ni reformateo automatico.
 ### Compilar esta release en otra computadora
 
 Usar el tag completo, no copiar solamente Horno.ino: necesita todos los headers,
-Display.cpp e Input/OvenNetwork del mismo tag. La rama main conserva la version anterior.
+Display.cpp e Input/OvenNetwork del mismo tag. La rama main incluye esta funcionalidad.
 
 ```sh
 git clone https://github.com/pablopeu/deshidratador.git
 cd deshidratador
-git switch --detach v1.6.0
+git switch --detach v1.6.1
 make setup
 # Traer por un canal privado el Horno/Secrets.h vigente; no publicarlo.
 chmod 600 Horno/Secrets.h
@@ -712,13 +712,13 @@ make build
 Secrets.h no esta en GitHub ni en los archivos de fuentes de la release. Si se
 parte de Secrets.example.h, completar las claves AP/OTA vigentes; vacias no
 compilan. Token/chat y credenciales WiFi permanecen en la NVS del ESP32, no se
-solicitan otra vez. Este Debian no tiene ESP32 conectado; la entrega 1.6.0 no
+solicitan otra vez. Este Debian no tiene ESP32 conectado; la entrega 1.6.1 no
 incluye carga ni validacion fisica. Las instrucciones de carga siguen requiriendo
 una orden explicita y puerto correcto.
 
 ### Historial y publicacion
 
-[Notas historicas](https://github.com/pablopeu/deshidratador/blob/v1.6.0/docs/HISTORIA.md) archivadas, saneadas y potencialmente obsoletas.
+[Notas historicas](https://github.com/pablopeu/deshidratador/blob/v1.6.1/docs/HISTORIA.md) archivadas, saneadas y potencialmente obsoletas.
 Tag v1.4.8 preserva la logica original; se extrajeron claves antes del primer commit y
 se elimino su impresion serie. ZIP original verificado y prompt quedan solo locales.
 Tag v1.5.0 identifica la primera migracion. La revision 1.5.1 permite recuperar

@@ -16,8 +16,73 @@ enum class Action : uint8_t
     PortalOn,
     PortalOff,
     SetClock,  // Solo local; value contiene minutos UTC, no afecta el contador del ciclo.
-    SetTimeView
+    SetTimeView,
+    SaveSlot,
+    DeleteSlot,
+    SaveProgram,
+    DeleteProgram,
+    SelectProgram,
+    SelectManual
 };
+
+// Lista positiva: ninguna accion local nueva puede entrar desde Telegram por omision.
+inline bool remoteActionAllowed(Action a)
+{
+    return a == Action::Status || a == Action::Start || a == Action::Stop || a == Action::Temp ||
+           a == Action::Hours || a == Action::TempDelta || a == Action::HoursDelta;
+}
+
+struct LocalCommand
+{
+    Action action = Action::Status;
+    int value = 0;
+    uint32_t revision = 0;
+    ProgramSlot slot;
+    ProgramDefinition program;
+};
+
+enum class RejectReason : uint8_t
+{
+    None,
+    Unavailable,
+    ProgramMode,
+    Changed,
+    Storage,
+    Used,
+    Invalid,
+    Active,
+    NeedSlot,
+    StepLimit,
+    EmptyProgram
+};
+inline const char* rejectText(RejectReason reason)
+{
+    switch (reason)
+    {
+        case RejectReason::None:
+            return "OK";
+        case RejectReason::ProgramMode:
+            return "Use modo manual";
+        case RejectReason::Changed:
+            return "Revisar programa";
+        case RejectReason::Storage:
+            return "Error de memoria";
+        case RejectReason::Used:
+            return "En uso por programa";
+        case RejectReason::Invalid:
+            return "Valores invalidos";
+        case RejectReason::Active:
+            return "Ciclo activo/falla";
+        case RejectReason::NeedSlot:
+            return "Cree un subprograma";
+        case RejectReason::StepLimit:
+            return "Maximo 20 pasos";
+        case RejectReason::EmptyProgram:
+            return "Agregue un paso";
+        default:
+            return "No disponible";
+    }
+}
 // Mensaje por cola: id correlaciona respuesta; issued usa millis() para rechazar ordenes viejas.
 struct Command
 {
@@ -38,6 +103,7 @@ struct Snapshot
     uint32_t rtcStamp = 0;
     bool rtcPresent = false;
     TimeView timeView = TimeView::Elapsed;
+    ProgramRun program{};
 };
 // Respuesta de la tarea de control al bot, con estado actualizado.
 struct Reply
@@ -45,6 +111,7 @@ struct Reply
     uint32_t id;
     bool ok;
     Snapshot state;
+    RejectReason reason = RejectReason::None;
 };
 struct Notice
 {

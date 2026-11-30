@@ -48,9 +48,25 @@ String report(const Snapshot& s)
     snprintf(b, sizeof(b),
              "Estado: %s\nTemperatura: %s / %d C\nTiempo: %d h\nTranscurrido: "
              "%02lu:%02lu\nRestante: %02lu:%02lu\nResistencia y ventilador: %s\nRTC: %s",
-             phaseName(s.phase), t, s.temp, s.hours, m / 60, m % 60, remaining / 60, remaining % 60,
+             s.program.combined() && s.phase == Phase::Preheat ? "ESPERA TEMP" : phaseName(s.phase),
+             t, s.temp, s.hours, m / 60, m % 60, remaining / 60, remaining % 60,
              s.relay ? "ON" : "OFF", s.rtcOK ? "OK" : "ERROR");
-    return String(b);
+    String result(b);
+    if (s.program.combined())
+    {
+        const uint64_t left = s.program.totalMs() - s.program.passedMs(s.elapsedMs);
+        const uint64_t minutes = left / 60000u + (left % 60000u ? 1 : 0);
+        snprintf(
+            b, sizeof(b),
+            "\nPrograma: P%02ld, paso %lu/%lu (%c)\n%s\n"
+            "Mantenimiento pendiente: %llu:%02u (sin esperas termicas)",
+            (long)s.program.selected + 1, (unsigned long)s.program.index + 1,
+            (unsigned long)s.program.count, 'A' + (int)s.program.steps[s.program.index].slot,
+            s.phase == Phase::Preheat ? "Esperando temperatura" : "Tiempo del paso indicado arriba",
+            (unsigned long long)(minutes / 60), (unsigned)(minutes % 60));
+        result += b;
+    }
+    return result;
 }
 
 // Aceptar solo enteros positivos de hasta tres digitos; los limites se validan en Oven.
@@ -83,8 +99,7 @@ int64_t parseID(const char* s)
 // getMe/begin y envio. No ejecutar dos consumidores de getUpdates a la vez.
 // Las conexiones HTTPS se cierran al terminar cada consulta. Nunca registrar
 // la URL completa porque contiene el token secreto del bot.
-bool telegramQuery(const String& token, const char* method, const char* payload,
-                   JsonDocument& doc)
+bool telegramQuery(const String& token, const char* method, const char* payload, JsonDocument& doc)
 {
     WiFiClientSecure tls;
     tls.setCACert(telegram_cert);
@@ -128,8 +143,8 @@ bool telegramQuery(const String& token, const char* method, const char* payload,
     {
         String description = doc["description"] | "sin descripcion";
         description.replace(token, "[oculto]");
-        Serial.printf("[TG API] %s HTTP=%d API=%d %s\n", method, status,
-                      doc["error_code"] | 0, description.c_str());
+        Serial.printf("[TG API] %s HTTP=%d API=%d %s\n", method, status, doc["error_code"] | 0,
+                      description.c_str());
         return false;
     }
     return true;
@@ -162,8 +177,7 @@ void telegramWebhookInfo(const String& token)
     }
 }
 
-bool telegramPoll(const String& token, int64_t& offset, ReceivedMessage& out,
-                  bool& pollOK)
+bool telegramPoll(const String& token, int64_t& offset, ReceivedMessage& out, bool& pollOK)
 {
 #if ARDUINOJSON_VERSION_MAJOR >= 7
     JsonDocument doc;
@@ -207,8 +221,7 @@ bool telegramPoll(const String& token, int64_t& offset, ReceivedMessage& out,
     out.isText = message["text"].is<const char*>() && strcmp(chatType, "private") == 0;
     if (out.isText)
         out.text = message["text"].as<const char*>();
-    Serial.printf("[TG API] update=%lld siguiente=%lld\n", (long long)updateId,
-                  (long long)offset);
+    Serial.printf("[TG API] update=%lld siguiente=%lld\n", (long long)updateId, (long long)offset);
     return true;
 }
 
@@ -223,8 +236,8 @@ void task(void*)
     String token = p.getString("token", "");
     String idText = p.getString("chat", "");
     int64_t owner = parseID(idText.c_str());
-    Serial.printf("[TG] Token=%s chat autorizado=%lld\n",
-                  token.length() ? "guardado" : "ausente", (long long)owner);
+    Serial.printf("[TG] Token=%s chat autorizado=%lld\n", token.length() ? "guardado" : "ausente",
+                  (long long)owner);
     // Usar siempre la clave fija, incluso si existe una antigua clave aleatoria en NVS.
     // No borrar las credenciales WiFi ni los datos de Telegram ya guardados.
     Serial.println("Portal local Horno-Setup: clave configurada localmente");
@@ -295,7 +308,8 @@ void task(void*)
     // Campos adicionales del portal: token y chat autorizado.
     WiFiManagerParameter tp("token", "Token Telegram (vacio = conservar)", "", 120,
                             "type='password'");
-    WiFiManagerParameter ip("chat", "ID de TU usuario de Telegram (no del bot)", idText.c_str(), 24);
+    WiFiManagerParameter ip("chat", "ID de TU usuario de Telegram (no del bot)", idText.c_str(),
+                            24);
     wm.addParameter(&tp);
     wm.addParameter(&ip);
     bool changed = false;
@@ -345,14 +359,23 @@ void task(void*)
     };
     // Al guardar solo Telegram, cerrar el portal si ya hay WiFi. Si aun no hay
     // red, conservar el AP para poder configurar el SSID. Cerrar fuera del callback HTTP.
-    wm.setSaveParamsCallback([&]() { closeAfterSave = save(); });
-    wm.setSaveConfigCallback([&]() { closeAfterSave = save(); });
+    wm.setSaveParamsCallback(
+        [&]()
+        {
+            closeAfterSave = save();
+        });
+    wm.setSaveConfigCallback(
+        [&]()
+        {
+            closeAfterSave = save();
+        });
     // Iniciar con credenciales guardadas. No abrir un AP automaticamente.
-    WiFi.onEvent([](arduino_event_id_t event, arduino_event_info_t info)
-    {
-        if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED)
-            disconnectReason.store(info.wifi_sta_disconnected.reason);
-    });
+    WiFi.onEvent(
+        [](arduino_event_id_t event, arduino_event_info_t info)
+        {
+            if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED)
+                disconnectReason.store(info.wifi_sta_disconnected.reason);
+        });
     auto startStation = [&]()
     {
         // Solo se usa fuera del portal: no modificar SSID/clave ni borrar NVS.
@@ -468,8 +491,8 @@ void task(void*)
         connected.store(online);
         const int reason = disconnectReason.exchange(-1);
         if (reason >= 0)
-            Serial.printf("[NET] STA desconectada; motivo ESP32=%d estado=%d\n",
-                          reason, (int)WiFi.status());
+            Serial.printf("[NET] STA desconectada; motivo ESP32=%d estado=%d\n", reason,
+                          (int)WiFi.status());
         if (online && !wasConnected)
             Serial.printf("[NET] WiFi conectado: %s\n", address.toString().c_str());
         else if (!online && wasConnected)
@@ -478,8 +501,8 @@ void task(void*)
         // auto-reconnect antes de reiniciar un intento con las credenciales guardadas.
         if (stationRetry.due(millis(), online, inAP))
         {
-            Serial.printf("[NET] Reintento STA; estado=%d modo=%d\n",
-                          (int)WiFi.status(), (int)WiFi.getMode());
+            Serial.printf("[NET] Reintento STA; estado=%d modo=%d\n", (int)WiFi.status(),
+                          (int)WiFi.getMode());
             startStation();
         }
         wasInAP = inAP;
@@ -567,12 +590,11 @@ void task(void*)
                 {
                     // Filtrar por tipo de mensaje, chat y remitente. No aceptar ordenes de otros
                     // usuarios.
-                    Serial.printf("[TG RX] tipo=%d chat=%lld remitente=%lld autorizado=%lld edad=%lld s\n",
-                                  (int)msg.isText, (long long)msg.chatId,
-                                  (long long)msg.senderId, (long long)owner,
-                                  (long long)time(nullptr) - (long long)msg.date);
-                    if (msg.isText &&
-                        telegramAuthorized(owner, msg.chatId, msg.senderId))
+                    Serial.printf(
+                        "[TG RX] tipo=%d chat=%lld remitente=%lld autorizado=%lld edad=%lld s\n",
+                        (int)msg.isText, (long long)msg.chatId, (long long)msg.senderId,
+                        (long long)owner, (long long)time(nullptr) - (long long)msg.date);
+                    if (msg.isText && telegramAuthorized(owner, msg.chatId, msg.senderId))
                     {
                         String text = msg.text;
                         text.trim();
@@ -610,7 +632,7 @@ void task(void*)
                             else if (text != "Estado" && text != "/estado" && text != "/start")
                                 known = false;
                             if (!known)
-                                {
+                            {
                                 String help = "Comandos: /temp 60 (" + String(cfg::MIN_TEMP) +
                                               "-80 C), /time 8 (1-99 h), /estado, /iniciar, "
                                               "/detener. /start muestra el teclado. "
@@ -635,29 +657,36 @@ void task(void*)
                                 }
                                 if (got)
                                 {
-                                    String out =
-                                        r.ok ? String("") : String("Operacion rechazada.\n");
+                                    String out = r.ok ? String("")
+                                                      : String("Operacion rechazada: ") +
+                                                            rejectText(r.reason) + ".\n";
                                     out += report(r.state);
-                                    Serial.printf("[TG CMD] accion=%d aceptada=%d\n", (int)c.action, r.ok);
+                                    Serial.printf("[TG CMD] accion=%d aceptada=%d\n", (int)c.action,
+                                                  r.ok);
                                     sendReply(out.c_str());
                                 }
                                 else
-                                    sendReply("Sin respuesta del controlador. Consultar Estado "
-                                              "antes de repetir.");
+                                    sendReply(
+                                        "Sin respuesta del controlador. Consultar Estado "
+                                        "antes de repetir.");
                             }
                             else
                                 sendReply("Controlador ocupado. Consultar Estado.");
                         }
                         else
                         {
-                            Serial.println("[TG RX] RECHAZADO: fecha fuera de ventana; revisar NTP/RTC");
+                            Serial.println(
+                                "[TG RX] RECHAZADO: fecha fuera de ventana; revisar NTP/RTC");
                             // No ejecutar ninguna orden antigua ni con reloj desfasado.
-                            sendReply("Mensaje fuera de la ventana de tiempo. Reenviar /estado. "
-                                      "Revisar hora del ESP32 si persiste.", false);
+                            sendReply(
+                                "Mensaje fuera de la ventana de tiempo. Reenviar /estado. "
+                                "Revisar hora del ESP32 si persiste.",
+                                false);
                         }
                     }
                     else
-                        Serial.println("[TG RX] IGNORADO: tipo no admitido o chat/remitente no autorizado");
+                        Serial.println(
+                            "[TG RX] IGNORADO: tipo no admitido o chat/remitente no autorizado");
                 }
                 // Avisos en RAM: hasta tres intentos, separados por 15 s, sin
                 // interferir con el socket de recepcion. No repetir sin limite.
