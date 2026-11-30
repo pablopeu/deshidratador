@@ -128,6 +128,10 @@ secuencia, guardar/seleccionar el programa e iniciarlo. Las cuatro filas del
 LCD se usan para texto, sin título ni pie. Cada paso del encoder desplaza
 una línea, con límites al inicio/final; pulsar vuelve al menú
 con el foco en Ayuda Programas. Leer no guarda ni modifica la ejecución.
+En el mockup, los nombres de opciones/comandos aparecen en video invertido
+y la explicación en letra normal, conservando el formato al desplazar el texto.
+La equivalencia de ese resaltado en el LCD físico queda por resolver al
+implementar el firmware; el prototipo aplica el formato con CSS.
 
 En manual se mantienen la edición de temperatura/horas en principal, su
 timeout de 30 s y los cambios durante marcha sin reiniciar el contador.

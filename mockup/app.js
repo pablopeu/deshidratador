@@ -100,6 +100,7 @@
         v.rows.join('').split('').forEach((char,index)=>{
             cells[index].textContent=char;
             cells[index].className='cell';
+            if(v.inverse[index]) cells[index].classList.add('inverse');
             if(v.cursor && index===v.cursor.row*20+v.cursor.col) cells[index].classList.add(v.cursor.blink?'blink':'underline');
         });
         lcd.setAttribute('aria-label',v.rows.join('. '));

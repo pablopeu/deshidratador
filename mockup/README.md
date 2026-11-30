@@ -43,7 +43,9 @@ Durante una ejecución combinada, esa lista permite consultar Ejecución.
 
 Ayuda Programas explica el recorrido dentro del propio LCD. Las cuatro filas
 se usan para texto, sin título ni pie. Girar desplaza una línea; pulsar vuelve
-al menú y el timeout regresa a la principal. CFG también
+al menú y el timeout regresa a la principal. Los nombres de opciones y comandos
+se muestran en video invertido y sus explicaciones en texto normal; el resaltado
+acompaña al texto al desplazarlo. CFG también
 tiene Ayuda a la izquierda de su cuarta fila y Volver alineado a la derecha.
 Su ayuda explica Reloj RTC, WiFi y los modos Pas/Res/Fin.
 

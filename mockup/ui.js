@@ -36,8 +36,15 @@
             'Girar navega; pulsar elige. Sin tocar 5 s vuelve a principal.'
         ]
     };
-    // Ajustar por palabras a las veinte columnas reales, sin cortar letras.
+    const helpTerms = ['Subprogramas','Programas','Reloj RTC','WiFi','Tiempo','Pas','Res','Fin','Config.','Guardar','Volver a manual','Volver','Agregar paso','Seleccionar','Aplicar','INICIO','Crear'];
+    // Conservar el resaltado semantico al ajustar las palabras a veinte columnas.
     const helpLines = Object.fromEntries(Object.entries(helpArticles).map(([topic, paragraphs]) => [topic, paragraphs.flatMap(text => {
+        const inverse = Array(text.length).fill(false);
+        for (const term of helpTerms) {
+            for (let start = text.indexOf(term); start >= 0; start = text.indexOf(term, start + term.length)) {
+                if (!/[a-z]/i.test(text[start-1] || '') && !/[a-z]/i.test(text[start+term.length] || '')) inverse.fill(true,start,start+term.length);
+            }
+        }
         const lines = [''];
         for (const word of text.split(' ')) {
             const last = lines.length - 1;
@@ -45,7 +52,12 @@
             else if (lines[last].length + 1 + word.length <= 20) lines[last] += ' ' + word;
             else lines.push(word);
         }
-        return lines;
+        let offset = 0;
+        return lines.map(line => {
+            const start = text.indexOf(line,offset);
+            offset = start + line.length;
+            return {text:line,inverse:inverse.slice(start,offset)};
+        });
     })]));
     function defaults() {
         return { schema:1, slots:Array(10).fill(null), programs:Array(10).fill(null), manual:{ temp:60, hours:8 }, selected:null, timeView:0, clockOffset:0, rtcManual:false, rtcValid:true, wifi:false, run:{ phase:'Idle', kind:'manual', temp:60, hours:8, elapsed:0, steps:[], index:0, source:null, wait:null } };
@@ -361,6 +373,7 @@
         }
         view() {
             const rows=Array.from({length:4},()=>Array(20).fill(' '));
+            const inverse=Array(80).fill(false);
             const put=(row,col,text,width=20-col) => { for(let i=0;i<width && col+i<20;i++) rows[row][col+i]=text[i] || ' '; };
             let cursor=null, selected=null;
             const items=this.items(); this.focus=Math.max(0,Math.min(this.focus,items.length-1));
@@ -399,7 +412,11 @@
                 selected=[[0,0],[1,0],[2,0],[3,0],[3,12]][this.focus];
             } else if(this.page==='help') {
                 const lines=helpLines[this.context.topic];
-                for(let row=0;row<4;row++) put(row,0,lines[this.context.offset+row] || '');
+                for(let row=0;row<4;row++) {
+                    const line=lines[this.context.offset+row];
+                    put(row,0,line ? line.text : '');
+                    if(line) line.inverse.forEach((marked,col)=>{ inverse[row*20+col]=marked; });
+                }
             } else if(this.page==='timeMode') {
                 items.forEach((v,i)=>put(i,0,v.label)); cursor={row:this.focus,col:0,underline:true};
             } else if(this.page==='wifi') {
@@ -425,7 +442,7 @@
             }
             if(selected) rows[selected[0]][selected[1]]='>';
             const timeout=this.page==='main' ? this.editing?30:0 : 5;
-            return { rows:rows.map(row=>row.join('')),cursor,timeout,remaining:timeout?Math.max(0,timeout-(this.wall-this.interacted)):0,...this.help() };
+            return { rows:rows.map(row=>row.join('')),inverse,cursor,timeout,remaining:timeout?Math.max(0,timeout-(this.wall-this.interacted)):0,...this.help() };
         }
         help() {
             const pages={
