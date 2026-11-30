@@ -31,20 +31,30 @@ Girar: botones a ambos lados del encoder, rueda del mouse sobre el controlador
 o flechas del teclado. Pulsar: centro del encoder o Enter. En celular se usan
 los mismos botones. El foco mantiene `>` y los campos editables parpadean.
 
-La biblioteca empieza vacía. Girar hasta `[MAN]` abre Modo manual, Programas y
-Subprogramas. La tercera fila reúne `[INICIO][CFG][MAN]` y el indicador WiFi;
+La biblioteca empieza vacía. Girar hasta `[MAN]` abre Subprogramas, Programas,
+Ayuda Programas y Volver, en ese orden. La tercera fila reúne
+`[INICIO][CFG][MAN]` y el indicador WiFi;
 `[P01]` reemplaza a `[MAN]` al seleccionar un programa. H.Set queda en la segunda
 fila. Crear A/B/C desde Subprogramas; cada campo se confirma pulsando
 y el conjunto se guarda con Guardar. Después crear P01 desde Programas y añadir
 las letras A, B, A, C. Guardar no inicia: Seleccionar → Aplicar y luego INICIO.
+Con un programa seleccionado e inactivo, Programas ofrece Volver a manual.
+Durante una ejecución combinada, esa lista permite consultar Ejecución.
+
+Ayuda Programas explica el recorrido dentro del propio LCD. Girar desplaza
+el texto una línea, con título y pie fijos; pulsar vuelve al menú. CFG también
+tiene Ayuda a la izquierda de su cuarta fila y Volver alineado a la derecha.
+Su ayuda explica Reloj RTC, WiFi y los modos Pas/Res/Fin.
 
 El botón Cargar ejemplo A-B-A-C prepara A=2 h/80 °C, B=3 h/50 °C y C=4 h/60 °C,
 con P01 ya guardado. Solicita confirmación porque reemplaza los datos del mockup.
 Empezar de cero borra únicamente esa memoria del navegador.
 
 Los menús vencen a los cinco segundos sin interacción. Pausar timeout permite
-explorarlos despacio; al desmarcarlo vuelve el comportamiento propuesto. El
-banco virtual ajusta el sensor, lleva la lectura al objetivo, acelera el contador
+explorarlos despacio; al desmarcarlo vuelve el comportamiento propuesto. Al
+vencer, el foco se conserva en el botón de origen de la principal (CFG o
+MAN/P01), también desde las ayudas y subpantallas. El banco virtual ajusta
+el sensor, lleva la lectura al objetivo, acelera el contador
 o suma una hora. Durante espera de temperatura no se suma mantenimiento. No
 se modela automáticamente la evolución térmica: el usuario mueve la lectura.
 
@@ -59,7 +69,7 @@ El mockup también permite comprobar la falla a 85 °C y su RESET local bajo 83 
 El guardado usa localStorage en este navegador y este origen (IP/puerto), con
 la clave `horno.ui.programas.v1`. Otro navegador o una URL distinta tienen su
 propia memoria. Las pantallas de WiFi y reloj son simuladas; CFG abre el menú
-de configuración con su disposición actual. La versión visible 1.5.5 identifica
+de configuración con la nueva fila Ayuda/Volver. La versión visible 1.5.5 identifica
 la base de la propuesta.
 
 La UI está escrita en JavaScript para explorar el diseño sin compilar. No ejecuta
@@ -76,9 +86,11 @@ Sin compilar firmware, con Node disponible:
 node --test tests/mockup.test.cjs
 ```
 
-Las ocho pruebas recorren creación completa, borradores y timeout, inserción/
+Las once pruebas recorren creación completa, borradores y timeout, inserción/
 quita y límite de pasos, espera de bajada, copia congelada, recuperación,
-confirmación de parada, fallas y presentación del LCD. Son pruebas del prototipo.
+confirmación de parada, fallas y presentación del LCD. También verifican foco
+de origen al vencer CFG, ayudas desplazables sin escrituras y regreso a manual.
+Son pruebas del prototipo.
 
 El 2026-11-29 también se probó en Chrome headless mediante Playwright: creación
 de A/B/C y P01 usando los botones visibles, selección/inicio, espera de bajada,
@@ -86,3 +98,8 @@ persistencia y reinicio, timeout sin parada, teclado, ochenta celdas y vista
 móvil de 390 px sin desborde horizontal. Sin errores JavaScript. HTTP devuelve
 200 en la URL LAN; rutas a Secrets.h y .git devuelven 404. No hubo carga ni
 pruebas físicas del controlador.
+
+El 2026-11-30 se verificaron en Chrome el timeout real de CFG con foco
+conservado, el regreso por Volver, el nuevo orden de opciones y ambas ayudas
+con desplazamiento y retorno. Sin escrituras de memoria al leer, sin errores
+JavaScript y con vista móvil de 390 px sin desborde horizontal.

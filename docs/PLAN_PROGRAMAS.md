@@ -76,8 +76,9 @@ transitorio. Una falla tiene prioridad sobre el avance del programa.
 
 ## Acceso desde la pantalla principal
 
-El menú de configuración conserva exactamente sus cuatro filas, versión y
-posiciones actuales. En la principal, su botón se abrevia `[CFG]` y la tercera
+El menú de configuración conserva Reloj RTC, WiFi, Tiempo y versión; agrega
+Ayuda a la izquierda y alinea Volver a la derecha de su cuarta fila.
+En la principal, su botón se abrevia `[CFG]` y la tercera
 fila reúne `[INICIO][CFG][MAN]`, con el indicador WiFi en la última columna.
 Al seleccionar un programa, `[P01]` reemplaza a `[MAN]`. La segunda fila conserva
 `H.Set` y la duración en las columnas 6–7.
@@ -104,18 +105,29 @@ el nuevo foco y requiere actualizar sus pruebas.
 Pulsar `[MAN]` o `[P01]` abre:
 
 ```text
->Modo manual
+>Subprogramas
  Programas
- Subprogramas
+ [Ayuda Programas]
  [Volver]
 ```
 
-Elegir Modo manual estando inactivo recupera los últimos ajustes manuales.
-Elegir un programa tampoco inicia calor: selecciona qué ejecutará INICIO.
+Subprogramas aparece primero porque sus letras son necesarias para crear un
+programa. Se elimina la opción redundante Modo manual de este primer menú.
+Dentro de Programas, Volver a manual aparece solo con un programa seleccionado
+e inactivo y recupera los últimos ajustes manuales. Elegir un programa tampoco
+inicia calor: selecciona qué ejecutará INICIO.
 Durante un ciclo se puede consultar y editar la biblioteca, pero se rechaza
 cambiar el modo o la selección activa. Todos los borradores secundarios
-vencen a los 5 s sin interacción y vuelven a la principal sin guardar; el
-control continúa. Los giros y pulsaciones renuevan ese plazo.
+vencen a los 5 s sin interacción y vuelven a la principal sin guardar, conservando
+el foco en el botón de origen: CFG o MAN/P01, también desde sus pantallas
+anidadas. Lo mismo ocurre al volver mediante Volver; el foco no salta de CFG
+a MAN. El control continúa y los giros y pulsaciones renuevan ese plazo.
+
+Ayuda Programas explica cómo crear y guardar una letra, agregarla a una
+secuencia, guardar/seleccionar el programa e iniciarlo. Se lee en el LCD:
+título fijo, dos líneas de texto y pie `Girar: leer [Volver]`. Cada paso del
+encoder desplaza una línea, con límites al inicio/final; pulsar vuelve al menú
+con el foco en Ayuda Programas. Leer no guarda ni modifica la ejecución.
 
 En manual se mantienen la edición de temperatura/horas en principal, su
 timeout de 30 s y los cambios durante marcha sin reiniciar el contador.
@@ -125,9 +137,26 @@ consultar su ejecución. Los mensajes de rechazo deben explicar la causa.
 
 Esta incorporación requiere actualizar puntualmente AGENTS.md: permitir
 editar recetas en su editor, diferenciar esos borradores de los ajustes
-manuales y documentar los nuevos botones y coordenadas de la principal.
-Se preservan las reglas del menú de configuración, timeouts, reloj, icono
+manuales y documentar los nuevos botones y coordenadas de la principal,
+la ayuda y la nueva cuarta fila de CFG. Se preservan timeouts, reloj, icono
 WiFi y control diferencial del LCD.
+
+## Ayuda del menú de configuración
+
+CFG muestra las funciones existentes y dos acciones en la última fila:
+
+```text
+>Reloj RTC
+ WiFi
+ Tiempo       v1.5.5
+[Ayuda]     [Volver]
+```
+
+Ayuda ocupa columnas 0–6 y Volver 12–19, alineado a la derecha. Son focos
+independientes después de Tiempo. La ayuda explica ajuste de fecha/hora y
+Guardado, estado WiFi y portal manual de cinco minutos, y los modos de tiempo
+Pas/Res/Fin, incluyendo los requisitos de RTC y último paso para mostrar Fin.
+Usa el mismo lector con encoder, vuelta al pulsar y timeout de cinco segundos.
 
 ## Crear y guardar un subprograma con el encoder
 
@@ -237,7 +266,7 @@ En combinado, Pas/Res se refieren **al paso visible**. La preferencia actual
 Running del último paso y con RTC válido; antes muestra `--:--`, porque todavía
 puede haber esperas térmicas. En manual conserva el cálculo actual.
 
-El menú agrega una consulta Ejecución mientras haya un combinado activo, con
+La lista Programas agrega una consulta Ejecución mientras haya un combinado activo, con
 paso, tiempo del paso, mantenimiento acumulado y mantenimiento pendiente.
 Los totales se formatean con horas de hasta cuatro cifras; se indica que el
 pendiente no incluye esperas térmicas. No se inventa una hora final global.
@@ -428,6 +457,8 @@ Cada etapa deja un commit revisable en la rama, manteniendo las pruebas anterior
    recorrido completo para crear A/B/C y P01, inserción/quita, listas largas,
    Guardar frente a Volver, vencimiento a 5 s en cada subpantalla, cero comandos
    accidentales y mensajes de éxito únicamente con respuesta del control.
+   Probar conservación del foco de origen, las dos ayudas desplazables sin
+   escrituras, y Ayuda/Volver como focos independientes en la cuarta fila de CFG.
    Mantener refresco diferencial, cursor, reloj, fallas, WiFi y CONFIG; verificar
    ancho real de veinte columnas y navegación en ambos sentidos.
 5. **Integración local/red.** Extender comandos/snapshots/respuestas. Probar

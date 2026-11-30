@@ -145,3 +145,61 @@ test('LCD de 80 celdas, CONFIG preservado, modo fin y timeout AP independiente',
     model.tick(5); assert.equal(model.page,'main'); assert.equal(model.view().rows[2][19],'A');
     model.tick(295); assert.equal(model.view().rows[2][19],'-');
 });
+
+test('timeout conserva el foco de origen en CFG y sus pantallas anidadas',()=>{
+    const writes=[];
+    const model=new Model(null,state=>writes.push(state));
+    for(const nested of [null,'WiFi','Reloj RTC','[Ayuda]']) {
+        choose(model,'config');
+        if(nested) choose(model,nested);
+        model.tick(4.99); assert.notEqual(model.page,'main');
+        model.tick(.01);
+        assert.equal(model.page,'main');
+        assert.equal(model.mainItems()[model.focus],'config');
+        assert.equal(model.view().rows[2].slice(8,13),'>CFG]');
+    }
+    choose(model,'config'); choose(model,'[Volver]');
+    assert.equal(model.mainItems()[model.focus],'config');
+    choose(model,'mode'); model.tick(5);
+    assert.equal(model.mainItems()[model.focus],'mode');
+    assert.equal(writes.length,0);
+});
+
+test('subprogramas primero y ayuda desplazable completa, acotada y sin escrituras',()=>{
+    const writes=[];
+    const model=new Model(null,state=>writes.push(state));
+    choose(model,'mode');
+    assert.deepEqual(model.items().map(item=>item.label),['Subprogramas','Programas','[Ayuda Programas]','[Volver]']);
+    choose(model,'[Ayuda Programas]');
+    assert.equal(model.view().rows[0].trim(),'AYUDA PROGRAMAS');
+    const first=model.view().rows[1];
+    model.tick(4); model.rotate(1); model.tick(4);
+    assert.equal(model.page,'help'); assert.notEqual(model.view().rows[1],first);
+    model.rotate(1000);
+    assert.match(model.view().rows.slice(1,3).join(' '),/manual/);
+    const end=model.context.offset; model.rotate(1); assert.equal(model.context.offset,end);
+    model.rotate(-1000); assert.equal(model.context.offset,0);
+    assert.equal(model.view().rows[1],first);
+    assert.ok(model.view().rows.every(line=>line.length===20));
+    model.press();
+    assert.equal(model.page,'mode'); assert.equal(model.items()[model.focus].label,'[Ayuda Programas]');
+    assert.equal(writes.length,0);
+});
+
+test('CFG ofrece ayuda y Volver a la derecha; volver a manual sigue disponible',()=>{
+    const model=selectedExample();
+    choose(model,'config');
+    assert.equal(model.view().rows[3],'[Ayuda]     [Volver]');
+    choose(model,'[Ayuda]');
+    assert.equal(model.view().rows[0].trim(),'AYUDA CFG');
+    let text='';
+    for(let i=0;i<60;i++) { text+=model.view().rows.slice(1,3).join(' '); model.rotate(1); }
+    for(const word of ['Reloj RTC','WiFi','Tiempo','Pas:','Res:','Fin:','5 minutos']) assert.ok(text.includes(word),word);
+    model.press();
+    assert.equal(model.page,'config'); assert.equal(model.view().rows[3],'>Ayuda]     [Volver]');
+    choose(model,'[Volver]');
+    choose(model,'mode'); choose(model,'Programas'); choose(model,'Volver a manual');
+    assert.equal(model.state.selected,null);
+    assert.equal(model.settings().temp,60); assert.equal(model.settings().hours,8);
+    assert.deepEqual(model.state.programs[0],[0,1,0,2]);
+});
