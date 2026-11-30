@@ -32,7 +32,9 @@ o flechas del teclado. Pulsar: centro del encoder o Enter. En celular se usan
 los mismos botones. El foco mantiene `>` y los campos editables parpadean.
 
 La biblioteca empieza vacía. Girar hasta `[MAN]` abre Modo manual, Programas y
-Subprogramas. Crear A/B/C desde Subprogramas; cada campo se confirma pulsando
+Subprogramas. La tercera fila reúne `[INICIO][CFG][MAN]` y el indicador WiFi;
+`[P01]` reemplaza a `[MAN]` al seleccionar un programa. H.Set queda en la segunda
+fila. Crear A/B/C desde Subprogramas; cada campo se confirma pulsando
 y el conjunto se guarda con Guardar. Después crear P01 desde Programas y añadir
 las letras A, B, A, C. Guardar no inicia: Seleccionar → Aplicar y luego INICIO.
 
@@ -56,8 +58,9 @@ El mockup también permite comprobar la falla a 85 °C y su RESET local bajo 83 
 
 El guardado usa localStorage en este navegador y este origen (IP/puerto), con
 la clave `horno.ui.programas.v1`. Otro navegador o una URL distinta tienen su
-propia memoria. Las pantallas de WiFi y reloj son simuladas; CONFIG conserva
-su disposición actual. La versión visible 1.5.5 identifica la base de la propuesta.
+propia memoria. Las pantallas de WiFi y reloj son simuladas; CFG abre el menú
+de configuración con su disposición actual. La versión visible 1.5.5 identifica
+la base de la propuesta.
 
 La UI está escrita en JavaScript para explorar el diseño sin compilar. No ejecuta
 Display.cpp/Oven.h ni implementa las transacciones binarias de NVS, lectura física

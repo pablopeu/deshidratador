@@ -334,14 +334,15 @@
                     const index=active(r.phase) || r.phase==='Done' || fault(r.phase) ? r.index : 0;
                     put(0,0,`${letters[steps[index]?.id || 0]}${pad(index+1)}/${pad(steps.length)} ${pad(temp)}C R:${this.actual.toFixed(1).padStart(4)}C`);
                 } else put(0,0,`T.Set:${pad(temp)}C Real:${this.actual.toFixed(1).padStart(4)}C`);
-                put(1,0,`[${combined ? pname(s.selected) : 'MAN'}] ${pad(hours)}h`);
+                put(1,0,`H.Set:${pad(hours)}h`);
                 put(1,10,this.timeText(config),9);
                 put(2,0,active(r.phase) ? '[PARAR ]' : fault(r.phase) ? '[RESET ]' : '[INICIO]',8);
-                put(2,9,'[CONFIG]',8); put(2,19,this.apUntil>this.wall ? 'A' : s.wifi ? '▥' : '-');
+                put(2,8,'[CFG]',5); put(2,13,`[${combined ? pname(s.selected) : 'MAN'}]`,5);
+                put(2,19,this.apUntil>this.wall ? 'A' : s.wifi ? '▥' : '-');
                 const state=r.phase==='Preheat' && r.kind==='program' ? 'ESPERA TEMP' : phases[r.phase];
                 if(state.length>10) put(3,1,state,13); else { put(3,0,'Est:',4); put(3,4,state,10); }
                 const clock=this.clock(); put(3,20-clock.length,clock);
-                const fields={temp:[0,5],hours:[1,5],start:[2,0],config:[2,9],mode:[1,0]};
+                const fields={temp:[0,5],hours:[1,5],start:[2,0],config:[2,8],mode:[2,13]};
                 selected=fields[this.mainItems()[this.focus]];
                 if(this.editing) cursor={row:this.editing.kind==='temp'?0:1,col:6,blink:true};
             } else if(this.page==='slotEdit' && this.focus<4) {
@@ -384,7 +385,7 @@
         }
         help() {
             const pages={
-                main:['Pantalla principal','Temperatura, horas, INICIO, CONFIG y el nuevo botón [MAN]/[P01]. Girá hasta ese botón y pulsá para crear o elegir programas.'],
+                main:['Pantalla principal','La tercera fila reúne INICIO, CFG y MAN/P01. CFG abre la configuración; MAN/P01 permite crear o elegir programas. Temperatura y horas quedan arriba.'],
                 mode:['Modo y biblioteca','Modo manual conserva tus ajustes. Programas encadena letras; Subprogramas define sus temperaturas y duraciones. Elegir no inicia el ciclo.'],
                 slots:['Subprogramas A–J','Girá para recorrer las diez letras. Pulsá una posición para crearla o editarla. Los cambios se conservan únicamente al elegir Guardar.'],
                 slotEdit:[`Editar ${this.slotDraft?letters[this.slotDraft.id]:''}`,'Pulsá temperatura u horas, girá y pulsá para confirmar el campo. Después elegí Guardar. Volver o 5 segundos sin interacción descartan el borrador.'],

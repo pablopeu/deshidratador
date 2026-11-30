@@ -76,22 +76,27 @@ transitorio. Una falla tiene prioridad sobre el avance del programa.
 
 ## Acceso desde la pantalla principal
 
-CONFIG conserva exactamente sus cuatro filas, versión y posiciones actuales.
-El acceso se agrega en la principal: el rótulo `H.Set` se reemplaza por un
-botón de cinco caracteres, `[MAN]` en manual y `[P01]` al seleccionar P01.
-La duración continúa en las columnas 6–7 y CONFIG en las columnas 9–16.
+El menú de configuración conserva exactamente sus cuatro filas, versión y
+posiciones actuales. En la principal, su botón se abrevia `[CFG]` y la tercera
+fila reúne `[INICIO][CFG][MAN]`, con el indicador WiFi en la última columna.
+Al seleccionar un programa, `[P01]` reemplaza a `[MAN]`. La segunda fila conserva
+`H.Set` y la duración en las columnas 6–7.
+
+Coordenadas base cero de los botones: INICIO/PARAR/RESET en 0–7, CFG en 8–12,
+MAN/P01 en 13–17, espacio en 18 e indicador WiFi en 19. Esta distribución
+reemplaza la posición anterior del acceso CONFIG en la principal.
 
 Ejemplo manual, con espacios finales hasta completar veinte columnas:
 
 ```text
 T.Set:60C Real:25.0C
-[MAN] 08h Pas:00:00
-[INICIO] [CONFIG]  -
+H.Set:08h Pas:00:00
+[INICIO][CFG][MAN] -
 Est:PARADO      9:05
 ```
 
-Se añade ese botón como quinto foco, después de CONFIG. Se conservan los
-primeros cuatro en el orden temperatura → horas → inicio/parada → CONFIG;
+Se añade ese botón como quinto foco, después de CFG. Se conservan los
+primeros cuatro en el orden temperatura → horas → inicio/parada → CFG;
 después viene modo/programas y se vuelve a temperatura. El marcador `>` ocupa
 el corchete izquierdo del botón seleccionado. La vuelta circular incorpora
 el nuevo foco y requiere actualizar sus pruebas.
@@ -120,8 +125,9 @@ consultar su ejecución. Los mensajes de rechazo deben explicar la causa.
 
 Esta incorporación requiere actualizar puntualmente AGENTS.md: permitir
 editar recetas en su editor, diferenciar esos borradores de los ajustes
-manuales y documentar el nuevo botón. Se preservan las reglas de CONFIG,
-timeouts, reloj, icono WiFi y control diferencial del LCD.
+manuales y documentar los nuevos botones y coordenadas de la principal.
+Se preservan las reglas del menú de configuración, timeouts, reloj, icono
+WiFi y control diferencial del LCD.
 
 ## Crear y guardar un subprograma con el encoder
 
@@ -211,17 +217,18 @@ desde el propio editor o el timeout global lo descartan. Se explica visualmente
 ## Información durante la marcha
 
 En combinado la primera fila muestra letra, número de paso, objetivo y lectura.
-La segunda conserva el botón de programa, horas del paso y modo de tiempo:
+La segunda conserva H.Set, horas del paso y modo de tiempo; la tercera reúne
+parada, configuración y selección de programa:
 
 ```text
 B02/04 50C R:65.0C
-[P01] 03h Res:03:00
-[PARAR ] [CONFIG]  -
+H.Set:03h Res:03:00
+[PARAR ][CFG][P01] -
  ESPERA TEMP    9:05
 ```
 
 `B02/04` significa subprograma B, paso 2 de 4; caben también `J20/20`.
-La tercera fila mantiene los campos actuales y el icono real en columna 19.
+La tercera fila mantiene los tres botones y el icono real en columna 19.
 La cuarta mantiene reloj y prioridad para fallas/RESET SENSOR. En espera se
 muestra ESPERA TEMP en vez de afirmar CALENTANDO cuando está enfriando.
 

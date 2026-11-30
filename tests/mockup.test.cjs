@@ -133,6 +133,9 @@ test('falla enclavada, RESET local y fallo de guardado mantienen OFF',()=>{
 
 test('LCD de 80 celdas, CONFIG preservado, modo fin y timeout AP independiente',()=>{
     const model=selectedExample(); choose(model,'start'); model.setTemperature(80);
+    assert.equal(model.view().rows[1].slice(0,9),'H.Set:02h');
+    assert.equal(model.view().rows[2].slice(8,18),'[CFG][P01]');
+    assert.equal(model.view().rows[2].slice(18),' -');
     choose(model,'config');
     assert.deepEqual(model.view().rows.map(v=>v.length),[20,20,20,20]);
     assert.equal(model.view().rows[2].slice(14),'v1.5.5');
