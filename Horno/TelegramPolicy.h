@@ -1,5 +1,11 @@
 #pragma once
 #include <stdint.h>  // C/C++ standard library
+#include <string.h>  // C/C++ standard library
+
+inline bool telegramSensorRestart(const char* text)
+{
+    return text && (!strcmp(text, "/reiniciar") || !strcmp(text, "Reiniciar ciclo"));
+}
 
 // La autorizacion nunca depende de un nombre de usuario editable.
 inline bool telegramAuthorized(int64_t owner, int64_t chat, int64_t sender)

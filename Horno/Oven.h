@@ -108,6 +108,8 @@ class Oven
     bool recovering = false;
     ProgramRun program;
     bool stepPending = false;
+    unsigned sensorStableReadings = 0;
+    uint32_t sensorStableSince = 0, sensorStableLast = 0;
     void begin(uint32_t now)
     {
         lastTick = lastOff = now;
@@ -129,6 +131,7 @@ class Oven
         temp = r.temp;
         hours = r.hours;
         phase = (Phase)r.phase;
+        sensorStableReadings = 0;
         elapsedMs = r.elapsedMs;
         recovering = active(phase);
         begin(now);
@@ -171,7 +174,8 @@ class Oven
     // Enclavar falla; las fallas de memoria/sistema tienen prioridad sobre las termicas.
     void fail(Phase p, uint32_t now)
     {
-        if (!fault(phase) || p == Phase::StorageFault || p == Phase::SystemFault)
+        if (!fault(phase) || p == Phase::StorageFault || p == Phase::SystemFault ||
+            (p == Phase::Overheat && phase == Phase::SensorFault))
             change(p, now);
     }
 
@@ -184,10 +188,27 @@ class Oven
     // Validar lectura DS18B20 (incluye rechazo de -127 C) y corte absoluto de sobretemperatura.
     void sample(float t, uint32_t now)
     {
+        const bool continuous = sampled && fresh(now);
         lastSample = now;
         sampled = true;
         sensorOK = isfinite(t) && t >= -30.0f && t <= 125.0f;
         actual = sensorOK ? t : NAN;
+        if (!continuous || !sensorOK || t >= cfg::HIGH_LIMIT - 2)
+            sensorStableReadings = 0;
+        if (sensorOK && t < cfg::HIGH_LIMIT - 2)
+        {
+            if (!sensorStableReadings)
+            {
+                sensorStableReadings = 1;
+                sensorStableSince = sensorStableLast = now;
+            }
+            else if (now - sensorStableLast >= cfg::SENSOR_CONVERSION_MS)
+            {
+                if (sensorStableReadings < cfg::SENSOR_RECOVERY_READINGS)
+                    ++sensorStableReadings;
+                sensorStableLast = now;
+            }
+        }
         if (!sensorOK)
         {
             fail(Phase::SensorFault, now);
@@ -208,6 +229,7 @@ class Oven
         {
             sensorOK = false;
             actual = NAN;
+            sensorStableReadings = 0;
             fail(Phase::SensorFault, now);
         }
         if (!fresh(now))
@@ -382,6 +404,14 @@ class Oven
             return false;
         change(Phase::Idle, now);
         return true;
+    }
+
+    // El reconocimiento remoto solo permite SensorFault tras recuperacion estable.
+    bool sensorRestartReady(uint32_t now) const
+    {
+        return phase == Phase::SensorFault && fresh(now) && actual < cfg::HIGH_LIMIT - 2 &&
+               sensorStableReadings >= cfg::SENSOR_RECOVERY_READINGS &&
+               now - sensorStableSince >= cfg::SENSOR_RECOVERY_MS;
     }
 
     bool setTemp(int n, uint32_t now)

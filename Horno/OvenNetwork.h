@@ -23,7 +23,8 @@ enum class Action : uint8_t
     DeleteProgram,
     SelectProgram,
     SelectManual,
-    RenameProgram
+    RenameProgram,
+    RestartSensorCycle
 };
 
 // Lista positiva: ninguna accion local nueva puede entrar desde Telegram por omision.
@@ -33,7 +34,7 @@ inline bool remoteActionAllowed(Action a)
            a == Action::Hours || a == Action::TempDelta || a == Action::HoursDelta ||
            a == Action::SaveSlot || a == Action::DeleteSlot || a == Action::SaveProgram ||
            a == Action::DeleteProgram || a == Action::RenameProgram || a == Action::SelectProgram ||
-           a == Action::SelectManual;
+           a == Action::SelectManual || a == Action::RestartSensorCycle;
 }
 
 struct LocalCommand
@@ -57,7 +58,8 @@ enum class RejectReason : uint8_t
     Active,
     NeedSlot,
     StepLimit,
-    EmptyProgram
+    EmptyProgram,
+    SensorNotReady
 };
 inline const char* rejectText(RejectReason reason)
 {
@@ -83,6 +85,8 @@ inline const char* rejectText(RejectReason reason)
             return "Maximo 20 pasos";
         case RejectReason::EmptyProgram:
             return "Agregue un paso";
+        case RejectReason::SensorNotReady:
+            return "Sensor no recuperado";
         default:
             return "No disponible";
     }
@@ -110,6 +114,7 @@ struct Snapshot
     TimeView timeView = TimeView::Elapsed;
     ProgramRun program{};
     char programName[PROGRAM_NAME_LENGTH + 1]{};
+    bool sensorRestartReady = false;
 };
 // Respuesta de la tarea de control al bot, con estado actualizado.
 struct Reply

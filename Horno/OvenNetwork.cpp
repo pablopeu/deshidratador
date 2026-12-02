@@ -72,6 +72,12 @@ String report(const Snapshot& s)
             (unsigned long long)(minutes / 60), (unsigned)(minutes % 60));
         result += b;
     }
+    if (s.phase == Phase::SensorFault)
+        result += s.sensorRestartReady
+                      ? "\nSensor recuperado. /reiniciar reconoce la falla e inicia de cero."
+                      : "\nSensor en observacion. /reiniciar requiere 3 lecturas estables <83 C.";
+    else if (s.phase == Phase::Overheat)
+        result += "\nSobretemperatura enclavada: RESET exclusivamente local.";
     return result;
 }
 
@@ -634,6 +640,9 @@ void task(void*)
                                 c.action = Action::Start;
                             else if (text == "Detener" || text == "/detener")
                                 c.action = Action::Stop;
+                            else if (telegramSensorRestart(text.c_str()) &&
+                                     (text == "/reiniciar" || !programDialog.active()))
+                                c.action = Action::RestartSensorCycle;
                             else if (text == "Temp +1" || text == "Temp -1")
                             {
                                 c.action = Action::TempDelta;
@@ -712,7 +721,9 @@ void task(void*)
                                             "/nombre P01 FRUTAS; /usar P01; /manual; /borrar P01; "
                                             "/cancelar. Guardar no inicia. Nombres ASCII de hasta "
                                             "8 caracteres. "
-                                            "/start muestra el teclado. Fallas: RESET local.");
+                                            "/start muestra el teclado. /reiniciar reconoce una "
+                                            "falla de sensor recuperado e inicia desde cero. "
+                                            "Sobretemperatura: RESET local.");
                                 }
                             }
                             // Esperar respuesta correlacionada por id hasta 2 s; no reenviar
@@ -726,6 +737,12 @@ void task(void*)
                                                       : String("Operacion rechazada: ") +
                                                             rejectText(r.reason) + ".\n";
                                     out += report(r.state);
+                                    if (c.action == Action::RestartSensorCycle && r.ok)
+                                    {
+                                        programDialog.reset();
+                                        programKeys = RecipeKeys::Main;
+                                        out = "Ciclo reiniciado desde cero.\n" + out;
+                                    }
                                     Serial.printf("[TG CMD] accion=%d aceptada=%d\n", (int)c.action,
                                                   r.ok);
                                     if (text == "/start")

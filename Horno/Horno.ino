@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v1.7.4
+// Horno de deshidratacion ESP32 - v1.7.5
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -19,6 +19,7 @@
 #include "Oven.h"
 #include "Display.h"
 #include "Input.h"
+#include "SensorRestart.h"
 #include "OvenNetwork.h"
 
 // Instancias de hardware y controlador. Solo setup()/loop() modifican Oven.
@@ -40,6 +41,7 @@ uint32_t conversionStart = 0, lastRequest = 0, lastSave = 0, lastRTC = 0, lastSt
          outageApprox = 0;
 Phase announced = Phase::Idle;
 uint32_t announcedStep = 0, announcedSerial = 0;
+SensorRecoveryNotice sensorRecoveryNotice;
 bool physicalRelay = false;
 
 // Diagnostico de la tarea de entradas: la cola publica una copia de sus contadores.
@@ -98,6 +100,7 @@ Snapshot snapshot()
     if (oven.program.combined())
         memcpy(state.programName, library.programs[oven.program.selected].name,
                sizeof(state.programName));
+    state.sensorRestartReady = oven.sensorRestartReady(millis());
     return state;
 }
 
@@ -208,6 +211,13 @@ void reconcile(uint32_t now)
         networkNotice(b);
         Serial.println(b);
     }
+    if (sensorRecoveryNotice.poll(oven, now))
+    {
+        const char* b = "Sensor recuperado. Si sigue bloqueado por sensor, "
+                        "/reiniciar inicia de cero. No arranca solo.";
+        networkNotice(b);
+        Serial.println(b);
+    }
 }
 
 // Conversion DS18B20 no bloqueante. A 12 bits se esperan 800 ms antes de leer; el loop sigue
@@ -298,6 +308,19 @@ bool execute(Action a, int v, const LocalCommand* local = nullptr)
                 Serial.printf("[RESET] aceptado=%d sensorFresco=%d temp=%.2f C\n", ok,
                               oven.fresh(now), oven.actual);
             break;
+        case Action::RestartSensorCycle:
+        {
+            const auto result = restartSensorCycle(
+                oven, library, now, storageOK && watchdogOK,
+                []() { return networkReserveStart(); }, [now]() { return persist(now); });
+            ok = result == SensorRestartResult::Started;
+            commandReject = result == SensorRestartResult::ProgramChanged ? RejectReason::Changed
+                            : result == SensorRestartResult::StorageFailed ? RejectReason::Storage
+                            : result == SensorRestartResult::Interlocked ? RejectReason::Unavailable
+                                                                       : RejectReason::SensorNotReady;
+            Serial.printf("[REINICIAR CICLO] resultado=%d aceptado=%d\n", (int)result, ok);
+            break;
+        }
         case Action::Temp:
             commandReject =
                 oven.program.combined() ? RejectReason::ProgramMode : RejectReason::Invalid;
@@ -577,8 +600,8 @@ void loop()
     }
 
     Command c;
-    // Consumir ordenes remotas con antiguedad inferior a 3 s en la cola. RESET, reloj y portal
-    // son solo locales.
+    // Consumir ordenes remotas con antiguedad inferior a 3 s en la cola. Reconocimiento
+    // general, reloj y portal son locales; /reiniciar solo admite SensorFault recuperado.
     while (networkRead(c))
     {
         commandReject = RejectReason::Unavailable;
