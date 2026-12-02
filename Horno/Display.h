@@ -50,6 +50,8 @@ class Display
     int value = 0;
     uint32_t interacted = 0, lastDraw = 0;
     bool force = true, wifiWasAP = false;
+    bool readingView = false, observedActive = false;
+    uint32_t readingSince = 0;
     unsigned slotId = 0, programId = 0, stepIndex = 0, letterOperation = 0, helpOffset = 0;
     ProgramSlot slotDraft;
     ProgramDefinition programDraft;

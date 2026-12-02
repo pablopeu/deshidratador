@@ -1,6 +1,7 @@
 #include "Display.h"
 #include "Version.h"
 #include "HelpText.h"
+#include "LargeTemperature.h"
 #include <stdio.h>  // C/C++ standard library (no Arduino library to install)
 #include <string.h>  // C/C++ standard library (no Arduino library to install)
 
@@ -92,10 +93,17 @@ void Display::begin()
 {
     lcd.init();
     lcd.createChar(WIFI_CONNECTED_CHAR, wifiConnectedGlyph);
+    for (unsigned i = 0; i < sizeof(largeTemperature::GLYPHS) / sizeof(*largeTemperature::GLYPHS); ++i)
+    {
+        uint8_t bitmap[8];
+        memcpy(bitmap, largeTemperature::GLYPHS[i], sizeof(bitmap));
+        lcd.createChar(largeTemperature::FIRST_GLYPH + i, bitmap);
+    }
     lcd.backlight();
     lcd.clear();
     lcd.noCursor();
     lcd.noBlink();
+    interacted = readingSince = millis();
 }
 
 int Display::letterAt(int index, const ProgramLibrary& library) const
@@ -238,8 +246,14 @@ bool Display::read(LocalCommand& command)
 void Display::rotate(int d, const Snapshot& s, const ProgramLibrary* library)
 {
     const ProgramLibrary& lib = library ? *library : emptyLibrary;
-    interacted = millis();
+    interacted = readingSince = millis();
     force = true;
+    if (readingView)
+    {
+        readingView = false;
+        navigate(Main, focus);
+        return;
+    }
     if (page == HelpPrograms || page == HelpConfig)
     {
         const int lines = page == HelpPrograms ? (int)(sizeof(PROGRAM_HELP) / sizeof(*PROGRAM_HELP))
@@ -273,8 +287,14 @@ void Display::rotate(int d, const Snapshot& s, const ProgramLibrary* library)
 void Display::press(const Snapshot& s, const ProgramLibrary* library)
 {
     const ProgramLibrary& lib = library ? *library : emptyLibrary;
-    interacted = millis();
+    interacted = readingSince = millis();
     force = true;
+    if (readingView)
+    {
+        readingView = false;
+        navigate(Main, focus);
+        return;
+    }
     if (awaiting)
         return;
     if (page == Main)
@@ -814,7 +834,7 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
 {
     const ProgramLibrary& lib = library ? *library : emptyLibrary;
     uint32_t now = millis();
-    // Toda pantalla secundaria vuelve a la principal tras 5 s sin interaccion.
+    // Las secundarias vuelven a principal: 20 s en PRG, 5 s en CFG.
     // Descartar borradores, sin guardar ni cerrar el portal AP ya abierto.
     if (page != Main &&
         now - interacted >= (origin == 4 ? cfg::PROGRAM_MENU_TIMEOUT_MS : cfg::MENU_TIMEOUT_MS))
@@ -828,8 +848,23 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
         editing = false;
         force = true;
     }
+    const bool cycleActive = active(s.phase);
+    if (!cycleActive || !observedActive)
+        readingSince = now;
+    observedActive = cycleActive;
+    const bool ota = networkOTAUpdating();
+    if (ota)
+        readingSince = now;
+    const bool showReading = cycleActive && page == Main && !editing && !awaiting && !ota &&
+                             s.sensorOK && std::isfinite(s.actual) && s.actual >= -55 &&
+                             s.actual < cfg::HIGH_LIMIT &&
+                             now - readingSince >= cfg::READING_VIEW_MS;
+    if (showReading != readingView)
+        force = true;
     if (now - lastDraw < (force ? 50u : 200u))
         return;
+    // Cambiar modo cuando se puede dibujar: el despertar corresponde a la vista visible.
+    readingView = showReading;
     force = false;
     lastDraw = now;
     char rows[4][21];
@@ -842,13 +877,44 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
     Field selected{};
     // OTA tiene prioridad visual sobre cualquier pagina. Ocultar cursor mientras dure la
     // transferencia.
-    if (networkOTAUpdating())
+    if (ota)
     {
         put(rows[0], 0, 20, "ACTUALIZANDO FW");
         snprintf(b, sizeof(b), "OTA: %u%%", networkOTAProgress());
         put(rows[1], 0, 20, b);
         put(rows[2], 0, 20, "HORNO BLOQUEADO");
         put(rows[3], 0, 20, "NO DESCONECTAR");
+        writeChanges(rows);
+        updateCursor(false, false, 0, 0);
+        return;
+    }
+
+    if (readingView)
+    {
+        largeTemperature::draw(s.actual, rows);
+        if (s.program.combined())
+            snprintf(b, sizeof(b), "P%02u %c%02u/%02u %02uC %02uh",
+                     (unsigned)(uint8_t)(s.program.selected + 1),
+                     'A' + (int)s.program.steps[s.program.index].slot,
+                     (unsigned)(uint8_t)(s.program.index + 1), (unsigned)(uint8_t)s.program.count,
+                     (unsigned)(uint8_t)s.temp, (unsigned)(uint8_t)s.hours);
+        else
+            snprintf(b, sizeof(b), "MAN Obj%02dC %02dh", s.temp, s.hours);
+        put(rows[2], 0, 19, b);
+        rows[2][19] = networkAP() ? 'A' : networkConnected() ? (char)WIFI_CONNECTED_CHAR : '-';
+        char label[5], time[6], clock[6];
+        formatCycleTime(s.timeView,
+                        s.program.combined() && s.program.index + 1 < s.program.count
+                            ? Phase::Preheat : s.phase,
+                        (uint32_t)s.hours * 3600000u, s.elapsedMs, s.rtcOK, s.rtcStamp, label, time);
+        label[3] = 0;
+        put(rows[3], 0, 3, label);
+        put(rows[3], 4, 5, time);
+        put(rows[3], 10, 4, s.phase == Phase::Running ? "MANT"
+                           : !s.program.combined() ? "CAL"
+                           : s.program.wait == 2 ? "BAJA" : "SUBE");
+        formatClock(s.rtcOK ? s.rtcStamp : 0, clock);
+        put(rows[3], 20 - strlen(clock), strlen(clock), clock);
         writeChanges(rows);
         updateCursor(false, false, 0, 0);
         return;
