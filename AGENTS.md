@@ -83,8 +83,15 @@ Histeresis +/-2 C, conservar demanda en banda; precalentamiento pide calor por d
 del objetivo. OFF inmediato, bloqueo OFF->ON de 10 s incluso al arrancar. Nunca
 forzar GPIO ni quitar protecciones para diagnosticar. DS18B20 12 bits, conversion
 asincrona 800 ms, periodo 1000 ms, timeout 3000 ms. Lectura invalida/desconectada/stale
-=> SensorFault enclavada. >=85 C => Overheat enclavada. RESET solo local, sensor
-fresco y <83 C; queda Idle sin iniciar. Mostrar RESET SENSOR si se recupera la lectura
+=> SensorFault enclavada. >=85 C => Overheat enclavada, tambien si habia SensorFault.
+El sensor se sigue leyendo con falla. Tres conversiones validas <83 C, separadas
+al menos 800 ms y durante al menos 2 s, confirman recuperacion; stale/invalida/83 C
+reinician esa confirmacion. Aviso Telegram una vez por enclavamiento/arranque;
+no reconoce ni inicia automaticamente. RESET local, fresco y <83 C, deja Idle.
+Por orden del usuario, /reiniciar autorizado reconoce SOLO SensorFault recuperado
+estable y arranca el ciclo desde cero (programa desde primer paso), sin ir al equipo.
+Comprueba revision, NVS/watchdog y reserva OTA; guarda/relee Idle y luego el nuevo
+activo antes de permitir calor. No admite sobretemperatura ni fallas de memoria/sistema. Mostrar RESET SENSOR si se recupera la lectura
 pero sigue enclavada la falla. NVS/watchdog fallidos mantienen salida OFF.
 
 `SERIAL_VERBOSE` solo modifica logs periodicos, nunca control, limites, NVS, red,
@@ -185,7 +192,8 @@ rechazar antiguedad >90 s y reloj invalido, UTC RTC/NTP. Mantener /start, /estad
 y atajos para biblioteca/seleccion; borrador 5 min, revision validada en control.
 Guardar no inicia; durante un borrador Iniciar suelto no arranca, /iniciar explicito si. Responder exito/rechazo;
 notificar fases/fin sin repetir cada tick ni prometer entrega. Timeouts de red reintentan
-sin bloquear control. RESET y portal solo locales.
+sin bloquear control. Portal y reconocimiento general siguen locales. /reiniciar es la excepcion explicita
+para SensorFault recuperado estable; no permite reset remoto de sobretemperatura.
 
 ArduinoOTA horno-esp32.local UDP 3232, solamente inactivo y AP cerrado. No detener
 un ciclo para actualizar. Excluir inicio mientras OTA y viceversa; progreso LCD y rele

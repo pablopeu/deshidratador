@@ -99,8 +99,9 @@ segundos en red; ante respuesta incierta se consulta la biblioteca antes de repe
 El control comparte la validacion de encoder/Telegram y escribe la biblioteca en
 una sola operacion verificada. Las ediciones de biblioteca, incluidos los nombres,
 no alteran los pasos congelados, fase ni contador del ciclo activo. Antes del
-proximo inicio se debe volver a seleccionar si cambio la biblioteca. RESET,
-reloj, vista de tiempo y portal siguen siendo solo locales. OTA conserva su
+proximo inicio se debe volver a seleccionar si cambio la biblioteca. El reconocimiento
+general, reloj, vista de tiempo y portal siguen siendo locales; /reiniciar solo
+admite SensorFault recuperado estable. OTA conserva su
 exclusion con cualquier ciclo, incluidas esperas termicas.
 
 Las respuestas incluyen una copia de biblioteca, sin credenciales. Los buffers
@@ -134,3 +135,21 @@ documentado de run-v2 para firmware <=1.5.5 tambien sigue vigente.
 Pruebas y build de esta entrega se registran en [PRUEBAS](PRUEBAS.md).
 El ESP32 no esta conectado a este Debian. No se envian comandos al bot real ni
 se afirma una prueba de Telegram/hardware a partir del parser o del navegador.
+
+## Reinicio explícito tras recuperación del sensor (1.7.5)
+
+`/reiniciar` reconoce exclusivamente SensorFault recuperado estable y comienza
+un ciclo nuevo: contador cero y primer paso del programa seleccionado. Requiere
+chat privado/remitente autorizado, fecha dentro de ventana y orden no vencida.
+Tres conversiones frescas <83 C, con separación mínima 800 ms y al menos 2 s
+desde la primera, habilitan la orden; no se confía en una lectura antigua.
+
+El aviso de recuperación se genera una vez por enclavamiento/arranque, sin
+iniciar el ciclo ni garantizar entrega. `/estado` informa si está recuperado.
+El reconocimiento general y la sobretemperatura siguen siendo solo locales.
+La reserva OTA cubre reconocimiento, escritura/relectura de Idle y nuevo activo
+antes de permitir calor. Se comprueban revisión de biblioteca, NVS/watchdog y
+el bloqueo OFF→ON de 10 s. El texto literal Reiniciar ciclo se acepta solo fuera
+de un borrador; el comando /reiniciar explícito está disponible durante el asistente.
+La entrega conserva el enclavamiento inmediato; no implementa la propuesta de
+espera automática de 5 s ni recuperación automática de un ciclo.

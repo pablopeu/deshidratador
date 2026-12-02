@@ -589,3 +589,57 @@ conserva espacio, centrado, decimal, WiFi y datos inferiores.
 Galeria y tres SVG actualizados. Se mantiene feature/programas-telegram, sin
 fusion a main. Sin cambios de control, NVS, ayuda ni comportamiento de la vista.
 Pruebas de PC; sin carga al ESP32. Legibilidad fisica pendiente bajo orden explicita.
+
+## Version 1.7.5 — 2026-12-02 — Reiniciar desde Telegram tras fallo de sensor
+
+El usuario aclara que desea reiniciar el ciclo desde Telegram sin ir al equipo,
+una vez recuperado el sensor. /reiniciar reconoce exclusivamente SensorFault
+recuperado estable y comienza de cero, no retoma contador ni paso interrumpidos.
+Mantiene el enclavamiento inmediato; la propuesta de filtrar fallos durante 5 s
+no se implementa en esta entrega. Etapa aislada en feature/programas-telegram.
+
+- [x] Baseline 1.7.4: trece ejecutables C++ y 26 pruebas JavaScript aprobados.
+- [x] `make test`: catorce ejecutables C++ aprobados; las 26 pruebas JavaScript
+      anteriores siguen pasando. Se mantienen migracion/corrupcion/prioridad,
+      control termico, recuperacion, UI y carreras de reserva OTA anteriores.
+- [x] Sensor monitoreado mientras esta enclavado: tres conversiones validas <83 C,
+      separadas al menos 800 ms y durante 2 s, confirman recuperacion. Invalida,
+      vencida o >=83 C reinician la confirmacion. Conversiones rapidas duplicadas
+      no habilitan reinicio. Rollover probado. Tras reboot se requieren muestras nuevas.
+- [x] Aviso de recuperacion una vez por enclavamiento/arranque, sin auto-start,
+      sin repetir por tick ni por cada buena lectura. Perdida/recuperacion posterior
+      dentro del mismo enclavamiento no genera tormenta de avisos.
+- [x] Reinicio manual/programado: conserva ajustes y pasos, contador cero e indice
+      cero; escribe/relee Idle y luego nuevo activo bajo reserva OTA, antes de ON.
+      Se conserva el bloqueo OFF->ON de 10 s y el rechazo de ordenes repetidas.
+- [x] Ambas escrituras verificadas: fallo, parcial, falsa confirmacion con dato
+      anterior y lectura corrupta mantienen OFF con StorageFault. Biblioteca
+      modificada, NVS/watchdog no sanos y OTA rechazan antes de reconocer la falla.
+- [x] >=85 C promueve SensorFault a Overheat, que sigue exigiendo RESET local.
+      Ninguna otra fase/falla admite /reiniciar. Acknowledge y portal siguen fuera
+      de la lista positiva remota; solo se agrega RestartSensorCycle.
+- [x] Parser exacto /reiniciar o Reiniciar ciclo; se conserva autorizacion por
+      chat/remitente int64_t, fecha valida/ventana de 90 s y vencimiento en cola.
+      Texto suelto no se ejecuta dentro de un borrador; /reiniciar explicito si.
+- [x] AddressSanitizer y UndefinedBehaviorSanitizer en test_sensor_restart,
+      sin hallazgos.
+- [x] `make build`: aplicacion OTA **1301312 / 1966080 bytes (66,19%)**;
+      RAM estatica **60888 bytes**, quedan **266792 bytes** antes de asignaciones
+      dinamicas. Toolchain, dos slots y versiones 1.7.5 verificados.
+- [x] Aviso de 93 bytes cabe en Notice de 100. Enum/layout de fases, run-v2 y
+      biblioteca no cambian. Logs de reinicio y recuperacion no dependen de verbose.
+- [x] `make secrets`: archivos/indice, claves locales e historial completo con
+      gitleaks sin hallazgos antes de publicar.
+
+Sin carga al ESP32 ni mensajes de prueba al bot real. El mockup no reproduce
+el nuevo protocolo remoto ni la doble transaccion NVS: se verifican en C++.
+Como en las versiones anteriores, si falla guardar un enclavamiento no se puede
+garantizar conservarlo tras otro reset; no se promete recuperacion de esa falla.
+
+Pendiente bajo orden explicita:
+
+- [ ] Sensor fisico desconectado/recuperado, latencia y aviso Telegram real.
+- [ ] /reiniciar real con usuario autorizado, rechazo de mensajes viejos/ajenos,
+      nueva falla antes de procesar y confirmacion de envio de respuestas.
+- [ ] Reinicio manual/programado en equipo, corte en cada escritura verificada,
+      interaccion con OTA y comprobaciones fisicas anteriores.
