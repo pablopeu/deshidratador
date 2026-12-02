@@ -93,7 +93,7 @@ struct Bench
     }
     SensorRestartResult restart(uint32_t now = 14000)
     {
-        return restartSensorCycle(oven, library, now, hardwareOK,
+        return restartSensorCycle(oven, now, hardwareOK,
             [this]() { return gate.takeControl(); },
             [this]()
             {
@@ -133,8 +133,8 @@ int main()
         bench.recover();
         const auto steps = bench.oven.program;
         assert(bench.restart() == SensorRestartResult::Started);
-        assert(bench.saves.size() == 2 && bench.saves[0] == Phase::Idle && active(bench.saves[1]));
-        assert(bench.oven.elapsedMs == 0 && bench.oven.program.index == 0);
+        assert(bench.saves.size() == 1 && bench.saves[0] == Phase::Running);
+        assert(bench.oven.elapsedMs == 123000 && bench.oven.program.index == (combined ? 2u : 0u));
         assert(!bench.oven.relay && !bench.physical && !bench.gate.takeOta());
         assert(!memcmp(steps.steps, bench.oven.program.steps, sizeof(steps.steps)));
         RunRecord restored;
@@ -150,9 +150,9 @@ int main()
         bench.sample(21000);
         assert(bench.oven.relay);
     }
-    puts("PASS explicit restart persists Idle then new cycle, resets time/step, preserves recipes, excludes OTA and keeps ten-second lockout");
+    puts("PASS explicit resume preserves time/step/frozen recipe, saves before GPIO, excludes OTA and keeps ten-second lockout");
 
-    for (unsigned stage : {2u, 3u})
+    for (unsigned stage : {2u})
         for (int failure : {1, 2, 3, 4})
         {
             Bench bench;
@@ -162,7 +162,7 @@ int main()
             assert(bench.restart() == SensorRestartResult::StorageFailed);
             assert(bench.oven.phase == Phase::StorageFault && !bench.oven.relay && !bench.physical);
         }
-    puts("PASS both verified saves fail OFF on failed/partial/stale/corrupt readback writes");
+    puts("PASS verified resume save fails OFF on failed/partial/stale/corrupt readback writes");
 
     Bench ota;
     ota.recover();
@@ -176,9 +176,10 @@ int main()
     Bench changed(true);
     changed.recover();
     ++changed.library.revision;
-    assert(changed.restart() == SensorRestartResult::ProgramChanged);
-    assert(changed.oven.phase == Phase::SensorFault && changed.saves.empty());
-    puts("PASS OTA, unhealthy hardware and changed library reject before clearing the fault or writing");
+    changed.library.slots[0].temp = 30;
+    assert(changed.restart() == SensorRestartResult::Started);
+    assert(changed.oven.program.steps[2].temp == 80 && changed.oven.program.index == 2);
+    puts("PASS OTA and unhealthy hardware reject; edited library cannot alter the suspended frozen cycle");
 
     for (float bad : {83.0f, 84.9f, -127.0f, std::numeric_limits<float>::quiet_NaN()})
     {
@@ -205,6 +206,57 @@ int main()
     assert(!stale.oven.sensorRestartReady(18000));
     puts("PASS fresh/stable/below-83 requirement; any 85 C promotes overheat and prevents remote restart");
 
+    Bench seven;
+    seven.oven.elapsedMs = 7u * 3600000u;
+    seven.recover();
+    assert(seven.restart() == SensorRestartResult::Started);
+    assert(seven.oven.elapsedMs == 7u * 3600000u);
+    assert(seven.oven.duration() - seven.oven.elapsedMs == 3600000u);
+    seven.sample(15000);
+    assert(seven.oven.elapsedMs == 7u * 3600000u + 1000);
+    seven.sample(15001, NAN);
+    assert(seven.oven.suspendedPhase == Phase::Running);
+    seven.oven.acknowledge(15001); // Sensor invalido: no se reconoce.
+    assert(seven.oven.suspendedPhase == Phase::Running);
+
+    Bench preheat(true);
+    preheat.oven.suspendedPhase = Phase::Preheat;
+    preheat.oven.elapsedMs = 0;
+    preheat.oven.program.wait = 2; // Enfriamiento pasivo: conservar direccion.
+    preheat.sample(12000, 82);
+    preheat.sample(13000, 82);
+    preheat.sample(14000, 82);
+    assert(preheat.restart() == SensorRestartResult::Started);
+    assert(preheat.oven.phase == Phase::Preheat && preheat.oven.elapsedMs == 0);
+    assert(preheat.oven.program.wait == 2 && !preheat.oven.relay);
+    preheat.sample(15000, 80);
+    assert(preheat.oven.phase == Phase::Running && preheat.oven.elapsedMs == 0);
+
+    Bench shortened;
+    shortened.oven.elapsedMs = 7u * 3600000u;
+    shortened.recover();
+    assert(shortened.oven.setHours(6, 14000));
+    assert(shortened.restart() == SensorRestartResult::Started);
+    assert(shortened.oven.phase == Phase::Done && !shortened.oven.relay);
+    assert(shortened.oven.elapsedMs == 7u * 3600000u);
+
+    Bench heating;
+    heating.oven.suspendedPhase = Phase::Preheat;
+    heating.oven.elapsedMs = 0;
+    heating.recover();
+    assert(heating.restart() == SensorRestartResult::Started);
+    assert(heating.oven.phase == Phase::Preheat && heating.oven.elapsedMs == 0);
+
+    Bench unknown;
+    unknown.oven.suspendedPhase = Phase::Idle;
+    unknown.recover();
+    assert(unknown.restart() == SensorRestartResult::NoSuspendedCycle && unknown.saves.empty());
+    assert(unknown.oven.phase == Phase::SensorFault);
+    assert(unknown.oven.acknowledge(14000));
+    assert(unknown.oven.suspendedPhase == Phase::Idle);
+    assert(unknown.oven.start(14000) && unknown.oven.elapsedMs == 0);
+    puts("PASS seven of eight hours resumes with one remaining; preheat cooling direction survives; unknown origin never guessed and explicit Start stays new");
+
     Oven rollover;
     rollover.begin(0xfffff000u);
     rollover.sample(NAN, 0xfffff000u);
@@ -218,6 +270,7 @@ int main()
     assert(!fast.sensorRestartReady(2001));
     assert(remoteActionAllowed(Action::RestartSensorCycle));
     assert(!remoteActionAllowed(Action::Acknowledge) && !remoteActionAllowed(Action::PortalOn));
+    assert(telegramSensorRestart("/reanudar") && telegramSensorRestart("Reanudar ciclo"));
     assert(telegramSensorRestart("/reiniciar") && telegramSensorRestart("Reiniciar ciclo"));
     assert(!telegramSensorRestart("/reset") && !telegramSensorRestart("/reiniciar ahora"));
     assert(!telegramSensorRestart(nullptr));
@@ -227,13 +280,15 @@ int main()
     Bench saved;
     saved.recover();
     Oven restored;
-    restored.restore(saved.oven.record(0), 0);
+    restoreRun(restored, runRecord(saved.oven, 0), 0);
     assert(restored.phase == Phase::SensorFault && !restored.sensorRestartReady(0));
     restored.sample(40, 1000);
     restored.sample(40, 2000);
     assert(!restored.sensorRestartReady(2000));
     restored.sample(40, 3000);
     assert(restored.sensorRestartReady(3000));
+    assert(restored.resumeSensorCycle(3000) && restored.elapsedMs == 123000);
+    assert(restored.phase == Phase::Running && restored.suspendedPhase == Phase::Idle);
     for (Phase phase : {Phase::Idle, Phase::Preheat, Phase::Running, Phase::Done,
                         Phase::Overheat, Phase::StorageFault, Phase::SystemFault})
     {

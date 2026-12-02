@@ -74,8 +74,9 @@ String report(const Snapshot& s)
     }
     if (s.phase == Phase::SensorFault)
         result += s.sensorRestartReady
-                      ? "\nSensor recuperado. /reiniciar reconoce la falla e inicia de cero."
-                      : "\nSensor en observacion. /reiniciar requiere 3 lecturas estables <83 C.";
+                      ? "\nSensor recuperado. /reanudar conserva tiempo y paso del ciclo interrumpido."
+                      : s.sensorRecovered ? "\nSensor recuperado, sin ciclo guardado para retomar. RESET local deja parado."
+                                          : "\nSensor en observacion. /reanudar requiere 3 lecturas estables <83 C.";
     else if (s.phase == Phase::Overheat)
         result += "\nSobretemperatura enclavada: RESET exclusivamente local.";
     return result;
@@ -641,7 +642,7 @@ void task(void*)
                             else if (text == "Detener" || text == "/detener")
                                 c.action = Action::Stop;
                             else if (telegramSensorRestart(text.c_str()) &&
-                                     (text == "/reiniciar" || !programDialog.active()))
+                                     (text == "/reanudar" || text == "/reiniciar" || !programDialog.active()))
                                 c.action = Action::RestartSensorCycle;
                             else if (text == "Temp +1" || text == "Temp -1")
                             {
@@ -721,8 +722,8 @@ void task(void*)
                                             "/nombre P01 FRUTAS; /usar P01; /manual; /borrar P01; "
                                             "/cancelar. Guardar no inicia. Nombres ASCII de hasta "
                                             "8 caracteres. "
-                                            "/start muestra el teclado. /reiniciar reconoce una "
-                                            "falla de sensor recuperado e inicia desde cero. "
+                                            "/start muestra el teclado. /reanudar retoma el ciclo "
+                                            "interrumpido por sensor, conservando tiempo y paso. "
                                             "Sobretemperatura: RESET local.");
                                 }
                             }
@@ -741,7 +742,7 @@ void task(void*)
                                     {
                                         programDialog.reset();
                                         programKeys = RecipeKeys::Main;
-                                        out = "Ciclo reiniciado desde cero.\n" + out;
+                                        out = "Ciclo reanudado: conserva tiempo y paso.\n" + out;
                                     }
                                     Serial.printf("[TG CMD] accion=%d aceptada=%d\n", (int)c.action,
                                                   r.ok);

@@ -4,7 +4,8 @@
 
 inline bool telegramSensorRestart(const char* text)
 {
-    return text && (!strcmp(text, "/reiniciar") || !strcmp(text, "Reiniciar ciclo"));
+    return text && (!strcmp(text, "/reanudar") || !strcmp(text, "/reiniciar") ||
+                    !strcmp(text, "Reanudar ciclo") || !strcmp(text, "Reiniciar ciclo"));
 }
 
 // La autorizacion nunca depende de un nombre de usuario editable.

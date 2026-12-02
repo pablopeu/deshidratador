@@ -108,6 +108,7 @@ class Oven
     bool recovering = false;
     ProgramRun program;
     bool stepPending = false;
+    Phase suspendedPhase = Phase::Idle;
     unsigned sensorStableReadings = 0;
     uint32_t sensorStableSince = 0, sensorStableLast = 0;
     void begin(uint32_t now)
@@ -131,6 +132,7 @@ class Oven
         temp = r.temp;
         hours = r.hours;
         phase = (Phase)r.phase;
+        suspendedPhase = Phase::Idle;
         sensorStableReadings = 0;
         elapsedMs = r.elapsedMs;
         recovering = active(phase);
@@ -164,6 +166,8 @@ class Oven
             phase = p;
             dirty = true;
         }
+        if (p != Phase::SensorFault)
+            suspendedPhase = Phase::Idle;
         if (!active(p))
         {
             demand = false;
@@ -176,7 +180,11 @@ class Oven
     {
         if (!fault(phase) || p == Phase::StorageFault || p == Phase::SystemFault ||
             (p == Phase::Overheat && phase == Phase::SensorFault))
+        {
+            if (p == Phase::SensorFault && active(phase))
+                suspendedPhase = phase;
             change(p, now);
+        }
     }
 
     // Una lectura antigua no habilita calor aunque el ultimo valor numerico sea plausible.
@@ -412,6 +420,21 @@ class Oven
         return phase == Phase::SensorFault && fresh(now) && actual < cfg::HIGH_LIMIT - 2 &&
                sensorStableReadings >= cfg::SENSOR_RECOVERY_READINGS &&
                now - sensorStableSince >= cfg::SENSOR_RECOVERY_MS;
+    }
+
+    // Retomar un ciclo interrumpido; no es un nuevo Start y no reinicia pasos ni contador.
+    bool resumeSensorCycle(uint32_t now)
+    {
+        if (!sensorRestartReady(now) || !active(suspendedPhase))
+            return false;
+        const Phase previous = suspendedPhase;
+        lastTick = now;
+        recovering = false;
+        demand = actual < temp;
+        output(false, now);
+        change(previous, now);
+        tick(now);  // dt=0: no contar espera, fallo ni arranque.
+        return true;
     }
 
     bool setTemp(int n, uint32_t now)

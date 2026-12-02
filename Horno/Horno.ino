@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v1.7.5
+// Horno de deshidratacion ESP32 - v1.7.6
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -100,7 +100,8 @@ Snapshot snapshot()
     if (oven.program.combined())
         memcpy(state.programName, library.programs[oven.program.selected].name,
                sizeof(state.programName));
-    state.sensorRestartReady = oven.sensorRestartReady(millis());
+    state.sensorRecovered = oven.sensorRestartReady(millis());
+    state.sensorRestartReady = state.sensorRecovered && active(oven.suspendedPhase);
     return state;
 }
 
@@ -213,8 +214,9 @@ void reconcile(uint32_t now)
     }
     if (sensorRecoveryNotice.poll(oven, now))
     {
-        const char* b = "Sensor recuperado. Si sigue bloqueado por sensor, "
-                        "/reiniciar inicia de cero. No arranca solo.";
+        const char* b = active(oven.suspendedPhase)
+                            ? "Sensor recuperado. /reanudar retoma tiempo y paso guardados. No arranca solo."
+                            : "Sensor recuperado, sin ciclo guardado para retomar. RESET local deja parado.";
         networkNotice(b);
         Serial.println(b);
     }
@@ -311,14 +313,14 @@ bool execute(Action a, int v, const LocalCommand* local = nullptr)
         case Action::RestartSensorCycle:
         {
             const auto result = restartSensorCycle(
-                oven, library, now, storageOK && watchdogOK,
+                oven, now, storageOK && watchdogOK,
                 []() { return networkReserveStart(); }, [now]() { return persist(now); });
             ok = result == SensorRestartResult::Started;
-            commandReject = result == SensorRestartResult::ProgramChanged ? RejectReason::Changed
+            commandReject = result == SensorRestartResult::NoSuspendedCycle ? RejectReason::NoSuspendedCycle
                             : result == SensorRestartResult::StorageFailed ? RejectReason::Storage
                             : result == SensorRestartResult::Interlocked ? RejectReason::Unavailable
                                                                        : RejectReason::SensorNotReady;
-            Serial.printf("[REINICIAR CICLO] resultado=%d aceptado=%d\n", (int)result, ok);
+            Serial.printf("[REANUDAR CICLO] resultado=%d aceptado=%d\n", (int)result, ok);
             break;
         }
         case Action::Temp:

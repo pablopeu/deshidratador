@@ -59,7 +59,8 @@ enum class RejectReason : uint8_t
     NeedSlot,
     StepLimit,
     EmptyProgram,
-    SensorNotReady
+    SensorNotReady,
+    NoSuspendedCycle
 };
 inline const char* rejectText(RejectReason reason)
 {
@@ -87,6 +88,8 @@ inline const char* rejectText(RejectReason reason)
             return "Agregue un paso";
         case RejectReason::SensorNotReady:
             return "Sensor no recuperado";
+        case RejectReason::NoSuspendedCycle:
+            return "Sin ciclo a retomar";
         default:
             return "No disponible";
     }
@@ -115,6 +118,7 @@ struct Snapshot
     ProgramRun program{};
     char programName[PROGRAM_NAME_LENGTH + 1]{};
     bool sensorRestartReady = false;
+    bool sensorRecovered = false;
 };
 // Respuesta de la tarea de control al bot, con estado actualizado.
 struct Reply
