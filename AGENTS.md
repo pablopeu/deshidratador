@@ -35,10 +35,11 @@ carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardwa
   Tiempo y version corta alineada a la derecha fila 3; Ayuda izquierda y Volver
   derecha (cols 12..19) en fila 4. Tiempo conserva cursor subrayado y texto completo.
   Vista de lectura durante Preheat/Running tras 30 s sin actividad local: temperatura
-  real con un decimal en dos filas, datos restantes abajo. Primer evento completo
+  real con un decimal y C de igual altura en dos filas, sin circulo ni C pequena;
+  datos restantes abajo. Primer evento completo
   del encoder solo vuelve a principal conservando foco, sin acciones. Idle/Done,
   fallas, lectura invalida y OTA recuperan principal; no tapa menus ni borradores.
-  LargeTemperature.h: segmentos propios CGRAM 2..7, inicializados una vez; no usar 0
+  LargeTemperature.h: cinco segmentos propios CGRAM 2..6, inicializados una vez; no usar 0
   ni redefinir WiFi en 1. Mismo refresco diferencial, sin cambios de control/NVS.
   Principal adoptada: Real/tiempo a la izquierda y Obj/Dur a la derecha; sin Est.
   PRG lista solo programas guardados con nombre y horas; revision con Elegir Pxx,

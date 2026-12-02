@@ -4,9 +4,9 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-**Esta guía describe la versión 1.7.2, en la rama `feature/programas-telegram`.** Podés ver la versión instalada entrando
+**Esta guía describe la versión 1.7.3, en la rama `feature/programas-telegram`.** Podés ver la versión instalada entrando
 en **CFG**, a la derecha de la tercera fila. Las fuentes están en la
-[release v1.7.2](https://github.com/pablopeu/deshidratador/releases/tag/v1.7.2).
+[release v1.7.3](https://github.com/pablopeu/deshidratador/releases/tag/v1.7.3).
 
 Los mockups de LCD que siguen muestran las mismas cuatro filas y veinte columnas
 que dibuja el firmware. Son ejemplos de interfaz, con datos ilustrativos.
@@ -67,7 +67,8 @@ En el ejemplo de arriba, el equipo está parado y se preparó un ciclo manual de
 ### Temperatura grande tras 30 segundos
 
 Durante precalentamiento o marcha, tras **30 segundos sin tocar el encoder**,
-la temperatura real ocupa las dos primeras filas con dígitos grandes y un decimal.
+la temperatura real ocupa las dos primeras filas con dígitos grandes y un decimal,
+acompañados por una **C del mismo tamaño**, sin símbolo de grados ni C pequeña.
 La vista también funciona mientras el relé descansa dentro de su ciclo normal.
 
 ![Vista de lectura con temperatura grande](docs/imagenes/lectura-manual.svg)
@@ -568,7 +569,7 @@ Las instrucciones para iniciarlo están al final, en
 
 | Duda | Explicación |
 | --- | --- |
-| No veo PRG o Biblioteca. | Revisá la versión en CFG. Esta guía describe 1.7.2; el firmware anterior tiene otros menús. |
+| No veo PRG o Biblioteca. | Revisá la versión en CFG. Esta guía describe 1.7.3; el firmware anterior tiene otros menús. |
 | El contador está en cero, aunque ya inicié. | Todavía puede estar esperando alcanzar la temperatura del primer paso. Las horas cuentan después. |
 | El tiempo total no coincide con las 11 h del ejemplo. | Las 11 h son solo mantenimiento; faltan las esperas para subir o bajar la temperatura. |
 | Guardé P01: ¿cómo lo uso? | Entrá a PRG > P01 > Elegir P01. El pie muestra P01 PARADO; INICIO comienza el ciclo. PRG pasa a P01 mientras corre. |
@@ -585,13 +586,13 @@ Las instrucciones para iniciarlo están al final, en
 ## Notas técnicas
 
 A partir de acá se conserva la referencia de instalación, compilación, carga,
-persistencia e historial. La versión 1.7.2 incluye Telegram y nombres en
+persistencia e historial. La versión 1.7.3 incluye Telegram y nombres en
 `feature/programas-telegram`, desde `main` 1.6.1. Se mantiene esta etapa aislada
 hasta una nueva orden de fusión. Las fuentes de cada entrega quedan fijadas en su tag.
 
 ### Herramienta de práctica local
 
-En una copia de `feature/programas-telegram` o del tag `v1.7.2`, con Python 3 disponible:
+En una copia de `feature/programas-telegram` o del tag `v1.7.3`, con Python 3 disponible:
 
 ```sh
 make mockup
@@ -612,9 +613,9 @@ por resistencia y ventilador. Un solo firmware, temperatura 20-80 °C y duracion
 Incluye diez subprogramas A-J y diez programas P01-P10 de hasta veinte pasos.
 Proyecto personal actualmente en banco, sin horno conectado hasta que el usuario
 valide el firmware. Conserva el control local, Telegram y ArduinoOTA. Reglas de mantenimiento y pinout en
-[AGENTS.md](https://github.com/pablopeu/deshidratador/blob/v1.7.2/AGENTS.md); resultados y banco pendiente en [PRUEBAS](https://github.com/pablopeu/deshidratador/blob/v1.7.2/docs/PRUEBAS.md).
+[AGENTS.md](https://github.com/pablopeu/deshidratador/blob/v1.7.3/AGENTS.md); resultados y banco pendiente en [PRUEBAS](https://github.com/pablopeu/deshidratador/blob/v1.7.3/docs/PRUEBAS.md).
 
-Version 1.7.2 añade temperatura grande tras 30 s y regreso con el primer gesto; conserva principal de dos columnas, PRG y selector directo. En `feature/programas-telegram` se conserva: [asistente Telegram, nombres y migración](docs/TELEGRAM_PROGRAMAS.md).
+Version 1.7.3 añade temperatura grande tras 30 s y regreso con el primer gesto; conserva principal de dos columnas, PRG y selector directo. En `feature/programas-telegram` se conserva: [asistente Telegram, nombres y migración](docs/TELEGRAM_PROGRAMAS.md).
 Los programas combinados se incorporaron en 1.6.0: [diseño de subprogramas y ciclos](https://github.com/pablopeu/deshidratador/blob/feature/programas-telegram/docs/PLAN_PROGRAMAS.md)
 y [mockup de LCD/encoder para navegador](https://github.com/pablopeu/deshidratador/blob/feature/programas-telegram/mockup/README.md). `make mockup` muestra
 su URL en la red local, sin compilar ni comunicarse con el ESP32.
@@ -803,7 +804,7 @@ de Telegram y nombres está aislada en feature/programas-telegram.
 ```sh
 git clone https://github.com/pablopeu/deshidratador.git
 cd deshidratador
-git switch --detach v1.7.2
+git switch --detach v1.7.3
 make setup
 # Traer por un canal privado el Horno/Secrets.h vigente; no publicarlo.
 chmod 600 Horno/Secrets.h
@@ -814,13 +815,13 @@ make build
 Secrets.h no esta en GitHub ni en los archivos de fuentes de la release. Si se
 parte de Secrets.example.h, completar las claves AP/OTA vigentes; vacias no
 compilan. Token/chat y credenciales WiFi permanecen en la NVS del ESP32, no se
-solicitan otra vez. Este Debian no tiene ESP32 conectado; la entrega 1.7.2 no
+solicitan otra vez. Este Debian no tiene ESP32 conectado; la entrega 1.7.3 no
 incluye carga ni validacion fisica. Las instrucciones de carga siguen requiriendo
 una orden explicita y puerto correcto.
 
 ### Historial y publicacion
 
-[Notas historicas](https://github.com/pablopeu/deshidratador/blob/v1.7.2/docs/HISTORIA.md) archivadas, saneadas y potencialmente obsoletas.
+[Notas historicas](https://github.com/pablopeu/deshidratador/blob/v1.7.3/docs/HISTORIA.md) archivadas, saneadas y potencialmente obsoletas.
 Tag v1.4.8 preserva la logica original; se extrajeron claves antes del primer commit y
 se elimino su impresion serie. ZIP original verificado y prompt quedan solo locales.
 Tag v1.5.0 identifica la primera migracion. La revision 1.5.1 permite recuperar

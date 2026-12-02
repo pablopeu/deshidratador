@@ -539,3 +539,33 @@ Pendiente en el equipo, bajo orden explicita:
 - [ ] Confirmar legibilidad real de los segmentos, decimal/signo y salto entre
       filas, junto al icono WiFi; comprobar el despertar con el encoder fisico.
 - [ ] Repetir las pruebas fisicas de control, NVS, Telegram, red y OTA pendientes.
+
+## Version 1.7.3 — 2026-12-02 — Unidad C grande
+
+Por pedido del usuario, la C de la vista de lectura ocupa dos filas y el mismo
+ancho de tres columnas que un digito. Se retiran circulo de grados y C pequena.
+El decimal se aproxima a sus digitos para centrar el conjunto y conservar el
+rango completo dentro de veinte columnas. Etapa aislada en feature/programas-telegram.
+
+- [x] Antes de modificar: trece ejecutables C++ y 26 pruebas JavaScript de 1.7.2.
+- [x] `make test` completo: trece ejecutables aprobados; `node --test
+      tests/mockup.test.cjs tests/help-editor.test.cjs tests/reading-view.test.cjs`:
+      26 pruebas aprobadas. La C coincide en ambas filas, sin caracter C normal
+      ni patron de grados; -55.0 y 125.0 entran sin truncar y filas inferiores intactas.
+- [x] Cinco patrones CGRAM 2–6; la C reutiliza tres de ellos. WiFi sigue en 1,
+      solo inicializado una vez; no se carga CGRAM 7. Tabla C y segmentos iguales
+      en mockup y firmware.
+- [x] AddressSanitizer/UndefinedBehaviorSanitizer en test_large_temperature,
+      sin hallazgos.
+- [x] Chrome headless contra la galeria LAN: C de dos filas y ausencia de circulo
+      y C pequena; despertar conserva principal. Los cuatro ejemplos entran a
+      320 px sin desborde ni errores JavaScript. Mockups SVG actualizados.
+- [x] `make build` con lock/particiones: aplicacion OTA
+      **1299888 / 1966080 bytes (66,12%)**; RAM estatica **60888 bytes**, quedan
+      **266792 bytes** antes de asignaciones dinamicas. Versiones sincronizadas a 1.7.3.
+- [x] `make secrets`: archivos/indice, claves locales conocidas e historial completo
+      con gitleaks sin hallazgos antes de publicar.
+
+Galeria levantada en `http://192.168.68.117:8136/lectura.html`. No cambia el texto
+de ayuda, control, contador, timeout/despertar ni NVS. Pruebas de PC, sin carga
+al ESP32. Pendiente, bajo orden explicita: legibilidad del conjunto y C en LCD fisico.

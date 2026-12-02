@@ -78,7 +78,7 @@ El mockup también permite comprobar la falla a 85 °C y su RESET local bajo 83 
 El guardado usa localStorage en este navegador y este origen (IP/puerto), con
 la clave `horno.ui.programas.v1`. Otro navegador o una URL distinta tienen su
 propia memoria. Las pantallas de WiFi y reloj son simuladas; CFG abre el menú
-de configuración con la nueva fila Ayuda/Volver. La version visible 1.7.2 corresponde
+de configuración con la nueva fila Ayuda/Volver. La version visible 1.7.3 corresponde
 a la entrega del firmware.
 
 La UI está escrita en JavaScript para explorar el diseño sin compilar. No ejecuta
@@ -213,3 +213,12 @@ una tipografía del navegador. CGRAM 1 queda reservado al WiFi del usuario.
 `node --test tests/mockup.test.cjs tests/help-editor.test.cjs tests/reading-view.test.cjs`
 aprueba 26 pruebas: las 21 anteriores y cinco sobre vista, despertar, prioridades,
 datos visibles y fidelidad de los segmentos. La ayuda de texto no cambia en 1.7.2.
+
+## C grande (1.7.3)
+
+La unidad C ocupa las mismas dos filas que los números. Se retiran el símbolo
+de grados y la C pequeña; el conjunto se centra en las veinte columnas.
+El decimal queda junto a sus dígitos para que también -55.0 C y 125.0 C entren
+completos. Se usan cinco patrones CGRAM 2–6; la C reutiliza los segmentos y
+CGRAM 1 sigue reservado a WiFi. La galería lectura.html y el simulador muestran
+exactamente esta disposición. El texto de ayuda no cambia.
