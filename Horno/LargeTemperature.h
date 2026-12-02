@@ -15,8 +15,7 @@ constexpr uint8_t GLYPHS[][8] = {
     {31, 31, 0, 0, 0, 0, 0, 0},        // 3: barra superior
     {0, 0, 0, 0, 0, 0, 31, 31},        // 4: barra inferior
     {31, 31, 0, 0, 0, 0, 31, 31},      // 5: superior y media
-    {0, 0, 0, 0, 0, 0, 6, 6},          // 6: punto decimal
-    {6, 9, 9, 6, 0, 0, 0, 0}           // 7: grados
+    {0, 0, 0, 0, 0, 0, 6, 6}           // 6: punto decimal
 };
 constexpr uint8_t DIGITS[10][6] = {
     {2, 3, 2, 2, 4, 2},
@@ -30,6 +29,7 @@ constexpr uint8_t DIGITS[10][6] = {
     {2, 5, 2, 2, 4, 2},
     {2, 5, 2, 4, 4, 2}
 };
+constexpr uint8_t CELSIUS[6] = {2, 3, 3, 2, 4, 4};
 
 // Solo dibuja las dos primeras filas. Devuelve false sin escribir ante dato invalido.
 inline bool draw(float actual, char (&rows)[4][21])
@@ -38,20 +38,26 @@ inline bool draw(float actual, char (&rows)[4][21])
         return false;
     char text[12];
     snprintf(text, sizeof(text), "%.1f", actual);
-    int width = -1;
+    int width = 4;  // Separacion y C de tres columnas, tambien de dos filas.
     for (const char* c = text; *c; ++c)
-        width += (*c == '.' ? 1 : 3) + 1;
-    if (width > 17)
+    {
+        if (c != text && *c != '.' && c[-1] != '.')
+            ++width;
+        width += *c == '.' ? 1 : 3;
+    }
+    if (width > 20)
         return false;
     memset(rows[0], ' ', 20);
     memset(rows[1], ' ', 20);
-    int col = (17 - width) / 2;
+    int col = (20 - width) / 2;
     for (const char* c = text; *c; ++c)
     {
+        if (c != text && *c != '.' && c[-1] != '.')
+            ++col;
         if (*c == '.')
         {
             rows[1][col] = 6;
-            col += 2;
+            ++col;
         }
         else
         {
@@ -60,11 +66,15 @@ inline bool draw(float actual, char (&rows)[4][21])
                 rows[0][col + i] = *c == '-' ? 4 : DIGITS[*c - '0'][i];
                 rows[1][col + i] = *c == '-' ? ' ' : DIGITS[*c - '0'][i + 3];
             }
-            col += 4;
+            col += 3;
         }
     }
-    rows[0][18] = 7;
-    rows[0][19] = 'C';
+    ++col;
+    for (int i = 0; i < 3; ++i)
+    {
+        rows[0][col + i] = CELSIUS[i];
+        rows[1][col + i] = CELSIUS[i + 3];
+    }
     return true;
 }
 }  // namespace largeTemperature

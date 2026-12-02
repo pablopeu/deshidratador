@@ -14,7 +14,14 @@ int main()
                         55.5f, 66.6f, 77.7f, 88.8f, 99.9f, 125.0f})
     {
         assert(largeTemperature::draw(value, rows));
-        assert(rows[0][18] == 7 && rows[0][19] == 'C');
+        int right = 19;
+        while (rows[0][right] == ' ')
+            --right;
+        for (int i = 0; i < 3; ++i)
+        {
+            assert(rows[0][right - 2 + i] == largeTemperature::CELSIUS[i]);
+            assert(rows[1][right - 2 + i] == largeTemperature::CELSIUS[i + 3]);
+        }
         int dots = 0;
         for (int r = 0; r < 2; ++r)
         {
@@ -22,7 +29,7 @@ int main()
             for (int col = 0; col < 20; ++col)
             {
                 const auto c = (uint8_t)rows[r][col];
-                assert(c == ' ' || c == 'C' || (c >= 2 && c <= 7));
+                assert(c == ' ' || (c >= 2 && c <= 6));
                 dots += c == 6;
             }
         }

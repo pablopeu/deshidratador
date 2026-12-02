@@ -34,7 +34,11 @@ unsigned networkOTAProgress()
 
 bool large()
 {
-    return LiquidCrystal_I2C::cells[0][18] == 7 && LiquidCrystal_I2C::cells[0][19] == 'C';
+    for (int row = 0; row < 2; ++row)
+        for (char c : LiquidCrystal_I2C::cells[row])
+            if (c >= 2 && c <= 6)
+                return true;
+    return false;
 }
 void draw(Display& display, const Snapshot& s, uint32_t now)
 {
@@ -74,8 +78,9 @@ int main()
     assert(large() && LiquidCrystal_I2C::writes > writes);
     assert(!memcmp(wifi, LiquidCrystal_I2C::glyphs[1], sizeof(wifi)));
     assert(LiquidCrystal_I2C::createCalls[0] == 0);
-    for (int i = 1; i < 8; ++i)
+    for (int i = 1; i < 7; ++i)
         assert(LiquidCrystal_I2C::createCalls[i] == 1);
+    assert(LiquidCrystal_I2C::createCalls[7] == 0);
     noCommand(view);
     puts("PASS reading view starts at 30 seconds, updates real temperature differentially and preserves WiFi/counter");
 
