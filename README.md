@@ -4,9 +4,9 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-**Esta guía describe la versión 1.7.6, en la rama `feature/programas-telegram`.** Podés ver la versión instalada entrando
+**Esta guía describe la versión 1.7.7, en la rama `feature/programas-telegram`.** Podés ver la versión instalada entrando
 en **CFG**, a la derecha de la tercera fila. Las fuentes están en la
-[release v1.7.6](https://github.com/pablopeu/deshidratador/releases/tag/v1.7.6).
+[release v1.7.7](https://github.com/pablopeu/deshidratador/releases/tag/v1.7.7).
 
 Los mockups de LCD que siguen muestran las mismas cuatro filas y veinte columnas
 que dibuja el firmware. Son ejemplos de interfaz, con datos ilustrativos.
@@ -414,6 +414,13 @@ sí se migran conservando fase, contador y pasos. No se pueden recuperar horas
 que una orden anterior ya haya borrado al empezar de cero.
 
 El RESET local reconoce y deja parado. `/iniciar` inicia un ciclo nuevo desde cero.
+Si Telegram responde **Sin ciclo a retomar**, `/reanudar` no puede iniciar:
+pulsá **RESET** en la pantalla del equipo y confirmá. Cuando quede PARADO,
+`/iniciar` permite empezar un ciclo nuevo con los ajustes seleccionados.
+**No existe `/reset` por Telegram** en esta versión. `00:00` no demuestra que
+hubiera un ciclo activo; tampoco permite deducir la fase que falta.
+La ayuda del bot se consulta con **Ayuda**, `/ayuda` o `/help`, incluso durante
+un borrador. No hace falta esperar una consulta de estado para leerla.
 La ventana automática de cinco segundos comentada como propuesta no forma parte
 de esta entrega: se conserva el corte y enclavamiento inmediato ante falla de sensor.
 
@@ -436,7 +443,7 @@ privado autorizado en la configuración.
 | **Temp +1 / Temp -1** | Sube o baja un grado en manual. |
 | **Horas +1 / Horas -1** | Sube o baja una hora en manual. |
 | **Subprogramas** / **Programas** | Abren el asistente para consultar y configurar recetas. |
-| **Ayuda** | Muestra los comandos disponibles. |
+| **Ayuda**, `/ayuda` o `/help` | Muestra comandos y cómo salir de RESET SENSOR, sin cerrar el borrador. |
 
 En modo programado, /temp y /time se rechazan para conservar los pasos
 elegidos. Las letras, secuencias y selección se pueden preparar con la perilla
@@ -603,7 +610,7 @@ Las instrucciones para iniciarlo están al final, en
 
 | Duda | Explicación |
 | --- | --- |
-| No veo PRG o Biblioteca. | Revisá la versión en CFG. Esta guía describe 1.7.6; el firmware anterior tiene otros menús. |
+| No veo PRG o Biblioteca. | Revisá la versión en CFG. Esta guía describe 1.7.7; el firmware anterior tiene otros menús. |
 | El contador está en cero, aunque ya inicié. | Todavía puede estar esperando alcanzar la temperatura del primer paso. Las horas cuentan después. |
 | El tiempo total no coincide con las 11 h del ejemplo. | Las 11 h son solo mantenimiento; faltan las esperas para subir o bajar la temperatura. |
 | Guardé P01: ¿cómo lo uso? | Entrá a PRG > P01 > Elegir P01. El pie muestra P01 PARADO; INICIO comienza el ciclo. PRG pasa a P01 mientras corre. |
@@ -620,13 +627,13 @@ Las instrucciones para iniciarlo están al final, en
 ## Notas técnicas
 
 A partir de acá se conserva la referencia de instalación, compilación, carga,
-persistencia e historial. La versión 1.7.6 incluye Telegram y nombres en
+persistencia e historial. La versión 1.7.7 incluye Telegram y nombres en
 `feature/programas-telegram`, desde `main` 1.6.1. Se mantiene esta etapa aislada
 hasta una nueva orden de fusión. Las fuentes de cada entrega quedan fijadas en su tag.
 
 ### Herramienta de práctica local
 
-En una copia de `feature/programas-telegram` o del tag `v1.7.6`, con Python 3 disponible:
+En una copia de `feature/programas-telegram` o del tag `v1.7.7`, con Python 3 disponible:
 
 ```sh
 make mockup
@@ -647,9 +654,9 @@ por resistencia y ventilador. Un solo firmware, temperatura 20-80 °C y duracion
 Incluye diez subprogramas A-J y diez programas P01-P10 de hasta veinte pasos.
 Proyecto personal actualmente en banco, sin horno conectado hasta que el usuario
 valide el firmware. Conserva el control local, Telegram y ArduinoOTA. Reglas de mantenimiento y pinout en
-[AGENTS.md](https://github.com/pablopeu/deshidratador/blob/v1.7.6/AGENTS.md); resultados y banco pendiente en [PRUEBAS](https://github.com/pablopeu/deshidratador/blob/v1.7.6/docs/PRUEBAS.md).
+[AGENTS.md](https://github.com/pablopeu/deshidratador/blob/v1.7.7/AGENTS.md); resultados y banco pendiente en [PRUEBAS](https://github.com/pablopeu/deshidratador/blob/v1.7.7/docs/PRUEBAS.md).
 
-Version 1.7.6 corrige la recuperación: /reanudar (alias /reiniciar) conserva fase, contador y paso tras SensorFault; conserva temperatura grande tras 30 s y regreso con el primer gesto; conserva principal de dos columnas, PRG y selector directo. En `feature/programas-telegram` se conserva: [asistente Telegram, nombres y migración](docs/TELEGRAM_PROGRAMAS.md).
+Version 1.7.7 aclara la ayuda Telegram y el rechazo Sin ciclo a retomar, sin cambiar control ni persistencia. Desde 1.7.6, /reanudar (alias /reiniciar) conserva fase, contador y paso tras SensorFault; conserva temperatura grande tras 30 s y regreso con el primer gesto; conserva principal de dos columnas, PRG y selector directo. En `feature/programas-telegram` se conserva: [asistente Telegram, nombres y migración](docs/TELEGRAM_PROGRAMAS.md).
 Los programas combinados se incorporaron en 1.6.0: [diseño de subprogramas y ciclos](https://github.com/pablopeu/deshidratador/blob/feature/programas-telegram/docs/PLAN_PROGRAMAS.md)
 y [mockup de LCD/encoder para navegador](https://github.com/pablopeu/deshidratador/blob/feature/programas-telegram/mockup/README.md). `make mockup` muestra
 su URL en la red local, sin compilar ni comunicarse con el ESP32.
@@ -846,7 +853,7 @@ de Telegram y nombres está aislada en feature/programas-telegram.
 ```sh
 git clone https://github.com/pablopeu/deshidratador.git
 cd deshidratador
-git switch --detach v1.7.6
+git switch --detach v1.7.7
 make setup
 # Traer por un canal privado el Horno/Secrets.h vigente; no publicarlo.
 chmod 600 Horno/Secrets.h
@@ -857,13 +864,13 @@ make build
 Secrets.h no esta en GitHub ni en los archivos de fuentes de la release. Si se
 parte de Secrets.example.h, completar las claves AP/OTA vigentes; vacias no
 compilan. Token/chat y credenciales WiFi permanecen en la NVS del ESP32, no se
-solicitan otra vez. Este Debian no tiene ESP32 conectado; la entrega 1.7.6 no
+solicitan otra vez. Este Debian no tiene ESP32 conectado; la entrega 1.7.7 no
 incluye carga ni validacion fisica. Las instrucciones de carga siguen requiriendo
 una orden explicita y puerto correcto.
 
 ### Historial y publicacion
 
-[Notas historicas](https://github.com/pablopeu/deshidratador/blob/v1.7.6/docs/HISTORIA.md) archivadas, saneadas y potencialmente obsoletas.
+[Notas historicas](https://github.com/pablopeu/deshidratador/blob/v1.7.7/docs/HISTORIA.md) archivadas, saneadas y potencialmente obsoletas.
 Tag v1.4.8 preserva la logica original; se extrajeron claves antes del primer commit y
 se elimino su impresion serie. ZIP original verificado y prompt quedan solo locales.
 Tag v1.5.0 identifica la primera migracion. La revision 1.5.1 permite recuperar

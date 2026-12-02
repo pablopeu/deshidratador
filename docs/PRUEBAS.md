@@ -697,3 +697,38 @@ Sin carga fisica ni mensajes al bot real. Pendiente bajo orden explicita:
 
 - [x] `make secrets`: archivos, indice y gitleaks sobre historial completo sin
       hallazgos antes de publicar. Mockup LAN responde HTTP en :8136.
+
+## Version 1.7.7 — 2026-12-02 — Ayuda Telegram para RESET SENSOR
+
+Tras el reporte Sin ciclo a retomar, el usuario solicita actualizar la ayuda.
+Se aclara el comportamiento entregado; no se modifica control, persistencia,
+protecciones ni acciones remotas. La causa del registro particular del usuario
+no se puede confirmar sin conocer si la falla existia al actualizar o nacio
+estando parado/activo. La ventana de recuperacion automatica sigue pendiente.
+
+- [x] Baseline 1.7.6: quince ejecutables C++ y 26 pruebas JavaScript aprobados.
+- [x] `make test`: quince ejecutables aprobados. `node --test tests/*.test.cjs`:
+      26 pruebas aprobadas. Se reproducen verificaciones existentes de control,
+      recuperacion/migracion, autorizacion Telegram, LCD y exclusion OTA.
+- [x] Revision de flujo de Ayuda, /ayuda y /help: autorizacion/frescura previas,
+      respuesta directa sin consulta a control, sin consumir/modificar borradores
+      ni cambiar el teclado del asistente.
+      Texto compartido con la respuesta de comandos desconocidos fuera del asistente.
+      Limite de 4096 bytes comprobado en compilacion.
+- [x] Ayuda distingue inicio nuevo, reanudacion con tiempo/paso, falta de fase
+      guardada y RESET local. No deduce ciclo activo de 00:00, no inventa /reset
+      remoto ni promete recuperacion automatica. La respuesta de estado sin ciclo
+      indica RESET local confirmado, despues /iniciar como ciclo nuevo y Ayuda.
+- [x] `make build`: aplicacion OTA **1302976 / 1966080 bytes (66,27%)**;
+      RAM estatica **60904 bytes**, quedan **266776 bytes** antes de asignaciones
+      dinamicas. Toolchain, dos slots y version 1.7.7 verificados.
+- [x] README y documentacion Telegram actualizados; mockup conserva sus
+      simulaciones, con version visible sincronizada. La ayuda del bot no se
+      emula en el mockup. Ayuda LCD sin cambios.
+
+Sin carga al ESP32 ni mensajes de prueba al bot real.
+
+- [ ] Verificar Ayuda, /ayuda y /help con el bot real, tambien durante un borrador.
+- [ ] Confirmar origen del estado reportado, pruebas fisicas y de Telegram previas.
+- [x] `make secrets`: archivos, indice e historial completo con gitleaks sin
+      hallazgos antes de publicar. Mockup LAN responde en :8136.

@@ -169,3 +169,21 @@ Firmware <=1.7.5 rechaza el nuevo formato: no degradar sin preparar datos compat
 Un reinicio normal conserva la falla y la fase suspendida; watchdog/panic con un
 ciclo suspendido bloquea por SystemFault. No se recupera un contador que 1.7.5 ya
 haya puesto en cero por una orden explícita.
+
+## Ayuda de Telegram y diagnostico de RESET SENSOR (1.7.7)
+
+**Ayuda**, `/ayuda` y `/help` muestran los comandos y el flujo de recuperacion.
+Se responden desde red, sin esperar una consulta a control ni cerrar/modificar
+un borrador, manteniendo autorizacion y antiguedad del mensaje. Comandos
+desconocidos fuera del asistente muestran la misma ayuda.
+
+La ayuda distingue `/iniciar` (nuevo ciclo) de `/reanudar` y `/reiniciar` (retomar
+un ciclo suspendido guardado). Recuperar el sensor no reconoce ni inicia solo.
+La ventana automatica de cinco segundos sigue pendiente: no se cambia control.
+
+**Sin ciclo a retomar** significa que falta la fase suspendida; puede corresponder
+a una falla migrada de una version anterior a 1.7.6 o una falla estando parado.
+No permite confirmar cual fue la causa ni deducirla del contador 00:00. En esa
+situacion, la respuesta indica pulsar RESET en el equipo y confirmar: queda Idle.
+Luego `/iniciar` permite un ciclo nuevo. No existe `/reset` remoto, ni se agregan
+acciones o permisos remotos. La ayuda y los mensajes no recuperan datos ausentes.

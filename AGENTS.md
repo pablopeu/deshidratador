@@ -202,6 +202,10 @@ Guardar no inicia; durante un borrador Iniciar suelto no arranca, /iniciar expli
 notificar fases/fin sin repetir cada tick ni prometer entrega. Timeouts de red reintentan
 sin bloquear control. Portal y reconocimiento general siguen locales. /reanudar (alias /reiniciar) es la excepcion explicita
 para SensorFault recuperado estable; no permite reset remoto de sobretemperatura.
+Ayuda, /ayuda y /help explican el flujo sin consultar control ni alterar borradores.
+Sin fase suspendida, /reanudar rechaza y explica RESET local y posterior /iniciar
+nuevo; no inventar origen por contador 00:00. No hay /reset remoto. La entrega
+1.7.7 solo aclara ayuda/mensajes; recuperacion automatica breve sigue pendiente.
 
 ArduinoOTA horno-esp32.local UDP 3232, solamente inactivo y AP cerrado. No detener
 un ciclo para actualizar. Excluir inicio mientras OTA y viceversa; progreso LCD y rele

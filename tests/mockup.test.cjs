@@ -138,7 +138,7 @@ test('LCD de 80 celdas, CONFIG preservado, modo fin y timeout AP independiente',
     assert.equal(model.view().rows[2].slice(18),' -');
     choose(model,'config');
     assert.deepEqual(model.view().rows.map(v=>v.length),[20,20,20,20]);
-    assert.equal(model.view().rows[2].slice(14),'v1.7.6');
+    assert.equal(model.view().rows[2].slice(14),'v1.7.7');
     choose(model,'Tiempo'); choose(model,'Hora de finalizacion');
     model.tick(5); assert.match(model.view().rows[1],/Fin  --:--/);
     choose(model,'config'); choose(model,'WiFi'); choose(model,'[Config.]');

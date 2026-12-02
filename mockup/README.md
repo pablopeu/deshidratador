@@ -78,7 +78,7 @@ El mockup también permite comprobar la falla a 85 °C y su RESET local bajo 83 
 El guardado usa localStorage en este navegador y este origen (IP/puerto), con
 la clave `horno.ui.programas.v1`. Otro navegador o una URL distinta tienen su
 propia memoria. Las pantallas de WiFi y reloj son simuladas; CFG abre el menú
-de configuración con la nueva fila Ayuda/Volver. La version visible 1.7.6 corresponde
+de configuración con la nueva fila Ayuda/Volver. La version visible 1.7.7 corresponde
 a la entrega del firmware.
 
 La UI está escrita en JavaScript para explorar el diseño sin compilar. No ejecuta
@@ -236,3 +236,7 @@ estable: conserva fase, contador y paso guardados, además del aviso único. El 
 conserva sus simulaciones anteriores; no emula el transporte Telegram, las tres
 conversiones ni la escritura verificada del ciclo reanudado y su migración NVS.
 Ese flujo se verifica con pruebas C++ y el build real.
+
+La entrega 1.7.7 actualiza la ayuda del bot: Ayuda, /ayuda y /help explican
+reanudacion, Sin ciclo a retomar y RESET local. No cambia el control ni las
+simulaciones; la ayuda de Telegram no se reproduce en este mockup.
