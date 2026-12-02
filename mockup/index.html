@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#10171b">
     <title>Horno · Prueba de interfaz</title>
     <link rel="stylesheet" href="style.css">
+    <script defer src="large-temperature.js"></script>
     <script defer src="ui.js"></script>
     <script defer src="help-editor.js"></script>
     <script defer src="app.js"></script>
@@ -25,6 +26,7 @@
             <button id="tab-simulator" role="tab" aria-selected="true" aria-controls="simulator-panel" tabindex="0">Simulador</button>
             <button id="tab-help" role="tab" aria-selected="false" aria-controls="help-panel" tabindex="-1">Editor de ayudas</button>
         </nav>
+        <p class="small reading-link"><a href="lectura.html">Ver mockups de temperatura grande y probar los 30 segundos</a></p>
         <div id="simulator-panel" role="tabpanel" aria-labelledby="tab-simulator">
         <div class="workspace">
             <section class="device-column" aria-label="Simulador del controlador">
@@ -54,6 +56,7 @@
                     <div class="temperature-heading"><label for="temperature">Lectura del sensor</label><output id="temperature-value" for="temperature">25.0 °C</output></div>
                     <input id="temperature" type="range" min="15" max="90" step="0.5" value="25" aria-label="Temperatura simulada del sensor">
                     <div class="simulation-actions"><button id="target">Alcanzar objetivo</button><button id="hour">Avanzar 1 hora</button><button id="reboot">Simular reinicio</button></div>
+                    <div class="simulation-actions"><button id="reading-preview">Simular 30 s sin actividad</button></div>
                     <div class="settings-row"><label for="speed">Velocidad del contador</label><select id="speed"><option value="1">Tiempo real</option><option value="60">1 minuto por segundo</option><option value="600">10 minutos por segundo</option><option value="3600">1 hora por segundo</option></select></div>
                     <label class="check-row"><input id="pause-timeout" type="checkbox"> Pausar timeout para explorar los menús</label>
                     <p class="small">El sensor se mueve con el deslizador. Al bajar de 80 a 50 °C, el ciclo espera: usá «Alcanzar objetivo» para continuar. A 85 °C se simula la falla térmica.</p>
@@ -131,7 +134,7 @@
                 </aside>
             </div>
         </section>
-        <footer><span>Interfaz 1.7.1 · rama feature/programas-telegram</span><span>Girás para elegir. Pulsás para confirmar.</span></footer>
+        <footer><span>Interfaz 1.7.2 · rama feature/programas-telegram</span><span>Girás para elegir. Pulsás para confirmar.</span></footer>
     </main>
 </body>
 </html>

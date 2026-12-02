@@ -1,8 +1,8 @@
 /* Modelo de interfaz del mockup. No contiene comunicacion con el ESP32. */
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory();
-    else root.HornoMock = factory();
-}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('./large-temperature.js'));
+    else root.HornoMock = factory(root.HornoLargeTemperature);
+}(typeof globalThis !== 'undefined' ? globalThis : this, function (largeTemperature) {
     'use strict';
     const letters = 'ABCDEFGHIJ';
     const pad = n => String(n).padStart(2, '0');
@@ -119,6 +119,7 @@
             this.save = save;
             this.page = 'main'; this.focus = 0; this.context = {}; this.stack = [];
             this.wall = 0; this.interacted = 0; this.sim = 0; this.lastOff = 0;
+            this.reading=false; this.readingSince=0; this.observedActive=false;
             this.actual = 25; this.relay = false; this.demand = false;
             this.editing = null; this.slotDraft = null; this.programDraft = null;
             this.pauseTimeout = false; this.apUntil = 0; this.messageId = 0;
@@ -258,14 +259,18 @@
         }
         edit(kind,value,low,high) { this.editing = { kind,value,low,high }; }
         rotate(delta) {
-            this.interacted = this.wall;
+            const waking=this.reading;
+            this.reading=false; this.interacted=this.readingSince=this.wall;
+            if(waking) return;
             if(this.page === 'help') { this.context.offset = clamp(this.context.offset + delta,0,Math.max(0,this.helpContent(this.context.topic).length-4)); return; }
             if(this.editing) { this.editing.value = clamp(this.editing.value+delta,this.editing.low,this.editing.high); return; }
             const length = this.items().length;
             this.focus = (this.focus + delta % length + length) % length;
         }
         press() {
-            this.interacted = this.wall;
+            const waking=this.reading;
+            this.reading=false; this.interacted=this.readingSince=this.wall;
+            if(waking) return;
             if(this.editing) return this.commitEdit();
             const selected = this.items()[this.focus];
             if(selected) selected.action();
@@ -356,6 +361,7 @@
                 const steps=this.selectedSteps();
                 this.state.run={phase:'Preheat',kind:'program',temp:steps[0].temp,hours:steps[0].hours,elapsed:0,steps:clone(steps),index:0,source:this.state.selected,wait:null};
             } else this.state.run={phase:'Preheat',kind:'manual',...clone(this.state.manual),elapsed:0,steps:[],index:0,source:null,wait:'up'};
+            this.readingSince=this.wall; this.reading=false; this.observedActive=true;
             this.recovering=false; this.waitDirection();
             if(this.persist()) {
                 this.control(0);
@@ -416,6 +422,14 @@
                 } else this.editing=null;
                 this.note('Timeout: se descartó el borrador sin guardar ni detener el ciclo.');
             }
+            this.syncReading();
+        }
+        syncReading() {
+            const running=active(this.state.run.phase);
+            if(!running || !this.observedActive) this.readingSince=this.wall;
+            this.observedActive=running;
+            this.reading=running && this.page==='main' && !this.editing && Number.isFinite(this.actual) &&
+                this.actual>=-55 && this.actual<85 && this.wall-this.readingSince>=30;
         }
         timeout() {
             if(this.page==='main') return this.editing?30:0;
@@ -455,13 +469,22 @@
             return `${days ? `F+${Math.min(9,days)}:` : 'Fin:'}${end.getUTCHours()}:${pad(end.getUTCMinutes())}`;
         }
         view() {
+            this.syncReading();
             const rows=Array.from({length:4},()=>Array(20).fill(' '));
             const inverse=Array(80).fill(false);
             const put=(row,col,text,width=20-col) => { for(let i=0;i<width && col+i<20;i++) rows[row][col+i]=text[i] || ' '; };
             let cursor=null, selected=null;
             const items=this.items(); this.focus=Math.max(0,Math.min(this.focus,items.length-1));
             const s=this.state;
-            if(this.page==='main') {
+            if(this.reading) {
+                const r=s.run, config=this.settings(), time=this.timeText(config);
+                largeTemperature.draw(this.actual,rows);
+                put(2,0,this.isCombined()?`${pname(s.selected)} ${letters[r.steps[r.index].id]}${pad(r.index+1)}/${pad(r.steps.length)} ${pad(config.temp)}C ${pad(config.hours)}h`:`MAN Obj${pad(config.temp)}C ${pad(config.hours)}h`,19);
+                put(2,19,this.apUntil>this.wall?'A':s.wifi?'▥':'-');
+                put(3,0,time.slice(0,3),3); put(3,4,time.slice(4),5);
+                put(3,10,r.phase==='Running'?'MANT':!this.isCombined()?'CAL':r.wait==='down'?'BAJA':'SUBE',4);
+                const clock=this.clock(); put(3,20-clock.length,clock);
+            } else if(this.page==='main') {
                 const config=this.settings(), combined=this.isCombined();
                 const r=s.run;
                 const temp=this.editing?.kind==='temp' ? this.editing.value : config.temp;
@@ -493,7 +516,7 @@
                 selected=[[1,0],[2,0],[3,0],[3,12]][this.focus];
                 if(this.editing) cursor={row:this.focus+1,col:14,blink:true};
             } else if(this.page==='config') {
-                put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'Tiempo'); put(2,14,'v1.7.1'); put(3,0,'[Ayuda]'); put(3,12,'[Volver]');
+                put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'Tiempo'); put(2,14,'v1.7.2'); put(3,0,'[Ayuda]'); put(3,12,'[Volver]');
                 selected=[[0,0],[1,0],[2,0],[3,0],[3,12]][this.focus];
             } else if(this.page==='help') {
                 const lines=this.helpContent(this.context.topic);
@@ -527,9 +550,10 @@
             }
             if(selected) rows[selected[0]][selected[1]]='>';
             const timeout=this.timeout();
-            return { rows:rows.map(row=>row.join('')),inverse,cursor,timeout,remaining:timeout?Math.max(0,timeout-(this.wall-this.interacted)):0,...this.help() };
+            return { rows:rows.map(row=>row.join('')),inverse,cursor,reading:this.reading,timeout,remaining:timeout?Math.max(0,timeout-(this.wall-this.interacted)):0,...this.help() };
         }
         help() {
+            if(this.reading) return {title:'Temperatura a distancia',description:'Tras 30 segundos sin actividad, la temperatura real ocupa dos filas. El primer giro o pulsación vuelve a la principal sin ejecutar una acción. CAL: calentando; SUBE/BAJA: espera de programa; MANT: mantenimiento.'};
             const pages={
                 main:['Pantalla principal','A la izquierda, lectura real y tiempo; a la derecha, objetivo y duración. PRG abre los programas guardados; Pxx identifica el programa en marcha. El pie indica el programa preparado antes de INICIO.'],
                 picker:['Elegir qué programa usar','Elegí un programa guardado por nombre y horas de mantenimiento. Revisá los pasos y pulsá Elegir Pxx; INICIO comienza desde la principal. Biblioteca conserva la creación y edición. Durante un ciclo se permite consultar Ejecución y editar Biblioteca.'],

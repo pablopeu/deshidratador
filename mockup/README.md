@@ -78,7 +78,7 @@ El mockup también permite comprobar la falla a 85 °C y su RESET local bajo 83 
 El guardado usa localStorage en este navegador y este origen (IP/puerto), con
 la clave `horno.ui.programas.v1`. Otro navegador o una URL distinta tienen su
 propia memoria. Las pantallas de WiFi y reloj son simuladas; CFG abre el menú
-de configuración con la nueva fila Ayuda/Volver. La version visible 1.7.1 corresponde
+de configuración con la nueva fila Ayuda/Volver. La version visible 1.7.2 corresponde
 a la entrega del firmware.
 
 La UI está escrita en JavaScript para explorar el diseño sin compilar. No ejecuta
@@ -126,7 +126,7 @@ posterior de los textos del firmware.
 Sin compilar firmware, con Node disponible:
 
 ```sh
-node --test tests/mockup.test.cjs tests/help-editor.test.cjs
+node --test tests/mockup.test.cjs tests/help-editor.test.cjs tests/reading-view.test.cjs
 ```
 
 Las once pruebas recorren creación completa, borradores y timeout, inserción/
@@ -191,3 +191,25 @@ al abrir una nueva versión.
 Las 21 pruebas JavaScript incluyen lista de programas guardados, revisión y
 cancelación sin escrituras, selección sin inicio, foco del seleccionado,
 PRG/Pxx, ejecución directa, regreso a manual y distribución de dos columnas.
+
+## Temperatura grande (1.7.2)
+
+Abrir **lectura.html** en el mismo servidor: contiene cuatro mockups con datos
+independientes (manual, precalentamiento, programa y bajada) y una vista
+interactiva que cambia automáticamente a los 30 segundos. Simular 30 s evita
+la espera; Girar/Pulsar demuestran que el primer gesto solo despierta la principal.
+La página no modifica las recetas ni las ayudas guardadas en el navegador.
+
+El simulador completo también aplica la vista tras 30 s durante ciclo activo,
+con el botón de banco **Simular 30 s sin actividad** para adelantar únicamente
+la espera visual. No cambia contador, receta ni fase. Parar, finalizar o simular
+una falla recupera automáticamente la principal; los menús conservan sus timeouts.
+
+large-temperature.js usa exactamente los seis patrones CGRAM 2–7 y la tabla de
+diez dígitos de Horno/LargeTemperature.h; una prueba comprueba esa igualdad.
+Los píxeles de los mockups se dibujan dentro de las ochenta celdas, sin agrandar
+una tipografía del navegador. CGRAM 1 queda reservado al WiFi del usuario.
+
+`node --test tests/mockup.test.cjs tests/help-editor.test.cjs tests/reading-view.test.cjs`
+aprueba 26 pruebas: las 21 anteriores y cinco sobre vista, despertar, prioridades,
+datos visibles y fidelidad de los segmentos. La ayuda de texto no cambia en 1.7.2.

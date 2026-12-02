@@ -486,3 +486,56 @@ Pendiente en el equipo, bajo orden de carga/prueba:
       programas, revision desplazable, PRG/Pxx, regreso a manual y timeouts.
 - [ ] Repetir las comprobaciones fisicas de control, NVS, red, Telegram y OTA que
       siguen pendientes en las versiones anteriores.
+
+## Version 1.7.2 — 2026-12-02 — Temperatura grande por inactividad
+
+Etapa aislada en `feature/programas-telegram`; main conserva 1.6.1. El usuario
+solicita lectura real con dos filas de altura tras 30 s sin actividad del encoder,
+y regreso a la principal actual con cualquier giro o pulsacion.
+
+- [x] Antes de modificar: once ejecutables C++ y 21 pruebas JavaScript de 1.7.1.
+- [x] `make test`: trece ejecutables aprobados, incluidos control, recuperacion,
+      migracion/corrupcion NVS, autorizacion Telegram y carreras OTA anteriores.
+- [x] LargeTemperature.h puro: todos los digitos, decimal y signo, limites -55/125 C,
+      NaN/infinito rechazados sin escrituras, filas inferiores y terminadores intactos.
+      Ningun segmento usa NUL ni CGRAM 1. Seis patrones 2–7 y WiFi 1 creados una vez.
+- [x] UI nativa: 29999 ms no activa; 30000 ms activa respetando refresco. Temperatura
+      actual cambia diferencialmente; contador/ajustes no cambian por esta vista.
+      Primer evento completo de giro/pulsacion solo vuelve con foco conservado;
+      el segundo puede editar o abrir confirmacion de parada. Ningun despertar
+      emite comandos. La resta unsigned soporta rollover de millis.
+- [x] Nuevo ciclo dispone de 30 s completos; los menus conservan su timeout y
+      foco. No se tapa un borrador ni una respuesta pendiente. Stop/Done y todas
+      las fallas recuperan principal; lectura invalida y OTA tienen prioridad.
+- [x] Combinado: paso 20/20, BAJA durante enfriamiento pasivo, objetivo/horas,
+      Pas/Res/Fin, RTC invalido y WiFi conectado/desconectado/AP. Fin conserva
+      la restriccion de Running del ultimo paso y RTC valido.
+- [x] AddressSanitizer y UndefinedBehaviorSanitizer en test_reading_display,
+      sin hallazgos.
+- [x] `node --test tests/mockup.test.cjs tests/help-editor.test.cjs tests/reading-view.test.cjs`:
+      26 pruebas aprobadas. Patrones y tabla de digitos del mockup y C++ identicos.
+- [x] Chrome headless, URL LAN: avance de reloj del navegador comprueba entrada
+      automatica a 30 s; botones de giro/pulsacion despiertan sin accion. Cuatro
+      casos de galeria con 80 celdas, vista movil 390 px sin desborde. Simulador
+      completo: elegir/iniciar P01, entrar a lectura, despertar sin parar/abrir menu,
+      sobretemperatura simulada recupera principal y salida simulada OFF.
+      Sin errores JavaScript y sin modificar memoria del navegador del usuario.
+- [x] `make build`, toolchain y dos slots de 1966080 bytes del lock: aplicacion OTA
+      **1299856 / 1966080 bytes (66,11%)**; RAM estatica **60888 bytes**, quedan
+      **266792 bytes** antes de asignaciones dinamicas. Version runtime, encabezado
+      y mockup sincronizados a 1.7.2.
+- [x] `make secrets`: archivos/indice, claves locales conocidas e historial completo
+      con gitleaks sin hallazgos antes de publicar.
+
+Galeria servida en `http://192.168.68.117:8136/lectura.html`; simulador completo
+en la raiz del mismo servidor, exclusivamente carpeta mockup. HTTP 200 comprobado.
+Mockups SVG en docs/imagenes/lectura-manual.svg, lectura-programa.svg y
+lectura-bajada.svg. Son segmentos dibujables por el LCD, no fotografias ni pruebas
+fisicas. El texto y formato de las ayudas se mantienen como en 1.7.1.
+
+Pendiente en el equipo, bajo orden explicita:
+
+- [ ] Cargar 1.7.2 preservando registros, ajustes y fase/contador.
+- [ ] Confirmar legibilidad real de los segmentos, decimal/signo y salto entre
+      filas, junto al icono WiFi; comprobar el despertar con el encoder fisico.
+- [ ] Repetir las pruebas fisicas de control, NVS, Telegram, red y OTA pendientes.

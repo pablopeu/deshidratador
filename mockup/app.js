@@ -58,6 +58,14 @@
     $('speed').addEventListener('change',event=>{ speed=Number(event.target.value); });
     $('pause-timeout').addEventListener('change',event=>{ model.pauseTimeout=event.target.checked; render(); });
     $('reboot').addEventListener('click',()=>{ if(model.persist()) location.reload(); });
+    $('reading-preview').addEventListener('click',()=>{
+        model.view();
+        if(active(model.state.run.phase) && model.page==='main' && !model.editing) {
+            model.readingSince=model.wall-30;
+            model.note('Inactividad simulada: el primer giro o pulsación solo vuelve a la principal.');
+        } else model.note('Iniciá un ciclo y volvé a la principal para probar la vista de lectura.');
+        render();
+    });
     $('example').addEventListener('click',()=>{
         if(window.confirm('¿Reemplazar la memoria de este mockup por el ejemplo A-B-A-C? Solo afecta este navegador.')) { model.loadExample(); render(); }
     });
@@ -107,15 +115,15 @@
     function render() {
         const v=model.view();
         v.rows.join('').split('').forEach((char,index)=>{
-            cells[index].textContent=char;
+            window.HornoLargeTemperature.paint(cells[index],char);
             cells[index].className='cell';
             if(v.inverse[index]) cells[index].classList.add('inverse');
             if(v.cursor && index===v.cursor.row*20+v.cursor.col) cells[index].classList.add(v.cursor.blink?'blink':'underline');
         });
-        lcd.setAttribute('aria-label',v.rows.join('. '));
+        lcd.setAttribute('aria-label',v.reading?`Temperatura real ${model.actual.toFixed(1)} grados Celsius. ${v.rows.slice(2).join('. ')}`:v.rows.join('. '));
         $('context-title').textContent=v.title;
         $('context-help').textContent=v.description;
-        $('page-number').textContent=model.page==='main'?'PRINCIPAL':'MENÚ';
+        $('page-number').textContent=v.reading?'LECTURA':model.page==='main'?'PRINCIPAL':'MENÚ';
         $('timeout-label').textContent=model.pauseTimeout?'Timeout pausado':v.timeout?`Vuelve en ${v.remaining.toFixed(1)} s`:'Sin timeout';
         $('timeout-bar').style.width=`${v.timeout?100*v.remaining/v.timeout:0}%`;
         $('draft-state').textContent=model.slotDraft || model.programDraft?'Sin guardar':'';

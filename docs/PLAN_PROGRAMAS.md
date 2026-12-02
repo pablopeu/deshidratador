@@ -512,3 +512,21 @@ sin cambios de fuentes: tests aprobados y build ESP32 correcto. Aplicación OTA
 Estos valores son la base de comparacion. Los resultados de 1.6.0 se documentan
 en [PRUEBAS](PRUEBAS.md).
 No se cargó firmware ni se hicieron pruebas físicas en esta entrega.
+
+## Vista de lectura 1.7.2
+
+Ciclo activo, principal sin borrador y 30 s sin actividad local: temperatura real
+con un decimal en filas 0–1. Segmentar dígitos reutiliza patrones; no requiere
+invertir texto arbitrario. Patrones propios en CGRAM 2–7, cargados una vez junto
+al WiFi de 1. La técnica se investigó en el [hilo del usuario](https://forum.arduino.cc/t/large-alphanumeric-on-lcd/8946/10).
+
+Fila 2: MAN/objetivo/horas, o Pxx/letra/índice/cantidad/objetivo/horas; WiFi en 19.
+Fila 3: Pas/Res/Fin, valor, CAL/MANT/SUBE/BAJA y reloj derecho. Fin mantiene sus
+restricciones: solo Running, RTC válido y último paso combinado.
+
+Primer evento local consume todo su delta o pulsación para volver a principal
+con el foco existente, sin comando. Los siguientes eventos operan normalmente.
+Cada actividad renueva el plazo; un ciclo nuevo dispone de 30 s completos.
+Los menús, su timeout y los borradores se conservan. Idle/Done/fallas, sensor
+inválido y OTA quitan esta vista. La resta unsigned sigue tolerando rollover.
+No se escribe NVS ni se modifica Oven, GPIO, contador, red o exclusión OTA.
