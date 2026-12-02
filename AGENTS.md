@@ -30,11 +30,14 @@ carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardwa
 - `Display.cpp`: LCD diferencial ASCII, icono WiFi CGRAM 1 inicializado una vez;
   50 ms al interactuar / 200 ms reposo, foco fijo `>` y bloque al editar.
   Ajustes manuales solo en principal, borrador 30 s. Tercera fila:
-  [INICIO][CFG][MAN] o [P01], inicio/parar/reset cols 0..7, CFG 8..12,
-  MAN/P01 13..17, WiFi en 19. CFG sin titulo: Reloj RTC fila 1, WiFi fila 2,
+  [INICIO][CFG][PRG] o [Pxx] en marcha, inicio/parar/reset cols 0..7, CFG 8..12,
+  PRG/Pxx 13..17, WiFi en 19. CFG sin titulo: Reloj RTC fila 1, WiFi fila 2,
   Tiempo y version corta alineada a la derecha fila 3; Ayuda izquierda y Volver
   derecha (cols 12..19) en fila 4. Tiempo conserva cursor subrayado y texto completo.
-  MAN: Subprogramas, Programas, Ayuda Programas, Volver; todo ese arbol tiene
+  Principal adoptada: Real/tiempo a la izquierda y Obj/Dur a la derecha; sin Est.
+  PRG lista solo programas guardados con nombre y horas; revision con Elegir Pxx,
+  total y pasos. Elegir no inicia; Pxx PARADO identifica la seleccion preparada.
+  Biblioteca conserva Subprogramas, Programas, Ayuda Programas, Volver; todo PRG tiene
   timeout de 20 s. CFG y demas secundarias: 5 s. Timeout descarta borradores sin
   acciones y devuelve foco al boton de origen. No cierra AP: 5 min independientes.
   Ayudas: cuatro filas de texto, girar desplaza una linea, pulsar vuelve; nombres
@@ -94,7 +97,7 @@ por oscilaciones termicas. Avance sin Idle/Done intermedios ni soltar OtaGate;
 apagar y guardar nuevo indice/ajustes/contador juntos antes de permitir ON.
 PARAR cancela todo; nuevo INICIO vuelve al primer paso. Ultimo paso -> Done.
 Manual conserva ajustes y edicion en marcha; en combinado /temp y /time se
-rechazan. Volver a manual solo inactivo, dentro de Programas. Totales uint64_t,
+rechazan. Volver a manual solo inactivo, desde PRG o Biblioteca > Programas. Totales uint64_t,
 contador de paso uint32_t; Fin global solo en Running del ultimo paso con RTC.
 
 ## Persistencia y recuperacion

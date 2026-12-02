@@ -17,15 +17,15 @@ function slot(model,letter,temp,hours) {
 }
 function selectedExample() {
     const model=new Model(); model.loadExample();
-    choose(model,'mode'); choose(model,'Programas'); choose(model,'P01');
-    choose(model,'Seleccionar'); choose(model,'Aplicar');
+    choose(model,'mode'); choose(model,'[Biblioteca]'); choose(model,'Programas'); choose(model,'P01');
+    choose(model,'Seleccionar'); choose(model,'Elegir');
     return model;
 }
 
 test('crear A/B/C y armar A-B-A-C con giros, pulsaciones y guardado explícito',()=>{
     const writes=[];
     const model=new Model(null,state=>writes.push(state));
-    choose(model,'mode'); choose(model,'Subprogramas');
+    choose(model,'mode'); choose(model,'[Biblioteca]'); choose(model,'Subprogramas');
     slot(model,'A',80,2); slot(model,'B',50,3); slot(model,'C',60,4);
     assert.equal(writes.length,3);
     choose(model,'[Volver]'); choose(model,'Programas'); choose(model,'P01'); choose(model,'Crear');
@@ -35,7 +35,7 @@ test('crear A/B/C y armar A-B-A-C con giros, pulsaciones y guardado explícito',
     choose(model,'[Guardar]');
     assert.deepEqual(model.state.programs[0],[0,1,0,2]);
     assert.equal(writes.length,4);
-    choose(model,'Seleccionar'); choose(model,'Aplicar');
+    choose(model,'Seleccionar'); choose(model,'Elegir');
     assert.equal(model.page,'main'); assert.equal(model.state.run.phase,'Idle');
     choose(model,'start');
     assert.equal(model.state.run.phase,'Preheat');
@@ -43,13 +43,13 @@ test('crear A/B/C y armar A-B-A-C con giros, pulsaciones y guardado explícito',
     assert.ok(validState(model.state));
 });
 
-test('timeout de 20 s en MAN descarta campos confirmados y secuencias sin guardar',()=>{
+test('timeout de 20 s en PRG descarta campos confirmados y secuencias sin guardar',()=>{
     const model=new Model();
-    choose(model,'mode'); choose(model,'Subprogramas'); choose(model,'A vacio');
+    choose(model,'mode'); choose(model,'[Biblioteca]'); choose(model,'Subprogramas'); choose(model,'A vacio');
     choose(model,'Temperatura:'); model.rotate(20); model.press();
     model.tick(19.99); assert.equal(model.page,'slotEdit');
     model.tick(.01); assert.equal(model.page,'main'); assert.equal(model.state.slots[0],null);
-    model.loadExample(); choose(model,'mode'); choose(model,'Programas'); choose(model,'P01'); choose(model,'Editar');
+    model.loadExample(); choose(model,'mode'); choose(model,'[Biblioteca]'); choose(model,'Programas'); choose(model,'P01'); choose(model,'Editar');
     choose(model,'Agregar paso'); choose(model,'C ');
     model.tick(20);
     assert.deepEqual(model.state.programs[0],[0,1,0,2]);
@@ -58,7 +58,7 @@ test('timeout de 20 s en MAN descarta campos confirmados y secuencias sin guarda
 
 test('insertar, cambiar y quitar pasos; límites de 20 y programa vacío',()=>{
     const model=selectedExample();
-    choose(model,'mode'); choose(model,'Programas'); choose(model,'P02'); choose(model,'Crear');
+    choose(model,'mode'); choose(model,'[Biblioteca]'); choose(model,'Programas'); choose(model,'P02'); choose(model,'Crear');
     choose(model,'[Guardar]'); assert.equal(model.error,true); assert.equal(model.state.programs[1],null);
     choose(model,'Agregar'); choose(model,'A ');
     choose(model,'01 A'); choose(model,'Insertar'); choose(model,'B ');
@@ -76,7 +76,7 @@ test('insertar, cambiar y quitar pasos; límites de 20 y programa vacío',()=>{
 test('bajada espera temperatura; la segunda A usa la copia congelada',()=>{
     const model=selectedExample(); choose(model,'start');
     model.setTemperature(80); assert.equal(model.state.run.phase,'Running');
-    choose(model,'mode'); choose(model,'Subprogramas'); slot(model,'A',70,1);
+    choose(model,'mode'); choose(model,'[Biblioteca]'); choose(model,'Subprogramas'); slot(model,'A',70,1);
     assert.deepEqual(model.state.slots[0],{temp:70,hours:1});
     assert.equal(model.state.run.steps[2].temp,80);
     model.advanceHour(); model.advanceHour();
@@ -104,7 +104,7 @@ test('reinicio restaura paso y contador; no suma tiempo fuera del navegador',()=
 
 test('borrado usado rechazado, parada requiere Sí y timeout no detiene',()=>{
     const model=selectedExample(); choose(model,'start');
-    choose(model,'mode'); choose(model,'Subprogramas'); choose(model,'A '); choose(model,'Borrar'); choose(model,'[Si]');
+    choose(model,'mode'); choose(model,'[Biblioteca]'); choose(model,'Subprogramas'); choose(model,'A '); choose(model,'Borrar'); choose(model,'[Si]');
     assert.match(model.feedback,/usado en P01/); assert.notEqual(model.state.slots[0],null);
     model.home('start'); choose(model,'start'); model.rotate(1); model.tick(5);
     assert.equal(model.state.run.phase,'Preheat'); assert.equal(model.page,'main');
@@ -133,14 +133,14 @@ test('falla enclavada, RESET local y fallo de guardado mantienen OFF',()=>{
 
 test('LCD de 80 celdas, CONFIG preservado, modo fin y timeout AP independiente',()=>{
     const model=selectedExample(); choose(model,'start'); model.setTemperature(80);
-    assert.equal(model.view().rows[1].slice(0,9),'H.Set:02h');
+    assert.equal(model.view().rows[1].slice(12,19),'Dur 02h');
     assert.equal(model.view().rows[2].slice(8,18),'[CFG][P01]');
     assert.equal(model.view().rows[2].slice(18),' -');
     choose(model,'config');
     assert.deepEqual(model.view().rows.map(v=>v.length),[20,20,20,20]);
-    assert.equal(model.view().rows[2].slice(14),'v1.7.0');
+    assert.equal(model.view().rows[2].slice(14),'v1.7.1');
     choose(model,'Tiempo'); choose(model,'Hora de finalizacion');
-    model.tick(5); assert.match(model.view().rows[1],/Fin:--:--/);
+    model.tick(5); assert.match(model.view().rows[1],/Fin  --:--/);
     choose(model,'config'); choose(model,'WiFi'); choose(model,'[Config.]');
     model.tick(5); assert.equal(model.page,'main'); assert.equal(model.view().rows[2][19],'A');
     model.tick(295); assert.equal(model.view().rows[2][19],'-');
@@ -160,7 +160,7 @@ test('timeout conserva el foco de origen en CFG y sus pantallas anidadas',()=>{
     }
     choose(model,'config'); choose(model,'[Volver]');
     assert.equal(model.mainItems()[model.focus],'config');
-    choose(model,'mode'); model.tick(5); assert.equal(model.page,'mode'); model.tick(15.01);
+    choose(model,'mode'); choose(model,'[Biblioteca]'); model.tick(5); assert.equal(model.page,'mode'); model.tick(15.01);
     assert.equal(model.page,'main');
     assert.equal(model.mainItems()[model.focus],'mode');
     assert.equal(writes.length,0);
@@ -169,7 +169,7 @@ test('timeout conserva el foco de origen en CFG y sus pantallas anidadas',()=>{
 test('subprogramas primero y ayuda desplazable completa, acotada y sin escrituras',()=>{
     const writes=[];
     const model=new Model(null,state=>writes.push(state));
-    choose(model,'mode');
+    choose(model,'mode'); choose(model,'[Biblioteca]');
     assert.deepEqual(model.items().map(item=>item.label),['Subprogramas','Programas','[Ayuda Programas]','[Volver]']);
     choose(model,'[Ayuda Programas]');
     assert.match(model.view().rows[0],/Los subprogramas/);
@@ -199,7 +199,7 @@ test('CFG ofrece ayuda y Volver a la derecha; volver a manual sigue disponible',
     model.press();
     assert.equal(model.page,'config'); assert.equal(model.view().rows[3],'>Ayuda]     [Volver]');
     choose(model,'[Volver]');
-    choose(model,'mode'); choose(model,'Programas'); choose(model,'Volver a manual');
+    choose(model,'mode'); choose(model,'[Biblioteca]'); choose(model,'Programas'); choose(model,'Volver a manual');
     assert.equal(model.state.selected,null);
     assert.equal(model.settings().temp,60); assert.equal(model.settings().hours,8);
     assert.deepEqual(model.state.programs[0],[0,1,0,2]);
@@ -214,7 +214,7 @@ test('nombres de ocho letras: memoria anterior, ASCII, listas y entrada sin desb
     assert.equal(model.state.names[0],'');
     assert.ok(model.setProgramName(0,'ABCDEFGHIJK'));
     model.state.programs[0]=Array(20).fill(0);
-    choose(model,'mode');choose(model,'Programas');
+    choose(model,'mode'); choose(model,'[Biblioteca]');choose(model,'Programas');
     assert.match(model.view().rows[0],/P01 ABCDEFGH 20 p\./);
     choose(model,'P01');
     assert.equal(model.view().rows[0].trimEnd(),'P01 ABCDEFGH 20 p.');
@@ -222,4 +222,75 @@ test('nombres de ocho letras: memoria anterior, ASCII, listas y entrada sin desb
     const restored=new Model(model.state);
     assert.equal(restored.state.names[0],'ABCDEFGH');
     assert.equal(restored.state.run.phase,'Idle');
+});
+
+test('PRG separa programas guardados de Biblioteca; revisar y volver no selecciona ni escribe',()=>{
+    const writes=[];
+    const model=new Model(null,state=>writes.push(state));
+    choose(model,'mode');
+    assert.equal(model.page,'picker');
+    assert.equal(model.view().rows[0].trim(),'SIN PROGRAMAS');
+    assert.deepEqual(model.items().map(item=>item.label),['[Biblioteca]','[Volver]']);
+    choose(model,'[Biblioteca]');
+    assert.deepEqual(model.items().map(item=>item.label),['Subprogramas','Programas','[Ayuda Programas]','[Volver]']);
+    choose(model,'[Volver]'); choose(model,'[Volver]');
+    model.state.slots[0]={temp:60,hours:99};
+    model.state.programs[2]=[0]; model.state.programs[9]=Array(20).fill(0);
+    model.state.names[9]='ABCDEFGH';
+    choose(model,'mode');
+    assert.match(model.items()[0].label,/^P03 /);
+    assert.match(model.items()[1].label,/^P10 ABCDEFGH 1980h$/);
+    choose(model,'P10');
+    assert.equal(model.page,'review');
+    assert.equal(model.view().rows[0].trimEnd(),'P10 ABCDEFGH 20 p.');
+    assert.equal(model.items()[1].label,'Total: 1980h');
+    assert.equal(model.state.selected,null); assert.equal(writes.length,0);
+    choose(model,'[Volver]'); choose(model,'P03');
+    model.tick(20);
+    assert.equal(model.page,'main'); assert.equal(model.state.selected,null);
+    assert.equal(model.mainItems()[model.focus],'mode'); assert.equal(writes.length,0);
+});
+
+test('Elegir prepara Pxx sin arrancar; PRG inactivo, Pxx en marcha y acceso directo a ejecución',()=>{
+    const model=new Model(); model.loadExample();
+    choose(model,'mode'); choose(model,'P01'); choose(model,'Elegir');
+    assert.equal(model.state.run.phase,'Idle');
+    assert.equal(model.view().rows[2].slice(13,18),'[PRG]');
+    assert.match(model.view().rows[3],/^P01 PARADO/);
+    choose(model,'mode');
+    assert.match(model.items()[model.focus].label,/^P01 /);
+    choose(model,'[Volver]'); choose(model,'start');
+    assert.equal(model.view().rows[2].slice(13,18),'[P01]');
+    choose(model,'mode');
+    assert.equal(model.view().rows[0].trim(),'CICLO EN MARCHA');
+    assert.deepEqual(model.items().map(item=>item.label),['Ejecucion','[Biblioteca]','[Volver]']);
+    choose(model,'Ejecucion');
+    assert.equal(model.page,'execution');
+    choose(model,'[Volver]'); choose(model,'[Volver]');
+    choose(model,'start'); choose(model,'[Si]');
+    assert.equal(model.view().rows[2].slice(13,18),'[PRG]');
+    choose(model,'mode'); choose(model,'Volver a manual');
+    assert.equal(model.state.selected,null); assert.equal(model.state.run.phase,'Idle');
+    assert.deepEqual(model.state.programs[0],[0,1,0,2]);
+});
+
+test('principal de dos columnas conserva valores editables, pasos largos y fallas completas',()=>{
+    const model=new Model();
+    assert.equal(model.view().rows[0],'Real 25.0C  Obj>60C ');
+    assert.equal(model.view().rows[1],'Pas  00:00  Dur 08h ');
+    choose(model,'hours');
+    model.rotate(91);
+    assert.equal(model.view().rows[1].slice(12,19),'Dur>99h');
+    assert.deepEqual(model.view().cursor,{row:1,col:16,blink:true});
+    model.press();
+    assert.equal(model.state.manual.hours,99);
+    model.loadExample();
+    model.state.programs[0]=Array(20).fill(0);
+    model.home(); choose(model,'mode'); choose(model,'P01'); choose(model,'Elegir'); choose(model,'start');
+    model.state.run.index=19; model.actual=-55;
+    assert.equal(model.view().rows[0],'Real -55C A20/20 80C');
+    model.setTemperature(85);
+    assert.match(model.view().rows[3],/^EXCESO TEMP/);
+    assert.equal(model.view().rows[2].slice(13,18),'[PRG]');
+    assert.ok(model.view().rows.every(row=>row.length===20));
 });

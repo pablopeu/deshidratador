@@ -9,6 +9,8 @@ constexpr const char* PROGRAM_HELP[] =
     "Permiten crear ",
     "ciclos de ",
     "temperatura/tiempo",
+    "PRG, BIBLIOTECA para",
+    "crear o editar.",
     "1. SUBPROGRAMAS:",
     "elija una letra A-J.",
     "Edite Temperatura(C)",
@@ -22,9 +24,12 @@ constexpr const char* PROGRAM_HELP[] =
     "AGREGAR PASO: elija",
     "letras, ej. A-B-A-C.",
     "GUARDAR. ",
-    "SELECCIONARy APLICAR",
-    " lo eligen.",
+    "PRG lista guardados.",
+    "PRG: elija programa.",
+    "Revise y pulse",
+    "ELEGIR Pxx.",
     "INICIO comienza.",
+    "BIBLIOTECA no inicia",
     "Cada paso espera su",
     "temperatura (C) para",
     " comenzar.",
@@ -32,7 +37,7 @@ constexpr const char* PROGRAM_HELP[] =
     "VOLVER o 20s timeout",
     "cancela los cambios.",
     "Para usar manual:",
-    "PROGRAMAS, VOLVER A",
+    "PRG, VOLVER A",
     "MANUAL."
 };
 constexpr const char* CONFIG_HELP[] =
