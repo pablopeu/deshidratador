@@ -6,6 +6,8 @@
 
 int main()
 {
+    const uint8_t lowercase[] = {4, 4, 4, 2, 4, 4};
+    assert(!memcmp(largeTemperature::CELSIUS, lowercase, sizeof(lowercase)));
     char rows[4][21];
     memset(rows, '.', sizeof(rows));
     for (auto& row : rows)

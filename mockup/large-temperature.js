@@ -14,7 +14,7 @@
         [2,4,2,32,32,2], [2,5,5,4,4,2], [2,5,5,2,4,2], [3,3,2,32,32,2],
         [2,5,2,2,4,2], [2,5,2,4,4,2]
     ];
-    const celsius=[2,3,3,2,4,4];
+    const celsius=[4,4,4,2,4,4];
     function draw(actual,rows) {
         if(!Number.isFinite(actual) || actual < -55 || actual > 125) return false;
         const text=actual.toFixed(1);

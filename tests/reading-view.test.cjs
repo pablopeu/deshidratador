@@ -61,12 +61,13 @@ test('vista grande conserva Pas/Res/Fin, WiFi y datos del paso de programa',()=>
     assert.match(model.view().rows[3],/BAJA/);
 });
 
-test('mockup y firmware comparten cinco patrones, diez dígitos y C grande sin símbolo de grados',()=>{
+test('mockup y firmware comparten cinco patrones, diez dígitos y c minúscula sin símbolo de grados',()=>{
     const header=fs.readFileSync(require.resolve('../Horno/LargeTemperature.h'),'utf8');
     const arrays=name=>[...header.match(new RegExp(name+'[^=]*= \\{([\\s\\S]*?)\\n\\};'))[1].matchAll(/\{([^}]+)\}/g)].map(match=>match[1].split(',').map(char=>char.trim()==="' '"?32:Number(char.trim())));
     assert.deepEqual(arrays('GLYPHS'),font.glyphs);
     assert.deepEqual(arrays('DIGITS'),font.digits);
     assert.deepEqual(header.match(/CELSIUS\[6\] = \{([^}]+)\}/)[1].split(',').map(Number),font.celsius);
+    assert.deepEqual(font.celsius,[4,4,4,2,4,4]);
     for(const value of [-55,-5.2,0,12.3,59.4,80,125]) {
         const rows=Array.from({length:4},()=>Array(20).fill(' '));
         assert.equal(font.draw(value,rows),true);

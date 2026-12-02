@@ -29,7 +29,8 @@ constexpr uint8_t DIGITS[10][6] = {
     {2, 5, 2, 2, 4, 2},
     {2, 5, 2, 4, 4, 2}
 };
-constexpr uint8_t CELSIUS[6] = {2, 3, 3, 2, 4, 4};
+// c minuscula: barra superior a altura de x, con la misma linea de base que los digitos.
+constexpr uint8_t CELSIUS[6] = {4, 4, 4, 2, 4, 4};
 
 // Solo dibuja las dos primeras filas. Devuelve false sin escribir ante dato invalido.
 inline bool draw(float actual, char (&rows)[4][21])
