@@ -88,10 +88,11 @@ El sensor se sigue leyendo con falla. Tres conversiones validas <83 C, separadas
 al menos 800 ms y durante al menos 2 s, confirman recuperacion; stale/invalida/83 C
 reinician esa confirmacion. Aviso Telegram una vez por enclavamiento/arranque;
 no reconoce ni inicia automaticamente. RESET local, fresco y <83 C, deja Idle.
-Por orden del usuario, /reiniciar autorizado reconoce SOLO SensorFault recuperado
-estable y arranca el ciclo desde cero (programa desde primer paso), sin ir al equipo.
-Comprueba revision, NVS/watchdog y reserva OTA; guarda/relee Idle y luego el nuevo
-activo antes de permitir calor. No admite sobretemperatura ni fallas de memoria/sistema. Mostrar RESET SENSOR si se recupera la lectura
+Correccion del usuario 2026-12-02: /reanudar (alias /reiniciar) autorizado retoma SOLO
+SensorFault recuperado estable, conservando fase previa, contador, paso y copia
+congelada. No suma espera/falla/apagon ni incrementa serial; no valida revision de
+biblioteca porque sigue el mismo ciclo. Comprueba NVS/watchdog y reserva OTA;
+guarda/relee el ciclo retomado antes de permitir calor. No admite sobretemperatura ni fallas de memoria/sistema. Mostrar RESET SENSOR si se recupera la lectura
 pero sigue enclavada la falla. NVS/watchdog fallidos mantienen salida OFF.
 
 `SERIAL_VERBOSE` solo modifica logs periodicos, nunca control, limites, NVS, red,
@@ -119,6 +120,13 @@ contador de paso uint32_t; Fin global solo en Running del ultimo paso con RTC.
 
 Canonico `horno/run-v2`: blob little endian de 320 bytes, magic propio, FNV-1a,
 Record v1, ajustes manuales, seleccion/revision/identidad, pasos congelados e indice.
+Desde 1.7.6, contenedor formato 3 (antes 2), misma clave/magic/tamano; palabra
+reservada guarda fase suspendida: 0 ninguna, 1 Preheat, 2 Running, solo con
+SensorFault. Record y enum intactos. Migrar formato 2 con escritura/relectura
+verificada, sin fallback ante corrupcion; idempotente. Falla antigua sin origen
+no admite reanudacion: no adivinar. Firmware <=1.7.5 rechaza formato 3, no degradar
+sin preparar datos compatibles. Watchdog/panic con fase suspendida activa bloquea
+SystemFault; reinicio normal conserva SensorFault hasta orden explicita.
 Biblioteca `horno-prog/library-v2`: 1020 bytes con revision, diez letras, diez
 secuencias y nombres ASCII de hasta ocho caracteres. Prioridad por existencia
 v2 > v1 (940 bytes) > vacia. Migrar v1 conservando revision y verificando escritura
@@ -192,7 +200,7 @@ rechazar antiguedad >90 s y reloj invalido, UTC RTC/NTP. Mantener /start, /estad
 y atajos para biblioteca/seleccion; borrador 5 min, revision validada en control.
 Guardar no inicia; durante un borrador Iniciar suelto no arranca, /iniciar explicito si. Responder exito/rechazo;
 notificar fases/fin sin repetir cada tick ni prometer entrega. Timeouts de red reintentan
-sin bloquear control. Portal y reconocimiento general siguen locales. /reiniciar es la excepcion explicita
+sin bloquear control. Portal y reconocimiento general siguen locales. /reanudar (alias /reiniciar) es la excepcion explicita
 para SensorFault recuperado estable; no permite reset remoto de sobretemperatura.
 
 ArduinoOTA horno-esp32.local UDP 3232, solamente inactivo y AP cerrado. No detener

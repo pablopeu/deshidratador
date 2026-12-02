@@ -4,9 +4,9 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-**Esta guía describe la versión 1.7.5, en la rama `feature/programas-telegram`.** Podés ver la versión instalada entrando
+**Esta guía describe la versión 1.7.6, en la rama `feature/programas-telegram`.** Podés ver la versión instalada entrando
 en **CFG**, a la derecha de la tercera fila. Las fuentes están en la
-[release v1.7.5](https://github.com/pablopeu/deshidratador/releases/tag/v1.7.5).
+[release v1.7.6](https://github.com/pablopeu/deshidratador/releases/tag/v1.7.6).
 
 Los mockups de LCD que siguen muestran las mismas cuatro filas y veinte columnas
 que dibuja el firmware. Son ejemplos de interfaz, con datos ilustrativos.
@@ -387,29 +387,35 @@ Cuando C alcanza 60 °C y empiezan sus 4 horas, ya puede estimarse el final.
 `F+1:` indica mañana; `F+2:`, dentro de dos días. Parado, precalentando,
 finalizado o con falla, la vista Fin muestra `--:--`.
 
-### Reiniciar desde Telegram después de una falla de sensor
+### Reanudar desde Telegram después de una falla de sensor
 
 El equipo sigue leyendo el sensor mientras muestra RESET SENSOR. Cuando obtiene
 **tres conversiones válidas y frescas, menores de 83 °C**, durante al menos dos
 segundos, envía un aviso de recuperación. La falla sigue enclavada y la salida OFF.
 El aviso se genera una vez por enclavamiento/arranque, sin prometer entrega.
 
-El operador autorizado puede enviar **/reiniciar**: reconoce esa falla y arranca
-**desde cero**, con los mismos ajustes y programa seleccionado. En un programa
-vuelve al primer paso; no continúa el contador ni el paso interrumpidos.
-Se mantienen el bloqueo OFF→ON de 10 s y todas las verificaciones de inicio.
-No hace falta ir al equipo. Recibir el aviso o recuperar la lectura no arranca nada.
+El operador autorizado puede enviar **/reanudar** (`/reiniciar` es un alias):
+retoma la fase, el contador y el paso interrumpidos. **Si llevaba 7 de 8 horas,
+queda una hora**, sin sumar el tiempo en falla ni el tiempo apagado. En un programa
+continúa el mismo paso con los ajustes congelados al iniciar, aunque se haya editado
+la biblioteca. La interrupción se guarda junto al ciclo y sobrevive a un reinicio
+normal del ESP32. Recibir el aviso o recuperar la lectura no arranca nada.
 
-Se rechaza si la lectura vuelve a fallar, está vencida, no es estable o llega a
-83 °C; también ante OTA, problemas de NVS/watchdog o biblioteca modificada que
-requiera volver a seleccionar. Sobretemperatura y fallas de memoria/sistema no
-se pueden reiniciar con esta orden. **85 °C sigue enclavando sobretemperatura
-inmediata**, incluso si ya había una falla de sensor.
+Se conserva el bloqueo OFF→ON de 10 s. Antes de permitir calor se reserva OTA y
+se guarda/relee el ciclo retomado. Se rechaza si la lectura vuelve a fallar, está
+vencida, no es estable o llega a 83 °C; también ante OTA o problemas de NVS/watchdog.
+Sobretemperatura y fallas de memoria/sistema no admiten esta orden. **85 °C sigue
+enclavando sobretemperatura inmediata**, incluso si ya había una falla de sensor.
 
-El RESET local conserva su comportamiento: reconoce y deja parado. `/iniciar`
-continúa disponible para iniciar desde un estado normal. La ventana automática
-de cinco segundos comentada como propuesta no forma parte de esta entrega:
-se conserva el corte y enclavamiento inmediato ante falla de sensor.
+Una falla ya guardada con firmware <=1.7.5 no contiene la fase interrumpida:
+no se puede deducir con certeza si estaba contando o precalentando. En ese caso
+se informa que no hay ciclo guardado para retomar. Los ciclos activos anteriores
+sí se migran conservando fase, contador y pasos. No se pueden recuperar horas
+que una orden anterior ya haya borrado al empezar de cero.
+
+El RESET local reconoce y deja parado. `/iniciar` inicia un ciclo nuevo desde cero.
+La ventana automática de cinco segundos comentada como propuesta no forma parte
+de esta entrega: se conserva el corte y enclavamiento inmediato ante falla de sensor.
 
 ## Usar Telegram
 
@@ -424,7 +430,7 @@ privado autorizado en la configuración.
 | `/estado` o **Estado** | Consulta temperatura, fase, tiempo y, si corresponde, programa y paso. |
 | `/iniciar` o **Iniciar** | Arranca el modo que dejaste seleccionado desde el control o Telegram: manual o P01–P10. |
 | `/detener` o **Detener** | Detiene inmediatamente todo el ciclo, sin la confirmación del LCD. |
-| `/reiniciar` | Tras SensorFault recuperado estable, reconoce esa falla y arranca desde cero con los ajustes/programa seleccionados. |
+| `/reanudar` o `/reiniciar` | Tras SensorFault recuperado estable, retoma fase, contador y paso guardados. |
 | `/temp 60` | Cambia el objetivo manual a 60 °C; admite 20–80. |
 | `/time 8` | Cambia la duración manual a 8 horas; admite 1–99. |
 | **Temp +1 / Temp -1** | Sube o baja un grado en manual. |
@@ -435,7 +441,7 @@ privado autorizado en la configuración.
 En modo programado, /temp y /time se rechazan para conservar los pasos
 elegidos. Las letras, secuencias y selección se pueden preparar con la perilla
 o con el asistente de Telegram. El reconocimiento general de fallas, el portal, el reloj y la
-vista de tiempo siguen siendo locales. `/reiniciar` es la excepción explícita
+vista de tiempo siguen siendo locales. `/reanudar` (alias `/reiniciar`) es la excepción explícita
 para la falla de sensor recuperado estable.
 
 ### Crear letras desde Telegram
@@ -529,7 +535,7 @@ no significa que se haya reconocido la falla.
 | Mensaje o situación | Qué hacer |
 | --- | --- |
 | Error de sensor o lectura `ERR` | Revisar la lectura y la conexión del sensor. La falla queda retenida. |
-| `RESET SENSOR`, con lectura normal | El sensor volvió a responder. RESET local reconoce y deja parado; tras recuperación estable, /reiniciar reconoce e inicia desde Telegram. |
+| `RESET SENSOR`, con lectura normal | El sensor volvió a responder. RESET local reconoce y deja parado; tras recuperación estable, /reanudar retoma el ciclo guardado desde Telegram. |
 | `EXCESO TEMP` | Se alcanzó el límite de protección de 85 °C. Esperar a que la lectura sea válida y menor de 83 °C antes de reconocer. |
 | Error de memoria | Resolver el problema de guardado antes de intentar iniciar. No borrar la memoria para ocultar el error. |
 | Error de sistema tras un reinicio anormal | Revisar la causa del reinicio; un ciclo activo no se retoma automáticamente tras watchdog, panic o una causa desconocida. |
@@ -540,7 +546,7 @@ Cuando corresponde reconocer la falla y el sensor está fresco y por debajo de
 83 °C, elegí **RESET** en la principal y confirmá **Sí**. El equipo queda parado;
 **no arranca por reconocer el error**. Hace falta un INICIO explícito.
 Si el RESET se rechaza o persiste un error de memoria/sistema, necesitás revisar
-el diagnóstico técnico. La excepción remota es `/reiniciar` para SensorFault
+el diagnóstico técnico. La excepción remota es `/reanudar` para SensorFault
 recuperado estable; la sobretemperatura sigue siendo exclusivamente local.
 
 ## Probar la interfaz y editar las ayudas en el navegador
@@ -597,7 +603,7 @@ Las instrucciones para iniciarlo están al final, en
 
 | Duda | Explicación |
 | --- | --- |
-| No veo PRG o Biblioteca. | Revisá la versión en CFG. Esta guía describe 1.7.5; el firmware anterior tiene otros menús. |
+| No veo PRG o Biblioteca. | Revisá la versión en CFG. Esta guía describe 1.7.6; el firmware anterior tiene otros menús. |
 | El contador está en cero, aunque ya inicié. | Todavía puede estar esperando alcanzar la temperatura del primer paso. Las horas cuentan después. |
 | El tiempo total no coincide con las 11 h del ejemplo. | Las 11 h son solo mantenimiento; faltan las esperas para subir o bajar la temperatura. |
 | Guardé P01: ¿cómo lo uso? | Entrá a PRG > P01 > Elegir P01. El pie muestra P01 PARADO; INICIO comienza el ciclo. PRG pasa a P01 mientras corre. |
@@ -606,7 +612,7 @@ Las instrucciones para iniciarlo están al final, en
 | ¿Por qué el calefactor no se enciende inmediatamente? | Puede estar esperando una lectura válida, el bloqueo de encendido de 10 s o que baje la temperatura. Revisá el estado y la temperatura medida. |
 | Fin muestra `--:--`. | Hace falta reloj válido y mantenimiento en marcha; en combinado también tiene que ser el último paso. |
 | El LCD salió de WiFi, pero Horno-Setup sigue visible. | Es lo previsto: la pantalla vence a los 5 s y la red temporal tiene hasta 5 min. |
-| El sensor volvió a medir y sigue RESET SENSOR. | La lectura recuperada no inicia nada. Podés reconocer localmente o usar /reiniciar desde Telegram tras recuperación estable. |
+| El sensor volvió a medir y sigue RESET SENSOR. | La lectura recuperada no inicia nada. Podés reconocer localmente o usar /reanudar desde Telegram tras recuperación estable. |
 | ¿Los cambios del editor HTML ya están en el equipo? | Quedan en el navegador. El archivo exportado requiere una actualización posterior del firmware. |
 
 ---
@@ -614,13 +620,13 @@ Las instrucciones para iniciarlo están al final, en
 ## Notas técnicas
 
 A partir de acá se conserva la referencia de instalación, compilación, carga,
-persistencia e historial. La versión 1.7.5 incluye Telegram y nombres en
+persistencia e historial. La versión 1.7.6 incluye Telegram y nombres en
 `feature/programas-telegram`, desde `main` 1.6.1. Se mantiene esta etapa aislada
 hasta una nueva orden de fusión. Las fuentes de cada entrega quedan fijadas en su tag.
 
 ### Herramienta de práctica local
 
-En una copia de `feature/programas-telegram` o del tag `v1.7.5`, con Python 3 disponible:
+En una copia de `feature/programas-telegram` o del tag `v1.7.6`, con Python 3 disponible:
 
 ```sh
 make mockup
@@ -641,9 +647,9 @@ por resistencia y ventilador. Un solo firmware, temperatura 20-80 °C y duracion
 Incluye diez subprogramas A-J y diez programas P01-P10 de hasta veinte pasos.
 Proyecto personal actualmente en banco, sin horno conectado hasta que el usuario
 valide el firmware. Conserva el control local, Telegram y ArduinoOTA. Reglas de mantenimiento y pinout en
-[AGENTS.md](https://github.com/pablopeu/deshidratador/blob/v1.7.5/AGENTS.md); resultados y banco pendiente en [PRUEBAS](https://github.com/pablopeu/deshidratador/blob/v1.7.5/docs/PRUEBAS.md).
+[AGENTS.md](https://github.com/pablopeu/deshidratador/blob/v1.7.6/AGENTS.md); resultados y banco pendiente en [PRUEBAS](https://github.com/pablopeu/deshidratador/blob/v1.7.6/docs/PRUEBAS.md).
 
-Version 1.7.5 agrega aviso de sensor recuperado y /reiniciar explícito desde Telegram; conserva temperatura grande tras 30 s y regreso con el primer gesto; conserva principal de dos columnas, PRG y selector directo. En `feature/programas-telegram` se conserva: [asistente Telegram, nombres y migración](docs/TELEGRAM_PROGRAMAS.md).
+Version 1.7.6 corrige la recuperación: /reanudar (alias /reiniciar) conserva fase, contador y paso tras SensorFault; conserva temperatura grande tras 30 s y regreso con el primer gesto; conserva principal de dos columnas, PRG y selector directo. En `feature/programas-telegram` se conserva: [asistente Telegram, nombres y migración](docs/TELEGRAM_PROGRAMAS.md).
 Los programas combinados se incorporaron en 1.6.0: [diseño de subprogramas y ciclos](https://github.com/pablopeu/deshidratador/blob/feature/programas-telegram/docs/PLAN_PROGRAMAS.md)
 y [mockup de LCD/encoder para navegador](https://github.com/pablopeu/deshidratador/blob/feature/programas-telegram/mockup/README.md). `make mockup` muestra
 su URL en la red local, sin compilar ni comunicarse con el ESP32.
@@ -781,7 +787,7 @@ modo manual persistente en `horno/rtc-manual` evita que NTP deshaga el ajuste. N
 sigue corrigiendo el reloj del sistema para TLS/Telegram. Ajustar el RTC no cambia
 fase, duracion ni contador del ciclo, que usa millis().
 
-Telegram conserva @deshidratabot y /start, /estado, /iniciar, /detener, /reiniciar, /temp N,
+Telegram conserva @deshidratabot y /start, /estado, /iniciar, /detener, /reanudar, /reiniciar, /temp N,
 /time N y teclado. Solo usuario/remitente privado autorizado y mensajes recientes.
 Requiere hora RTC/NTP valida y TLS. La perdida de WiFi no detiene el control.
 /iniciar ejecuta el modo seleccionado; /detener cancela todo. /estado informa
@@ -792,7 +798,13 @@ programado; la biblioteca se crea/edita con encoder o Telegram autorizado.
 
 Registro canonico `horno/run-v2`: 320 bytes little endian y checksum FNV-1a,
 incluye el Record v1 intacto (28 bytes), modo, ajustes manuales, pasos congelados,
-indice y contador. Biblioteca `horno-prog/library-v2`: 1020 bytes, con ocho bytes de nombre por
+indice y contador. Desde 1.7.6 el contenedor tiene formato **3** y usa la palabra
+antes reservada para la fase suspendida (0: ninguna, 1: precalentamiento, 2: marcha).
+Se conserva la clave y el tamaño; Record, enum de fases y magic no cambian.
+El formato 2 se migra con escritura/relectura verificada, sin rescate de legados
+si la clave existente está corrupta. Una falla antigua no obtiene una fase inventada.
+**Firmware <=1.7.5 rechaza el formato 3**: no degradar sin preparar datos compatibles.
+Biblioteca `horno-prog/library-v2`: 1020 bytes, con ocho bytes de nombre por
 programa, una escritura completa y verificada por Guardar/Borrar, sin reescribirla
 en checkpoints. Si falta v2 se migra library-v1 (940 bytes), se conservan letras,
 secuencias y revision y se escriben nombres vacios con relectura verificada.
@@ -819,8 +831,8 @@ de retomar; nunca suma apagon, transferencia ni arranque. Un corte/reset abrupto
 perder hasta los 30 s del checkpoint no escrito. Watchdog/panic o causa desconocida
 bloquean el ciclo activo; no confundir un reset USB con corte de alimentacion. Un ciclo finalizado
 necesita nuevo inicio explicito. ERROR SENSOR queda enclavado aunque la lectura
-se recupere: RESET local reconoce sin arrancar; /reiniciar autorizado permite
-un ciclo nuevo tras recuperación estable. ERROR MEMORIA/SISTEMA requiere diagnostico: guardar logs privados,
+se recupere: RESET local reconoce sin arrancar; /reanudar autorizado retoma
+la fase, contador y paso guardados tras recuperación estable. ERROR MEMORIA/SISTEMA requiere diagnostico: guardar logs privados,
 revisar NVS/watchdog y resolver la causa; no borrar flash ni credenciales como primer
 recurso. Solo SensorFault recuperado admite reinicio remoto; no hay reset remoto general
 ni reformateo automatico.
@@ -834,7 +846,7 @@ de Telegram y nombres está aislada en feature/programas-telegram.
 ```sh
 git clone https://github.com/pablopeu/deshidratador.git
 cd deshidratador
-git switch --detach v1.7.5
+git switch --detach v1.7.6
 make setup
 # Traer por un canal privado el Horno/Secrets.h vigente; no publicarlo.
 chmod 600 Horno/Secrets.h
@@ -845,13 +857,13 @@ make build
 Secrets.h no esta en GitHub ni en los archivos de fuentes de la release. Si se
 parte de Secrets.example.h, completar las claves AP/OTA vigentes; vacias no
 compilan. Token/chat y credenciales WiFi permanecen en la NVS del ESP32, no se
-solicitan otra vez. Este Debian no tiene ESP32 conectado; la entrega 1.7.5 no
+solicitan otra vez. Este Debian no tiene ESP32 conectado; la entrega 1.7.6 no
 incluye carga ni validacion fisica. Las instrucciones de carga siguen requiriendo
 una orden explicita y puerto correcto.
 
 ### Historial y publicacion
 
-[Notas historicas](https://github.com/pablopeu/deshidratador/blob/v1.7.5/docs/HISTORIA.md) archivadas, saneadas y potencialmente obsoletas.
+[Notas historicas](https://github.com/pablopeu/deshidratador/blob/v1.7.6/docs/HISTORIA.md) archivadas, saneadas y potencialmente obsoletas.
 Tag v1.4.8 preserva la logica original; se extrajeron claves antes del primer commit y
 se elimino su impresion serie. ZIP original verificado y prompt quedan solo locales.
 Tag v1.5.0 identifica la primera migracion. La revision 1.5.1 permite recuperar

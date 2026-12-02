@@ -100,7 +100,7 @@ El control comparte la validacion de encoder/Telegram y escribe la biblioteca en
 una sola operacion verificada. Las ediciones de biblioteca, incluidos los nombres,
 no alteran los pasos congelados, fase ni contador del ciclo activo. Antes del
 proximo inicio se debe volver a seleccionar si cambio la biblioteca. El reconocimiento
-general, reloj, vista de tiempo y portal siguen siendo locales; /reiniciar solo
+general, reloj, vista de tiempo y portal siguen siendo locales; /reanudar (alias /reiniciar) solo
 admite SensorFault recuperado estable. OTA conserva su
 exclusion con cualquier ciclo, incluidas esperas termicas.
 
@@ -136,20 +136,36 @@ Pruebas y build de esta entrega se registran en [PRUEBAS](PRUEBAS.md).
 El ESP32 no esta conectado a este Debian. No se envian comandos al bot real ni
 se afirma una prueba de Telegram/hardware a partir del parser o del navegador.
 
-## Reinicio explícito tras recuperación del sensor (1.7.5)
+## Reanudación explícita tras recuperación del sensor (1.7.6)
 
-`/reiniciar` reconoce exclusivamente SensorFault recuperado estable y comienza
-un ciclo nuevo: contador cero y primer paso del programa seleccionado. Requiere
-chat privado/remitente autorizado, fecha dentro de ventana y orden no vencida.
-Tres conversiones frescas <83 C, con separación mínima 800 ms y al menos 2 s
-desde la primera, habilitan la orden; no se confía en una lectura antigua.
+`/reanudar` y su alias `/reiniciar` retoman el ciclo interrumpido por SensorFault:
+misma fase, contador, índice, serial y pasos congelados. Siete horas de ocho dejan
+una hora pendiente; no se suma el tiempo en falla, apagado ni arranque. Preheat
+continúa esperando objetivo con su dirección de subida/bajada; Running cuenta
+incluso si enfrió. No se vuelve a seleccionar ni se usa una biblioteca modificada.
+`/iniciar` conserva su significado: ciclo nuevo, contador cero y primer paso.
 
-El aviso de recuperación se genera una vez por enclavamiento/arranque, sin
-iniciar el ciclo ni garantizar entrega. `/estado` informa si está recuperado.
-El reconocimiento general y la sobretemperatura siguen siendo solo locales.
-La reserva OTA cubre reconocimiento, escritura/relectura de Idle y nuevo activo
-antes de permitir calor. Se comprueban revisión de biblioteca, NVS/watchdog y
-el bloqueo OFF→ON de 10 s. El texto literal Reiniciar ciclo se acepta solo fuera
-de un borrador; el comando /reiniciar explícito está disponible durante el asistente.
-La entrega conserva el enclavamiento inmediato; no implementa la propuesta de
-espera automática de 5 s ni recuperación automática de un ciclo.
+Requiere chat privado/remitente autorizado, fecha dentro de ventana y orden no
+vencida; tres conversiones frescas <83 C, separadas al menos 800 ms y durante
+al menos 2 s. El aviso único de recuperación no inicia ni garantiza entrega.
+`/estado` informa recuperación y si existe un ciclo para retomar. RESET local
+reconoce y deja Idle; sobretemperatura y reconocimiento general siguen locales.
+
+La reserva OTA cubre restauración de fase y escritura/relectura del ciclo retomado,
+sin Idle intermedio. NVS/watchdog y bloqueo OFF→ON de 10 s siguen vigentes.
+El texto Reanudar ciclo o Reiniciar ciclo se acepta solo fuera de un borrador;
+los comandos explícitos funcionan durante el asistente. Una orden duplicada no
+reinicia el contador: fuera de SensorFault se rechaza. La entrega conserva el
+corte y enclavamiento inmediato; no implementa la propuesta de espera automática
+de 5 s ni recuperación automática.
+
+`horno/run-v2` conserva 320 bytes y magic, con **contenedor formato 3**: la palabra
+reservada guarda la fase suspendida (0 ninguna, 1 Preheat, 2 Running), válida solo
+con SensorFault. El Record de 28 bytes y enum no cambian. Se migra formato 2 con
+escritura/relectura, sin borrar legados ni rescatar una clave corrupta; la siguiente
+carga no vuelve a escribir. Una falla anterior sin fase guardada no se reanuda por
+suposición. Activos anteriores conservan fase/contador/pasos al migrar.
+Firmware <=1.7.5 rechaza el nuevo formato: no degradar sin preparar datos compatibles.
+Un reinicio normal conserva la falla y la fase suspendida; watchdog/panic con un
+ciclo suspendido bloquea por SystemFault. No se recupera un contador que 1.7.5 ya
+haya puesto en cero por una orden explícita.

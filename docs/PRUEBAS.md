@@ -592,9 +592,9 @@ Pruebas de PC; sin carga al ESP32. Legibilidad fisica pendiente bajo orden expli
 
 ## Version 1.7.5 — 2026-12-02 — Reiniciar desde Telegram tras fallo de sensor
 
-El usuario aclara que desea reiniciar el ciclo desde Telegram sin ir al equipo,
-una vez recuperado el sensor. /reiniciar reconoce exclusivamente SensorFault
-recuperado estable y comienza de cero, no retoma contador ni paso interrumpidos.
+Esta version interpreto incorrectamente reiniciar como comenzar un ciclo nuevo.
+El usuario corrigio esa interpretacion: ver 1.7.6 abajo. En 1.7.5 /reiniciar reconoce
+SensorFault recuperado estable y comienza de cero, sin retomar contador ni paso.
 Mantiene el enclavamiento inmediato; la propuesta de filtrar fallos durante 5 s
 no se implementa en esta entrega. Etapa aislada en feature/programas-telegram.
 
@@ -643,3 +643,57 @@ Pendiente bajo orden explicita:
       nueva falla antes de procesar y confirmacion de envio de respuestas.
 - [ ] Reinicio manual/programado en equipo, corte en cada escritura verificada,
       interaccion con OTA y comprobaciones fisicas anteriores.
+
+## Version 1.7.6 — 2026-12-02 — Reanudar conserva el trabajo cumplido
+
+Corrige la interpretacion de 1.7.5: el usuario pide continuar el ciclo interrumpido,
+no comenzar uno nuevo. /reanudar y el alias /reiniciar conservan fase, contador,
+indice, serial y pasos congelados; siete horas de ocho dejan una pendiente.
+No se suma falla/apagon/arranque. /iniciar sigue siendo un ciclo nuevo; RESET local
+sigue reconociendo y dejando Idle. Enclavamiento inmediato sin filtro de 5 s.
+
+- [x] Baseline 1.7.5: catorce ejecutables C++ y 26 pruebas JavaScript aprobados.
+- [x] `make test`: quince ejecutables C++; `node --test tests/*.test.cjs`:
+      26 pruebas aprobadas. Control termico, UI, prioridad/corrupcion de registros,
+      autorizacion Telegram y exclusion OTA conservan las verificaciones anteriores.
+- [x] Reanudacion manual/programada: contador de siete horas sobre ocho, mismo
+      paso y copia congelada incluso tras editar biblioteca. Preheat conserva
+      espera y direccion de subida/bajada; Running no vuelve a esperar objetivo.
+      Primera evaluacion dt=0, siguiente segundo suma solo ese segundo. Acortar
+      duracion por debajo del contador termina sin comenzar un ciclo nuevo.
+- [x] Tres lecturas frescas <83 C durante >=2 s, aviso unico sin auto-start,
+      lecturas invalidas/stale, rollover, >=85 C y fallas ajenas siguen protegidas.
+      Reinicio del ESP32 exige muestras nuevas. Orden repetida no borra contador.
+- [x] Reserva OTA y NVS/watchdog antes de reanudar; una escritura/relectura del
+      ciclo retomado antes de permitir GPIO. Fallo, escritura parcial, confirmacion
+      falsa con bytes anteriores y lectura corrupta dejan StorageFault/OFF.
+- [x] Contenedor `horno/run-v2` formato 3, misma clave/magic y 320 bytes. Record
+      de 28 bytes y enum intactos. Palabra antes reservada guarda origen suspendido
+      (0 ninguno, 1 Preheat, 2 Running). Se restaura SensorFault y su ciclo tras
+      reinicio normal; watchdog/panic con ciclo suspendido bloquea SystemFault.
+- [x] Migracion formato 2 -> 3 verificada, idempotente y conservando fases,
+      ajustes, contador y pasos congelados. Fallos/interrupciones de migracion,
+      corrupcion byte a byte, longitud invalida y metadatos incompatibles bloquean;
+      no rescatan `cycle` historico. Fallas antiguas sin origen no se adivinan.
+- [x] AddressSanitizer/UndefinedBehaviorSanitizer en test_sensor_restart y
+      test_sensor_resume_storage, sin hallazgos.
+- [x] `make build`: aplicacion OTA **1301712 / 1966080 bytes (66,21%)**;
+      RAM estatica **60904 bytes**, quedan **266776 bytes** antes de asignaciones
+      dinamicas. Toolchain, dos slots y version 1.7.6 verificados.
+- [x] README, ayuda Telegram, documentacion tecnica y version visible del mockup
+      actualizados. El mockup no emula el transporte Telegram ni la migracion NVS.
+
+Compatibilidad: firmware <=1.7.5 rechaza el contenedor formato 3. No degradar sin
+preparar datos compatibles. No se recupera un contador ya borrado al comenzar de
+cero en 1.7.5. Las fallas antiguas no contienen la fase interrumpida: no admiten
+reanudacion por suposicion. Activos anteriores se migran completos.
+
+Sin carga fisica ni mensajes al bot real. Pendiente bajo orden explicita:
+
+- [ ] Sensor fisico y entrega real del aviso de recuperacion por Telegram.
+- [ ] /reanudar real, reinicio/corte durante la falla y verificacion de la hora
+      restante en LCD/Telegram, tanto en manual como en un paso combinado.
+- [ ] Interrupcion fisica de escritura, OTA y pruebas de hardware anteriores.
+
+- [x] `make secrets`: archivos, indice y gitleaks sobre historial completo sin
+      hallazgos antes de publicar. Mockup LAN responde HTTP en :8136.
