@@ -569,3 +569,23 @@ rango completo dentro de veinte columnas. Etapa aislada en feature/programas-tel
 Galeria levantada en `http://192.168.68.117:8136/lectura.html`. No cambia el texto
 de ayuda, control, contador, timeout/despertar ni NVS. Pruebas de PC, sin carga
 al ESP32. Pendiente, bajo orden explicita: legibilidad del conjunto y C en LCD fisico.
+
+## Version 1.7.4 — 2026-12-02 — c minuscula de segmentos
+
+La unidad de lectura pasa a c minuscula: barra superior a altura de x, mas baja
+que la de los digitos, y base alineada. Reutiliza los mismos cinco patrones y
+conserva espacio, centrado, decimal, WiFi y datos inferiores.
+
+- [x] Baseline 1.7.3: trece ejecutables C++ y 26 pruebas JavaScript aprobados.
+- [x] `make test` completo y las 26 pruebas JavaScript aprobados. El dibujo de c
+      minuscula se verifica expresamente en C++/JavaScript y coincide entre ambos.
+- [x] Chrome headless, galeria LAN: forma minuscula comprobada en ambas filas,
+      despertar normal y cuatro casos a 320 px sin desborde ni errores JavaScript.
+- [x] `make build`: aplicacion OTA **1299888 / 1966080 bytes (66,12%)**;
+      RAM estatica **60888 bytes**, quedan **266792 bytes** antes de asignaciones
+      dinamicas. Toolchain, dos slots y versiones 1.7.4 verificados.
+- [x] `make secrets` e historial completo con gitleaks sin hallazgos antes de publicar.
+
+Galeria y tres SVG actualizados. Se mantiene feature/programas-telegram, sin
+fusion a main. Sin cambios de control, NVS, ayuda ni comportamiento de la vista.
+Pruebas de PC; sin carga al ESP32. Legibilidad fisica pendiente bajo orden explicita.

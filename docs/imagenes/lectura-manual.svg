@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="238" viewBox="0 0 640 238" role="img" aria-labelledby="title desc">
 <title id="title">Vista de lectura · ciclo manual</title>
-<desc id="desc">Temperatura real 59.4 C en dos filas, incluida la C grande. MAN Obj60C 08h. Res 06:42 MANT 14:32. Datos de ejemplo.</desc>
+<desc id="desc">Temperatura real 59.4 Celsius en dos filas, con c minuscula de segmentos. MAN Obj60C 08h. Res 06:42 MANT 14:32. Datos de ejemplo.</desc>
 <rect width="640" height="238" rx="16" fill="#142c32"/>
 <text x="24" y="29" fill="#e1eee9" font-family="sans-serif" font-size="16">Vista de lectura · ciclo manual</text>
 <rect x="22" y="47" width="596" height="161" rx="8" fill="#b8d6a2"/>
@@ -274,36 +274,6 @@
 <rect x="386" y="83" width="4" height="3" fill="#203a24"/>
 <rect x="391" y="83" width="4" height="3" fill="#203a24"/>
 <rect x="396" y="83" width="4" height="3" fill="#203a24"/>
-<rect x="432" y="55" width="4" height="3" fill="#203a24"/>
-<rect x="437" y="55" width="4" height="3" fill="#203a24"/>
-<rect x="442" y="55" width="4" height="3" fill="#203a24"/>
-<rect x="447" y="55" width="4" height="3" fill="#203a24"/>
-<rect x="452" y="55" width="4" height="3" fill="#203a24"/>
-<rect x="432" y="59" width="4" height="3" fill="#203a24"/>
-<rect x="437" y="59" width="4" height="3" fill="#203a24"/>
-<rect x="442" y="59" width="4" height="3" fill="#203a24"/>
-<rect x="447" y="59" width="4" height="3" fill="#203a24"/>
-<rect x="452" y="59" width="4" height="3" fill="#203a24"/>
-<rect x="432" y="63" width="4" height="3" fill="#203a24"/>
-<rect x="437" y="63" width="4" height="3" fill="#203a24"/>
-<rect x="442" y="63" width="4" height="3" fill="#203a24"/>
-<rect x="447" y="63" width="4" height="3" fill="#203a24"/>
-<rect x="452" y="63" width="4" height="3" fill="#203a24"/>
-<rect x="432" y="67" width="4" height="3" fill="#203a24"/>
-<rect x="437" y="67" width="4" height="3" fill="#203a24"/>
-<rect x="442" y="67" width="4" height="3" fill="#203a24"/>
-<rect x="447" y="67" width="4" height="3" fill="#203a24"/>
-<rect x="452" y="67" width="4" height="3" fill="#203a24"/>
-<rect x="432" y="71" width="4" height="3" fill="#203a24"/>
-<rect x="437" y="71" width="4" height="3" fill="#203a24"/>
-<rect x="442" y="71" width="4" height="3" fill="#203a24"/>
-<rect x="447" y="71" width="4" height="3" fill="#203a24"/>
-<rect x="452" y="71" width="4" height="3" fill="#203a24"/>
-<rect x="432" y="75" width="4" height="3" fill="#203a24"/>
-<rect x="437" y="75" width="4" height="3" fill="#203a24"/>
-<rect x="442" y="75" width="4" height="3" fill="#203a24"/>
-<rect x="447" y="75" width="4" height="3" fill="#203a24"/>
-<rect x="452" y="75" width="4" height="3" fill="#203a24"/>
 <rect x="432" y="79" width="4" height="3" fill="#203a24"/>
 <rect x="437" y="79" width="4" height="3" fill="#203a24"/>
 <rect x="442" y="79" width="4" height="3" fill="#203a24"/>
@@ -314,26 +284,26 @@
 <rect x="442" y="83" width="4" height="3" fill="#203a24"/>
 <rect x="447" y="83" width="4" height="3" fill="#203a24"/>
 <rect x="452" y="83" width="4" height="3" fill="#203a24"/>
-<rect x="460" y="55" width="4" height="3" fill="#203a24"/>
-<rect x="465" y="55" width="4" height="3" fill="#203a24"/>
-<rect x="470" y="55" width="4" height="3" fill="#203a24"/>
-<rect x="475" y="55" width="4" height="3" fill="#203a24"/>
-<rect x="480" y="55" width="4" height="3" fill="#203a24"/>
-<rect x="460" y="59" width="4" height="3" fill="#203a24"/>
-<rect x="465" y="59" width="4" height="3" fill="#203a24"/>
-<rect x="470" y="59" width="4" height="3" fill="#203a24"/>
-<rect x="475" y="59" width="4" height="3" fill="#203a24"/>
-<rect x="480" y="59" width="4" height="3" fill="#203a24"/>
-<rect x="488" y="55" width="4" height="3" fill="#203a24"/>
-<rect x="493" y="55" width="4" height="3" fill="#203a24"/>
-<rect x="498" y="55" width="4" height="3" fill="#203a24"/>
-<rect x="503" y="55" width="4" height="3" fill="#203a24"/>
-<rect x="508" y="55" width="4" height="3" fill="#203a24"/>
-<rect x="488" y="59" width="4" height="3" fill="#203a24"/>
-<rect x="493" y="59" width="4" height="3" fill="#203a24"/>
-<rect x="498" y="59" width="4" height="3" fill="#203a24"/>
-<rect x="503" y="59" width="4" height="3" fill="#203a24"/>
-<rect x="508" y="59" width="4" height="3" fill="#203a24"/>
+<rect x="460" y="79" width="4" height="3" fill="#203a24"/>
+<rect x="465" y="79" width="4" height="3" fill="#203a24"/>
+<rect x="470" y="79" width="4" height="3" fill="#203a24"/>
+<rect x="475" y="79" width="4" height="3" fill="#203a24"/>
+<rect x="480" y="79" width="4" height="3" fill="#203a24"/>
+<rect x="460" y="83" width="4" height="3" fill="#203a24"/>
+<rect x="465" y="83" width="4" height="3" fill="#203a24"/>
+<rect x="470" y="83" width="4" height="3" fill="#203a24"/>
+<rect x="475" y="83" width="4" height="3" fill="#203a24"/>
+<rect x="480" y="83" width="4" height="3" fill="#203a24"/>
+<rect x="488" y="79" width="4" height="3" fill="#203a24"/>
+<rect x="493" y="79" width="4" height="3" fill="#203a24"/>
+<rect x="498" y="79" width="4" height="3" fill="#203a24"/>
+<rect x="503" y="79" width="4" height="3" fill="#203a24"/>
+<rect x="508" y="79" width="4" height="3" fill="#203a24"/>
+<rect x="488" y="83" width="4" height="3" fill="#203a24"/>
+<rect x="493" y="83" width="4" height="3" fill="#203a24"/>
+<rect x="498" y="83" width="4" height="3" fill="#203a24"/>
+<rect x="503" y="83" width="4" height="3" fill="#203a24"/>
+<rect x="508" y="83" width="4" height="3" fill="#203a24"/>
 <rect x="96" y="115" width="4" height="3" fill="#203a24"/>
 <rect x="101" y="115" width="4" height="3" fill="#203a24"/>
 <rect x="106" y="115" width="4" height="3" fill="#203a24"/>
@@ -605,5 +575,5 @@
 <text x="516" y="188" font-family="monospace" font-size="27" fill="#203a24">:</text>
 <text x="544" y="188" font-family="monospace" font-size="27" fill="#203a24">3</text>
 <text x="572" y="188" font-family="monospace" font-size="27" fill="#203a24">2</text>
-<text x="24" y="226" fill="#a8c1bc" font-family="sans-serif" font-size="12">Ejemplo de interfaz · firmware 1.7.3 · no es una fotografía del equipo</text>
+<text x="24" y="226" fill="#a8c1bc" font-family="sans-serif" font-size="12">Ejemplo de interfaz · firmware 1.7.4 · no es una fotografía del equipo</text>
 </svg>

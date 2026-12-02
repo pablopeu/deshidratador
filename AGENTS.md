@@ -35,7 +35,8 @@ carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardwa
   Tiempo y version corta alineada a la derecha fila 3; Ayuda izquierda y Volver
   derecha (cols 12..19) en fila 4. Tiempo conserva cursor subrayado y texto completo.
   Vista de lectura durante Preheat/Running tras 30 s sin actividad local: temperatura
-  real con un decimal y C de igual altura en dos filas, sin circulo ni C pequena;
+  real con un decimal y c minuscula de segmentos en dos filas, sin circulo ni unidad
+  de texto normal; su barra superior queda mas baja y la base coincide con los digitos;
   datos restantes abajo. Primer evento completo
   del encoder solo vuelve a principal conservando foco, sin acciones. Idle/Done,
   fallas, lectura invalida y OTA recuperan principal; no tapa menus ni borradores.
