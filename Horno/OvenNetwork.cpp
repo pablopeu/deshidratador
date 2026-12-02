@@ -40,6 +40,34 @@ static_assert(sizeof(Command) <= 192 && sizeof(Reply) <= 1600, "Presupuesto de c
 constexpr char keyboard[] =
     "{\"keyboard\":[[\"Estado\",\"Iniciar\",\"Detener\"],[\"Temp -1\",\"Temp +1\"],[\"Horas "
     "-1\",\"Horas +1\"],[\"Subprogramas\",\"Programas\"],[\"Ayuda\"]],\"resize_keyboard\":true}";
+// Ayuda accesible tambien durante un borrador, sin consultar ni modificar control.
+constexpr char telegramHelp[] =
+    "Ayuda del horno\n\n"
+    "/start: muestra estado y teclado; no inicia.\n"
+    "/estado: temperatura, fase, contador y paso.\n"
+    "/iniciar: ciclo NUEVO desde cero y primer paso; requiere estar sin falla.\n"
+    "/detener: cancela todo el ciclo.\n\n"
+    "Si aparece RESET SENSOR:\n"
+    "El equipo sigue leyendo el sensor. Tras 3 lecturas frescas <83 C durante al menos 2 s, "
+    "avisa que se recupero; sigue apagado y espera una orden. Esta version no recupera "
+    "automaticamente el ciclo.\n"
+    "/reanudar (alias /reiniciar): retoma SOLO el ciclo interrumpido guardado, con su tiempo "
+    "y paso. Si llevaba 7 de 8 h, queda 1 h. No suma la espera ni el apagon.\n"
+    "Sin ciclo a retomar: no quedo identificado un ciclo interrumpido. Puede ocurrir si "
+    "la falla venia de una version anterior a 1.7.6 o aparecio estando parado. "
+    "El contador 00:00 no permite saberlo. "
+    "En ese estado, pulsa RESET en el equipo y confirma: queda PARADO. Luego /iniciar "
+    "empieza un ciclo nuevo. No hay /reset por Telegram.\n"
+    "Sobretemperatura: RESET solo en el equipo.\n\n"
+    "/temp 60: objetivo manual, 20-80 C.\n"
+    "/time 8: duracion manual, 1-99 h.\n"
+    "Temp +/-1 y Horas +/-1: ajustes manuales. En programas se rechazan.\n"
+    "Subprogramas y Programas: abren el asistente. Guardar no inicia.\n"
+    "Atajos: /sub A 80 2; /programa P01 A-B-A-C; /nombre P01 FRUTAS; /usar P01; "
+    "/manual; /borrar P01. Nombres ASCII de hasta 8 caracteres.\n"
+    "/cancelar: descarta el borrador.\n"
+    "Ayuda, /ayuda o /help: muestra este texto sin cerrar el borrador.";
+static_assert(sizeof(telegramHelp) < 4096, "Ayuda dentro del limite de Telegram");
 // Construir texto de estado a partir de una copia recibida de control.
 String report(const Snapshot& s)
 {
@@ -75,7 +103,9 @@ String report(const Snapshot& s)
     if (s.phase == Phase::SensorFault)
         result += s.sensorRestartReady
                       ? "\nSensor recuperado. /reanudar conserva tiempo y paso del ciclo interrumpido."
-                      : s.sensorRecovered ? "\nSensor recuperado, sin ciclo guardado para retomar. RESET local deja parado."
+                      : s.sensorRecovered ? "\nSensor recuperado, sin ciclo guardado para retomar. Pulsa RESET en el equipo y "
+                                            "confirma: queda PARADO. Luego /iniciar empieza de cero. Envia Ayuda "
+                                            "para ver los detalles."
                                           : "\nSensor en observacion. /reanudar requiere 3 lecturas estables <83 C.";
     else if (s.phase == Phase::Overheat)
         result += "\nSobretemperatura enclavada: RESET exclusivamente local.";
@@ -670,7 +700,9 @@ void task(void*)
                             // comando explicito /iniciar sigue disponible y Detener siempre manda.
                             if (text == "Iniciar" && programDialog.active())
                                 known = false;
-                            if (!known)
+                            if (text == "Ayuda" || text == "/ayuda" || text == "/help")
+                                sendReply(telegramHelp, true, recipeKeyboard(programKeys));
+                            else if (!known)
                             {
                                 Reply& catalog = controlReply;
                                 Command query{Action::Status, 0, ++seq, millis()};
@@ -714,17 +746,7 @@ void task(void*)
                                         }
                                     }
                                     else
-                                        sendReply(
-                                            "Comandos: /temp 60, /time 8, /estado, /iniciar, "
-                                            "/detener. "
-                                            "Subprogramas y Programas abren el asistente. "
-                                            "Atajos: /sub A 80 2; /programa P01 A-B-A-C; "
-                                            "/nombre P01 FRUTAS; /usar P01; /manual; /borrar P01; "
-                                            "/cancelar. Guardar no inicia. Nombres ASCII de hasta "
-                                            "8 caracteres. "
-                                            "/start muestra el teclado. /reanudar retoma el ciclo "
-                                            "interrumpido por sensor, conservando tiempo y paso. "
-                                            "Sobretemperatura: RESET local.");
+                                        sendReply(telegramHelp);
                                 }
                             }
                             // Esperar respuesta correlacionada por id hasta 2 s; no reenviar
