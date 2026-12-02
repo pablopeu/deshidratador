@@ -4,9 +4,9 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-**Esta guía describe la versión 1.7.0, en la rama `feature/programas-telegram`.** Podés ver la versión instalada entrando
+**Esta guía describe la versión 1.7.1, en la rama `feature/programas-telegram`.** Podés ver la versión instalada entrando
 en **CFG**, a la derecha de la tercera fila. Las fuentes están en la
-[release v1.7.0](https://github.com/pablopeu/deshidratador/releases/tag/v1.7.0).
+[release v1.7.1](https://github.com/pablopeu/deshidratador/releases/tag/v1.7.1).
 
 Los mockups de LCD que siguen muestran las mismas cuatro filas y veinte columnas
 que dibuja el firmware. Son ejemplos de interfaz, con datos ilustrativos.
@@ -53,14 +53,14 @@ En el ejemplo de arriba, el equipo está parado y se preparó un ciclo manual de
 
 | Dónde mirar | Qué significa |
 | --- | --- |
-| `T.Set:60C` | Temperatura objetivo que querés mantener. En modo manual se edita acá. |
-| `Real:25.0C` | Temperatura medida por el sensor, no la temperatura elegida. |
-| `H.Set:08h` | Horas de mantenimiento configuradas. No incluye el tiempo inicial para llegar a la temperatura. |
-| `Pas:00:00` | Tiempo de mantenimiento transcurrido. Se puede cambiar por restante u hora estimada de fin desde CFG. |
+| `Obj 60C` | Temperatura objetivo que querés mantener. En modo manual se edita acá. |
+| `Real 25.0C` | Temperatura medida por el sensor, no la temperatura elegida. |
+| `Dur 08h` | Horas de mantenimiento configuradas. No incluye el tiempo inicial para llegar a la temperatura. |
+| `Pas  00:00` | Tiempo de mantenimiento transcurrido. Se puede cambiar por restante u hora estimada de fin desde CFG. |
 | `[INICIO]` | Arranca el ciclo seleccionado. Durante la marcha pasa a `[PARAR]`; ante una falla, a `[RESET]`. |
 | `[CFG]` | Configuración de reloj, WiFi y forma de mostrar el tiempo. |
-| `[MAN]` | Entrada a subprogramas y programas. Si elegiste uno, muestra su número, por ejemplo `[P01]`. |
-| `Est:PARADO` | Estado actual: parado, precalentando, en marcha, finalizado o una falla. |
+| `[PRG]` | Selector de programas guardados. Durante un ciclo combinado muestra el número activo, por ejemplo `[P01]`. Biblioteca permite crear y editar. |
+| `PARADO` | Estado actual: parado, precalentando, en marcha, finalizado o una falla. |
 | `9:05` abajo a la derecha | Hora local en formato de 24 horas. `--:--` indica que el reloj no tiene una hora válida. |
 | Último carácter de la tercera fila | Icono WiFi personalizado con conexión; `-` sin conexión; `A` con el portal de configuración abierto. |
 
@@ -71,13 +71,13 @@ giro o pulsación renueva el tiempo disponible.
 
 | Pantalla | Sin tocar la perilla durante… | Qué sucede |
 | --- | --- | --- |
-| MAN/P01 y sus listas, editores, ayudas y ejecución | **20 segundos** | Vuelve a la principal; descarta lo que todavía no guardaste. |
+| PRG/Pxx y sus listas, editores, ayudas y ejecución | **20 segundos** | Vuelve a la principal; descarta lo que todavía no guardaste. |
 | CFG y sus pantallas, incluida su ayuda | **5 segundos** | Vuelve a la principal; descarta borradores. |
 | Confirmaciones de parada o RESET | **5 segundos** | Se cancelan sin ejecutar la acción. |
 | Edición de temperatura u horas en la principal | **30 segundos** | Cancela el número que todavía no confirmaste. |
 
 Salir de una pantalla por inactividad **no detiene un ciclo**. El foco vuelve
-al botón por el que entraste: CFG o MAN/P01. El portal WiFi tiene su propio
+al botón por el que entraste: CFG o PRG/Pxx. El portal WiFi tiene su propio
 plazo de **5 minutos**, independiente de estos tiempos.
 
 ## Hacer un ciclo manual
@@ -87,9 +87,9 @@ Podés elegir **20 a 80 °C**, de un grado por vez, y **1 a 99 horas**, de una h
 por vez. Al estrenar una memoria sin ajustes anteriores se proponen 60 °C y 8 h;
 luego se recuperan tus valores guardados.
 
-1. En la principal, llevá `>` a **T.Set** y presioná.
+1. En la principal, llevá `>` a **Obj** y presioná.
 2. Girá hasta la temperatura deseada y presioná para confirmarla.
-3. Llevá `>` a **H.Set**, presioná, elegí las horas y presioná de nuevo.
+3. Llevá `>` a **Dur**, presioná, elegí las horas y presioná de nuevo.
 4. Revisá ambos valores. Llevá `>` a **INICIO** y presioná.
 
 ![Temperatura en edición, con el bloque sobre el número](docs/imagenes/editar-temperatura.svg)
@@ -103,7 +103,7 @@ Por ejemplo, 8 h a 60 °C significa llegar a 60 °C y después contar 8 h. Duran
 esas 8 h el contador sigue avanzando aunque la lectura oscile alrededor del objetivo.
 Al completar el tiempo aparece el estado finalizado y se apaga la salida.
 
-Mientras un ciclo manual está activo podés cambiar T.Set y H.Set con el mismo
+Mientras un ciclo manual está activo podés cambiar Obj y Dur con el mismo
 procedimiento. Se conserva el tiempo transcurrido: si llevás las horas a un
 valor que ya se cumplió, termina; si las aumentás, se extiende. Un ciclo que ya
 finalizó necesita otro **INICIO**, aunque después aumentes las horas.
@@ -128,10 +128,11 @@ hay que crearlo, no viene cargado como receta de fábrica.
 
 ### 1. Guardá primero las letras A, B y C
 
-En la principal elegí **MAN**. Si ya tenés un programa seleccionado, la entrada
-se llama **P01**, P02, etc.; abre el mismo menú.
+En la principal elegí **PRG > Biblioteca**. Durante un ciclo combinado el botón
+se llama **P01**, P02, etc.; conserva el mismo acceso. Biblioteca mantiene el
+recorrido de creación: Subprogramas primero y Programas después.
 
-![Menú MAN, con Subprogramas antes que Programas](docs/imagenes/menu-man.svg)
+![Biblioteca, con Subprogramas antes que Programas](docs/imagenes/menu-man.svg)
 
 1. Entrá a **Subprogramas**.
 2. Elegí **A vacío** y presioná. Si ya existe A, vas a editar sus valores.
@@ -152,7 +153,7 @@ La lista queda así; las letras sin usar siguen vacías:
 
 ### 2. Armá P01 con la secuencia A-B-A-C
 
-1. Desde la lista de letras, buscá **Volver** al final para regresar a MAN.
+1. Desde la lista de letras, buscá **Volver** al final para regresar a Biblioteca.
 2. Entrá a **Programas** y elegí **P01 vacío**.
 3. Presioná **Crear**.
 4. Presioná **Agregar paso**, elegí **A** y presioná.
@@ -168,24 +169,34 @@ se pierde ese borrador y se conserva la versión guardada anteriormente.
 
 ### 3. Elegilo para ejecutar y luego iniciá
 
-Guardar una receta y elegirla para ejecutar son dos acciones distintas.
+Desde la principal, **PRG** abre directamente los programas guardados: no mezcla
+posiciones vacías con recetas disponibles ni obliga a pasar por el editor.
+Cada fila muestra Pxx, su nombre de hasta ocho caracteres y las horas de
+mantenimiento. Estas horas no incluyen las esperas de temperatura.
 
-1. Entrá a **P01** y elegí **Seleccionar**.
-2. Girá para revisar todos los pasos y la fila **Total: 11h**.
-3. Volvé a la primera opción, **Aplicar P01**, y presioná.
-4. En la principal vas a ver **P01** donde antes decía MAN.
-5. Cuando quieras empezar, elegí **INICIO** y presioná.
+![Selector de programas guardados por nombre y horas](docs/imagenes/elegir-programa.svg)
 
-![Revisión del programa y opción Aplicar P01](docs/imagenes/revisar-programa.svg)
+1. Entrá a **PRG** y elegí el programa, por ejemplo **P01**.
+2. Revisá su nombre, **Total: 11h** y los pasos desplazando la lista.
+3. Volvé a **Elegir P01** y presioná. Queda preparado, sin iniciar.
+4. La principal muestra **P01 PARADO** en el pie; el botón sigue siendo **PRG**.
+5. Elegí **INICIO** cuando quieras empezar. El botón pasa a **P01** durante
+   el precalentamiento y la marcha.
 
-![Total de mantenimiento de P01](docs/imagenes/total-programa.svg)
+![Revisión del programa y opción Elegir P01](docs/imagenes/revisar-programa.svg)
 
-**Guardar no inicia. Aplicar tampoco inicia. INICIO arranca desde el primer paso.**
+**Volver** o el timeout de 20 segundos durante la revisión conservan la selección
+anterior. Al volver a PRG, el foco queda en el programa seleccionado.
+**Biblioteca** abre los editores existentes. Si no hay programas, se muestra
+**SIN PROGRAMAS** con acceso a Biblioteca. Durante un ciclo, el selector ofrece
+**Ejecución**, Biblioteca y Volver; para cambiar el programa hay que detenerlo.
 
-El recorrido completo es:
+**Guardar no inicia. Elegir tampoco inicia. INICIO arranca desde el primer paso.**
 
-**MAN → Subprogramas → Guardar letras → Programas → Crear → Agregar pasos →
-Guardar → Seleccionar → Aplicar P01 → INICIO.**
+Para crear: **PRG > Biblioteca > Subprogramas > Guardar letras > Programas >
+Crear > Agregar pasos > Guardar**. Para usar una receta guardada:
+**PRG > Pxx > Elegir Pxx > INICIO**. La ficha del editor conserva Seleccionar
+como acceso a la misma revisión.
 
 ## Seguir, detener y cambiar un programa
 
@@ -207,12 +218,11 @@ función independiente de ventilación para acelerar esa bajada.
 ![Segundo paso del programa, esperando bajar a 50 grados](docs/imagenes/programa-en-marcha.svg)
 
 En esta pantalla, `B02/04` quiere decir **letra B, paso 2 de 4**. `50C` es el
-objetivo y `R:65.0C` la lectura actual. `H.Set:03h` corresponde a B, y
-`Res:03:00` indica que todavía quedan sus tres horas de mantenimiento:
+objetivo y `Real65.0C` la lectura actual. `Dur 03h` corresponde a B, y
+`Res  03:00` indica que todavía quedan sus tres horas de mantenimiento:
 aún está esperando llegar a 50 °C. Pas y Res siempre corresponden al **paso actual**.
 
-Para consultar el avance general, entrá a **P01 > Programas** y buscá
-**Ejecución** al final de la lista. Esa opción aparece mientras está activo
+Para consultar el avance general, entrá a **P01 > Ejecución**. Esa opción aparece mientras está activo
 un ciclo combinado. Permite recorrer el paso actual y los tiempos de mantenimiento
 del conjunto; las esperas térmicas no se suman como horas de mantenimiento.
 
@@ -228,7 +238,7 @@ empieza desde el primer paso, no desde donde lo detuviste.
 
 ### Editar o borrar recetas
 
-Para cambiar una letra, entrá a **MAN/P01 > Subprogramas > letra**, modificá
+Para cambiar una letra, entrá a **PRG/Pxx > Biblioteca > Subprogramas > letra**, modificá
 los valores y elegí **Guardar**. Los programas que usan esa letra tomarán los
 nuevos valores cuando vuelvas a seleccionarlos.
 
@@ -239,8 +249,8 @@ Podés guardar hasta veinte pasos por programa.
 
 Al comenzar un ciclo, el equipo guarda una copia de todos sus pasos.
 **Editar la biblioteca durante la marcha no cambia la ejecución que ya empezó.**
-Después de cualquier cambio de biblioteca, volvé a **Seleccionar > Aplicar**
-el programa antes del próximo INICIO, incluso si modificaste otra letra o programa.
+Después de cualquier cambio de biblioteca, volvé a elegir el programa desde
+**PRG > Pxx > Elegir Pxx** antes del próximo INICIO, incluso si modificaste otra letra o programa.
 Si aparece **Revisar programa**, ese es el recorrido que tenés que repetir.
 
 **Borrar** aparece al seguir girando en el editor de una letra existente o en
@@ -250,16 +260,16 @@ Tampoco se puede borrar el programa seleccionado.
 
 ### Volver a manual
 
-Con el ciclo inactivo, entrá a **P01 > Programas**, seguí hasta el final y elegí
-**Volver a manual**. Se recuperan los últimos ajustes manuales de temperatura
-y horas. La principal vuelve a mostrar MAN. Elegir el modo no arranca un ciclo.
+Con el ciclo inactivo, entrá a **PRG** y elegí **Volver a manual**. También
+se conserva esa opción dentro de Biblioteca > Programas. Se recuperan los últimos ajustes manuales de temperatura
+y horas. El botón de la principal muestra PRG. Elegir el modo no arranca un ciclo.
 
 ### Leer las ayudas del propio equipo
 
-**MAN/P01 > Ayuda Programas** recuerda cómo crear las letras y armar una secuencia.
+**PRG/Pxx > Biblioteca > Ayuda Programas** recuerda cómo crear las letras y armar una secuencia.
 **CFG > Ayuda** explica las opciones de configuración. Las cuatro filas se usan
 para texto, sin título ni pie: girá para leer y presioná para volver.
-Si dejás de interactuar, vuelve a la principal a los 20 s en MAN o 5 s en CFG.
+Si dejás de interactuar, vuelve a la principal a los 20 s en PRG o 5 s en CFG.
 En el LCD real los nombres de opciones se destacan en **mayúsculas**; en el mockup HTML se
 ven con letras invertidas.
 
@@ -536,10 +546,10 @@ Las instrucciones para iniciarlo están al final, en
 
 | Duda | Explicación |
 | --- | --- |
-| No veo MAN o Programas. | Revisá la versión en CFG. Esta guía describe 1.7.0; el firmware anterior tiene otros menús. |
+| No veo PRG o Biblioteca. | Revisá la versión en CFG. Esta guía describe 1.7.1; el firmware anterior tiene otros menús. |
 | El contador está en cero, aunque ya inicié. | Todavía puede estar esperando alcanzar la temperatura del primer paso. Las horas cuentan después. |
 | El tiempo total no coincide con las 11 h del ejemplo. | Las 11 h son solo mantenimiento; faltan las esperas para subir o bajar la temperatura. |
-| Guardé P01 pero la principal sigue en MAN. | Falta entrar a P01 > Seleccionar > Aplicar P01. Después INICIO comienza el ciclo. |
+| Guardé P01: ¿cómo lo uso? | Entrá a PRG > P01 > Elegir P01. El pie muestra P01 PARADO; INICIO comienza el ciclo. PRG pasa a P01 mientras corre. |
 | No puedo cambiar temperatura en P01. | Esos campos muestran el paso y son de lectura. Editá su letra para una futura ejecución o volvé a manual con el ciclo inactivo. |
 | Volví a un menú y desaparecieron mis cambios. | El borrador venció o saliste sin Guardar. En la principal basta confirmar cada número; en letras, programas y reloj hace falta Guardar. |
 | ¿Por qué el calefactor no se enciende inmediatamente? | Puede estar esperando una lectura válida, el bloqueo de encendido de 10 s o que baje la temperatura. Revisá el estado y la temperatura medida. |
@@ -553,13 +563,13 @@ Las instrucciones para iniciarlo están al final, en
 ## Notas técnicas
 
 A partir de acá se conserva la referencia de instalación, compilación, carga,
-persistencia e historial. La versión 1.7.0 agrega Telegram y nombres en
+persistencia e historial. La versión 1.7.1 incluye Telegram y nombres en
 `feature/programas-telegram`, desde `main` 1.6.1. Se mantiene esta etapa aislada
 hasta una nueva orden de fusión. Las fuentes de cada entrega quedan fijadas en su tag.
 
 ### Herramienta de práctica local
 
-En una copia de `feature/programas-telegram` o del tag `v1.7.0`, con Python 3 disponible:
+En una copia de `feature/programas-telegram` o del tag `v1.7.1`, con Python 3 disponible:
 
 ```sh
 make mockup
@@ -580,9 +590,9 @@ por resistencia y ventilador. Un solo firmware, temperatura 20-80 °C y duracion
 Incluye diez subprogramas A-J y diez programas P01-P10 de hasta veinte pasos.
 Proyecto personal actualmente en banco, sin horno conectado hasta que el usuario
 valide el firmware. Conserva el control local, Telegram y ArduinoOTA. Reglas de mantenimiento y pinout en
-[AGENTS.md](https://github.com/pablopeu/deshidratador/blob/v1.7.0/AGENTS.md); resultados y banco pendiente en [PRUEBAS](https://github.com/pablopeu/deshidratador/blob/v1.7.0/docs/PRUEBAS.md).
+[AGENTS.md](https://github.com/pablopeu/deshidratador/blob/v1.7.1/AGENTS.md); resultados y banco pendiente en [PRUEBAS](https://github.com/pablopeu/deshidratador/blob/v1.7.1/docs/PRUEBAS.md).
 
-Version 1.7.0 en `feature/programas-telegram`: [asistente Telegram, nombres y migración](docs/TELEGRAM_PROGRAMAS.md).
+Version 1.7.1: principal de dos columnas, PRG y selector directo. En `feature/programas-telegram` se conserva: [asistente Telegram, nombres y migración](docs/TELEGRAM_PROGRAMAS.md).
 Los programas combinados se incorporaron en 1.6.0: [diseño de subprogramas y ciclos](https://github.com/pablopeu/deshidratador/blob/feature/programas-telegram/docs/PLAN_PROGRAMAS.md)
 y [mockup de LCD/encoder para navegador](https://github.com/pablopeu/deshidratador/blob/feature/programas-telegram/mockup/README.md). `make mockup` muestra
 su URL en la red local, sin compilar ni comunicarse con el ESP32.
@@ -668,22 +678,23 @@ El monitor serie funciona por USB a 115200; OTA no proporciona monitor remoto.
 
 LCD: girar navega, pulsar edita/confirma; parada local con confirmacion. RESET local
 solo con sensor fresco y <83 °C, queda parado. La tercera fila muestra
-`[INICIO][CFG][MAN]` e indicador WiFi; al seleccionar programa, MAN cambia a P01.
+`[INICIO][CFG][PRG]` e indicador WiFi; durante un ciclo combinado, PRG cambia a Pxx.
 Los ajustes manuales de temperatura/horas siguen en la principal (borrador 30 s).
 
-MAN abre Subprogramas, Programas, Ayuda Programas y Volver. Crear una letra A-J,
+PRG lista programas guardados; Biblioteca abre Subprogramas, Programas, Ayuda Programas
+y Volver. Crear una letra A-J,
 editar temperatura/horas y Guardar. Despues crear P01-P10, Agregar paso y elegir
-letras (ejemplo A-B-A-C). Guardar, Seleccionar, Aplicar; INICIO arranca.
+letras (ejemplo A-B-A-C). Guardar; PRG > Pxx > Elegir Pxx lo prepara e INICIO arranca.
 Guardar nunca arranca. Las cuatro filas de ayuda se desplazan con el encoder;
-pulsar vuelve. Todo el arbol MAN tiene timeout de **20 s** sin interaccion.
+pulsar vuelve. Todo el arbol PRG tiene timeout de **20 s** sin interaccion.
 
 Cada paso espera alcanzar su temperatura antes de contar. Si debe bajar, la
 salida compartida permanece OFF hasta cruzar el objetivo; no hay enfriamiento
 forzado. A=2h/80°C, B=3h/50°C y C=4h/60°C hacen A-B-A-C de 11h de mantenimiento,
 mas esperas termicas. Al iniciar se copia la secuencia completa; editar la
 biblioteca no cambia ese ciclo. PARAR cancela todo y otro INICIO vuelve a A.
-En combinado los campos son de lectura; Volver a manual aparece dentro de
-Programas cuando esta inactivo, recuperando los ajustes manuales anteriores.
+En combinado los campos son de lectura; Volver a manual aparece en PRG y dentro de
+Biblioteca > Programas cuando esta inactivo, recuperando los ajustes manuales anteriores.
 Una edicion de biblioteca exige volver a seleccionar antes del proximo inicio.
 
 CFG conserva Reloj RTC, WiFi, Tiempo/version y agrega `[Ayuda]     [Volver]`
@@ -770,7 +781,7 @@ de Telegram y nombres está aislada en feature/programas-telegram.
 ```sh
 git clone https://github.com/pablopeu/deshidratador.git
 cd deshidratador
-git switch --detach v1.7.0
+git switch --detach v1.7.1
 make setup
 # Traer por un canal privado el Horno/Secrets.h vigente; no publicarlo.
 chmod 600 Horno/Secrets.h
@@ -781,13 +792,13 @@ make build
 Secrets.h no esta en GitHub ni en los archivos de fuentes de la release. Si se
 parte de Secrets.example.h, completar las claves AP/OTA vigentes; vacias no
 compilan. Token/chat y credenciales WiFi permanecen en la NVS del ESP32, no se
-solicitan otra vez. Este Debian no tiene ESP32 conectado; la entrega 1.7.0 no
+solicitan otra vez. Este Debian no tiene ESP32 conectado; la entrega 1.7.1 no
 incluye carga ni validacion fisica. Las instrucciones de carga siguen requiriendo
 una orden explicita y puerto correcto.
 
 ### Historial y publicacion
 
-[Notas historicas](https://github.com/pablopeu/deshidratador/blob/v1.7.0/docs/HISTORIA.md) archivadas, saneadas y potencialmente obsoletas.
+[Notas historicas](https://github.com/pablopeu/deshidratador/blob/v1.7.1/docs/HISTORIA.md) archivadas, saneadas y potencialmente obsoletas.
 Tag v1.4.8 preserva la logica original; se extrajeron claves antes del primer commit y
 se elimino su impresion serie. ZIP original verificado y prompt quedan solo locales.
 Tag v1.5.0 identifica la primera migracion. La revision 1.5.1 permite recuperar

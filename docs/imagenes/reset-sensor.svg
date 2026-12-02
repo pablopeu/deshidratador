@@ -1,46 +1,38 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="238" viewBox="0 0 640 238" role="img" aria-labelledby="title desc">
-<title id="title">Lectura recuperada · falta RESET local</title>
-<desc id="desc">Mockup de LCD 20 por 4. T.Set:60C Real:25.0C / H.Set:08h Pas:00:00 / &gt;RESET ][CFG][MAN] - /  RESET SENSOR   9:05</desc>
+<title id="title">Sensor recuperado · RESET local</title>
+<desc id="desc">Mockup de LCD 20 por 4. Real 25.0C  Obj 60C  / Pas  00:00  Dur 08h  / &gt;RESET ][CFG][PRG] - / RESET SENSOR   23:21</desc>
 <rect width="640" height="238" rx="16" fill="#142c32"/>
-<text x="24" y="29" fill="#e1eee9" font-family="sans-serif" font-size="16">Lectura recuperada · falta RESET local</text>
+<text x="24" y="29" fill="#e1eee9" font-family="sans-serif" font-size="16">Sensor recuperado · RESET local</text>
 <rect x="22" y="47" width="596" height="161" rx="8" fill="#b8d6a2"/>
-<text x="40" y="80" font-family="monospace" font-size="27" fill="#203a24">T</text>
-<text x="68" y="80" font-family="monospace" font-size="27" fill="#203a24">.</text>
-<text x="96" y="80" font-family="monospace" font-size="27" fill="#203a24">S</text>
-<text x="124" y="80" font-family="monospace" font-size="27" fill="#203a24">e</text>
-<text x="152" y="80" font-family="monospace" font-size="27" fill="#203a24">t</text>
-<text x="180" y="80" font-family="monospace" font-size="27" fill="#203a24">:</text>
-<text x="208" y="80" font-family="monospace" font-size="27" fill="#203a24">6</text>
-<text x="236" y="80" font-family="monospace" font-size="27" fill="#203a24">0</text>
-<text x="264" y="80" font-family="monospace" font-size="27" fill="#203a24">C</text>
-<text x="320" y="80" font-family="monospace" font-size="27" fill="#203a24">R</text>
-<text x="348" y="80" font-family="monospace" font-size="27" fill="#203a24">e</text>
-<text x="376" y="80" font-family="monospace" font-size="27" fill="#203a24">a</text>
-<text x="404" y="80" font-family="monospace" font-size="27" fill="#203a24">l</text>
-<text x="432" y="80" font-family="monospace" font-size="27" fill="#203a24">:</text>
-<text x="460" y="80" font-family="monospace" font-size="27" fill="#203a24">2</text>
-<text x="488" y="80" font-family="monospace" font-size="27" fill="#203a24">5</text>
-<text x="516" y="80" font-family="monospace" font-size="27" fill="#203a24">.</text>
-<text x="544" y="80" font-family="monospace" font-size="27" fill="#203a24">0</text>
-<text x="572" y="80" font-family="monospace" font-size="27" fill="#203a24">C</text>
-<text x="40" y="116" font-family="monospace" font-size="27" fill="#203a24">H</text>
-<text x="68" y="116" font-family="monospace" font-size="27" fill="#203a24">.</text>
-<text x="96" y="116" font-family="monospace" font-size="27" fill="#203a24">S</text>
-<text x="124" y="116" font-family="monospace" font-size="27" fill="#203a24">e</text>
-<text x="152" y="116" font-family="monospace" font-size="27" fill="#203a24">t</text>
-<text x="180" y="116" font-family="monospace" font-size="27" fill="#203a24">:</text>
+<text x="40" y="80" font-family="monospace" font-size="27" fill="#203a24">R</text>
+<text x="68" y="80" font-family="monospace" font-size="27" fill="#203a24">e</text>
+<text x="96" y="80" font-family="monospace" font-size="27" fill="#203a24">a</text>
+<text x="124" y="80" font-family="monospace" font-size="27" fill="#203a24">l</text>
+<text x="180" y="80" font-family="monospace" font-size="27" fill="#203a24">2</text>
+<text x="208" y="80" font-family="monospace" font-size="27" fill="#203a24">5</text>
+<text x="236" y="80" font-family="monospace" font-size="27" fill="#203a24">.</text>
+<text x="264" y="80" font-family="monospace" font-size="27" fill="#203a24">0</text>
+<text x="292" y="80" font-family="monospace" font-size="27" fill="#203a24">C</text>
+<text x="376" y="80" font-family="monospace" font-size="27" fill="#203a24">O</text>
+<text x="404" y="80" font-family="monospace" font-size="27" fill="#203a24">b</text>
+<text x="432" y="80" font-family="monospace" font-size="27" fill="#203a24">j</text>
+<text x="488" y="80" font-family="monospace" font-size="27" fill="#203a24">6</text>
+<text x="516" y="80" font-family="monospace" font-size="27" fill="#203a24">0</text>
+<text x="544" y="80" font-family="monospace" font-size="27" fill="#203a24">C</text>
+<text x="40" y="116" font-family="monospace" font-size="27" fill="#203a24">P</text>
+<text x="68" y="116" font-family="monospace" font-size="27" fill="#203a24">a</text>
+<text x="96" y="116" font-family="monospace" font-size="27" fill="#203a24">s</text>
+<text x="180" y="116" font-family="monospace" font-size="27" fill="#203a24">0</text>
 <text x="208" y="116" font-family="monospace" font-size="27" fill="#203a24">0</text>
-<text x="236" y="116" font-family="monospace" font-size="27" fill="#203a24">8</text>
-<text x="264" y="116" font-family="monospace" font-size="27" fill="#203a24">h</text>
-<text x="320" y="116" font-family="monospace" font-size="27" fill="#203a24">P</text>
-<text x="348" y="116" font-family="monospace" font-size="27" fill="#203a24">a</text>
-<text x="376" y="116" font-family="monospace" font-size="27" fill="#203a24">s</text>
-<text x="404" y="116" font-family="monospace" font-size="27" fill="#203a24">:</text>
-<text x="432" y="116" font-family="monospace" font-size="27" fill="#203a24">0</text>
-<text x="460" y="116" font-family="monospace" font-size="27" fill="#203a24">0</text>
-<text x="488" y="116" font-family="monospace" font-size="27" fill="#203a24">:</text>
-<text x="516" y="116" font-family="monospace" font-size="27" fill="#203a24">0</text>
-<text x="544" y="116" font-family="monospace" font-size="27" fill="#203a24">0</text>
+<text x="236" y="116" font-family="monospace" font-size="27" fill="#203a24">:</text>
+<text x="264" y="116" font-family="monospace" font-size="27" fill="#203a24">0</text>
+<text x="292" y="116" font-family="monospace" font-size="27" fill="#203a24">0</text>
+<text x="376" y="116" font-family="monospace" font-size="27" fill="#203a24">D</text>
+<text x="404" y="116" font-family="monospace" font-size="27" fill="#203a24">u</text>
+<text x="432" y="116" font-family="monospace" font-size="27" fill="#203a24">r</text>
+<text x="488" y="116" font-family="monospace" font-size="27" fill="#203a24">0</text>
+<text x="516" y="116" font-family="monospace" font-size="27" fill="#203a24">8</text>
+<text x="544" y="116" font-family="monospace" font-size="27" fill="#203a24">h</text>
 <text x="40" y="152" font-family="monospace" font-size="27" fill="#203a24">&gt;</text>
 <text x="68" y="152" font-family="monospace" font-size="27" fill="#203a24">R</text>
 <text x="96" y="152" font-family="monospace" font-size="27" fill="#203a24">E</text>
@@ -54,25 +46,26 @@
 <text x="348" y="152" font-family="monospace" font-size="27" fill="#203a24">G</text>
 <text x="376" y="152" font-family="monospace" font-size="27" fill="#203a24">]</text>
 <text x="404" y="152" font-family="monospace" font-size="27" fill="#203a24">[</text>
-<text x="432" y="152" font-family="monospace" font-size="27" fill="#203a24">M</text>
-<text x="460" y="152" font-family="monospace" font-size="27" fill="#203a24">A</text>
-<text x="488" y="152" font-family="monospace" font-size="27" fill="#203a24">N</text>
+<text x="432" y="152" font-family="monospace" font-size="27" fill="#203a24">P</text>
+<text x="460" y="152" font-family="monospace" font-size="27" fill="#203a24">R</text>
+<text x="488" y="152" font-family="monospace" font-size="27" fill="#203a24">G</text>
 <text x="516" y="152" font-family="monospace" font-size="27" fill="#203a24">]</text>
 <text x="572" y="152" font-family="monospace" font-size="27" fill="#203a24">-</text>
-<text x="68" y="188" font-family="monospace" font-size="27" fill="#203a24">R</text>
-<text x="96" y="188" font-family="monospace" font-size="27" fill="#203a24">E</text>
-<text x="124" y="188" font-family="monospace" font-size="27" fill="#203a24">S</text>
-<text x="152" y="188" font-family="monospace" font-size="27" fill="#203a24">E</text>
-<text x="180" y="188" font-family="monospace" font-size="27" fill="#203a24">T</text>
-<text x="236" y="188" font-family="monospace" font-size="27" fill="#203a24">S</text>
-<text x="264" y="188" font-family="monospace" font-size="27" fill="#203a24">E</text>
-<text x="292" y="188" font-family="monospace" font-size="27" fill="#203a24">N</text>
-<text x="320" y="188" font-family="monospace" font-size="27" fill="#203a24">S</text>
-<text x="348" y="188" font-family="monospace" font-size="27" fill="#203a24">O</text>
-<text x="376" y="188" font-family="monospace" font-size="27" fill="#203a24">R</text>
-<text x="488" y="188" font-family="monospace" font-size="27" fill="#203a24">9</text>
+<text x="40" y="188" font-family="monospace" font-size="27" fill="#203a24">R</text>
+<text x="68" y="188" font-family="monospace" font-size="27" fill="#203a24">E</text>
+<text x="96" y="188" font-family="monospace" font-size="27" fill="#203a24">S</text>
+<text x="124" y="188" font-family="monospace" font-size="27" fill="#203a24">E</text>
+<text x="152" y="188" font-family="monospace" font-size="27" fill="#203a24">T</text>
+<text x="208" y="188" font-family="monospace" font-size="27" fill="#203a24">S</text>
+<text x="236" y="188" font-family="monospace" font-size="27" fill="#203a24">E</text>
+<text x="264" y="188" font-family="monospace" font-size="27" fill="#203a24">N</text>
+<text x="292" y="188" font-family="monospace" font-size="27" fill="#203a24">S</text>
+<text x="320" y="188" font-family="monospace" font-size="27" fill="#203a24">O</text>
+<text x="348" y="188" font-family="monospace" font-size="27" fill="#203a24">R</text>
+<text x="460" y="188" font-family="monospace" font-size="27" fill="#203a24">2</text>
+<text x="488" y="188" font-family="monospace" font-size="27" fill="#203a24">3</text>
 <text x="516" y="188" font-family="monospace" font-size="27" fill="#203a24">:</text>
-<text x="544" y="188" font-family="monospace" font-size="27" fill="#203a24">0</text>
-<text x="572" y="188" font-family="monospace" font-size="27" fill="#203a24">5</text>
-<text x="24" y="226" fill="#a8c1bc" font-family="sans-serif" font-size="12">Ejemplo de interfaz · firmware 1.7.0 · no es una fotografía del equipo</text>
+<text x="544" y="188" font-family="monospace" font-size="27" fill="#203a24">2</text>
+<text x="572" y="188" font-family="monospace" font-size="27" fill="#203a24">1</text>
+<text x="24" y="226" fill="#a8c1bc" font-family="sans-serif" font-size="12">Ejemplo de interfaz · firmware 1.7.1 · no es una fotografía del equipo</text>
 </svg>

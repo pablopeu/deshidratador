@@ -436,3 +436,53 @@ Pendiente en el equipo, bajo orden de carga/prueba:
 Firmware <=1.6.1 desconoce library-v2; una degradacion requiere preparar datos
 compatibles explicitamente. Las pruebas de PC no autorizan una carga ni sustituyen
 las comprobaciones fisicas pendientes.
+
+## Version 1.7.1 — 2026-12-01 — Principal clara y selector PRG
+
+Se mantiene aislada en `feature/programas-telegram`; main conserva 1.6.1.
+Se adopta por orden del usuario la principal de dos columnas y PRG en lugar
+de MAN. El ESP32 no esta conectado a este Debian: verificaciones de PC.
+
+- [x] Antes de modificar: `make test` completo y 18 pruebas JavaScript de 1.7.0.
+- [x] `make test`: once ejecutables C++ aprobados, incluidas migracion,
+      corrupcion/prioridades, control termico, autorizacion Telegram y carreras OTA.
+- [x] UI nativa: edicion Obj/Dur en columnas 16–17 sin cambiar limites ni contador,
+      LCD diferencial, WiFi/CGRAM, RTC, Pas/Res/Fin y fallas completas conservados.
+- [x] PRG enumera solo programas guardados, incluye posiciones no consecutivas,
+      nombre de ocho caracteres y total de 1980 h; revision con titulo/total/pasos.
+      Elegir deja Idle sin arrancar; INICIO explicito cambia PRG a Pxx en marcha.
+- [x] Revisión/Volver y timeout de 20 s no seleccionan ni escriben. El foco vuelve
+      a PRG y al reabrir se enfoca el seleccionado. Volver a manual recupera ajustes.
+      Durante marcha solo se ofrece Ejecucion/Biblioteca/Volver en el acceso directo.
+- [x] Revision de biblioteca capturada al revisar y conservada en SelectProgram;
+      rechazo Changed muestra Revisar programa. La validacion de control no cambia.
+- [x] Creacion A/B/C y A-B-A-C, insercion/quita sin guardar, rechazo de guardado,
+      borrado con revision actual, veinte pasos y lectura -55 C sin truncar el objetivo.
+- [x] AddressSanitizer y UndefinedBehaviorSanitizer sobre test_program_display,
+      sin hallazgos.
+- [x] `node --test tests/mockup.test.cjs tests/help-editor.test.cjs`: 21 pruebas.
+- [x] Chrome headless contra URL LAN: crear A/B/C y A-B-A-C con controles visibles,
+      nombrar FRUTAS, elegir desde PRG, revision/cancelacion sin escritura,
+      seleccion Idle, inicio P01, Ejecucion y lectura de la ayuda actualizada.
+      Vista movil 390 px sin desborde y sin errores JavaScript.
+- [x] HelpText.h y ayuda predeterminada del mockup: filas identicas, ASCII y ancho
+      maximo 20. Los borradores de ayuda del navegador siguen teniendo prioridad.
+- [x] `make build` con toolchain/FQBN del lock y dos slots de 1966080 bytes:
+      aplicacion OTA **1298672 / 1966080 bytes (66,05%)**;
+      RAM estatica **60888 bytes**, quedan **266792 bytes** antes de asignaciones
+      dinamicas. Version.h, encabezado del INO y mockup sincronizados a 1.7.1.
+- [x] `make secrets`: archivos/indice, valores de claves locales conocidos e
+      historial completo con gitleaks, sin hallazgos antes de publicar.
+
+Mockup de revision servido en `http://192.168.68.117:8136/`, exclusivamente la
+carpeta mockup. HTTP 200 verificado; rutas privadas fuera de esa carpeta no se
+sirven. La ayuda se lee desde PRG > Biblioteca > Ayuda Programas o en la pestana
+Editor de ayudas > Ayuda Programas · PRG. No se modifican esquemas NVS ni control.
+
+Pendiente en el equipo, bajo orden de carga/prueba:
+
+- [ ] Cargar 1.7.1 conservando memoria y fase/contador.
+- [ ] Comprobar LCD/encoder fisicos: legibilidad de columnas, selector con varios
+      programas, revision desplazable, PRG/Pxx, regreso a manual y timeouts.
+- [ ] Repetir las comprobaciones fisicas de control, NVS, red, Telegram y OTA que
+      siguen pendientes en las versiones anteriores.

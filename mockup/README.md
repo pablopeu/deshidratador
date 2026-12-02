@@ -31,15 +31,20 @@ Girar: botones a ambos lados del encoder, rueda del mouse sobre el controlador
 o flechas del teclado. Pulsar: centro del encoder o Enter. En celular se usan
 los mismos botones. El foco mantiene `>` y los campos editables parpadean.
 
-La biblioteca empieza vacía. Girar hasta `[MAN]` abre Subprogramas, Programas,
-Ayuda Programas y Volver, en ese orden. La tercera fila reúne
-`[INICIO][CFG][MAN]` y el indicador WiFi;
-`[P01]` reemplaza a `[MAN]` al seleccionar un programa. H.Set queda en la segunda
-fila. Crear A/B/C desde Subprogramas; cada campo se confirma pulsando
-y el conjunto se guarda con Guardar. Después crear P01 desde Programas y añadir
-las letras A, B, A, C. Guardar no inicia: Seleccionar → Aplicar y luego INICIO.
-Con un programa seleccionado e inactivo, Programas ofrece Volver a manual.
-Durante una ejecución combinada, esa lista permite consultar Ejecución.
+La biblioteca empieza vacía. PRG abre el selector de programas guardados con su
+nombre y horas; si no hay ninguno, muestra SIN PROGRAMAS y Biblioteca/Volver.
+Biblioteca conserva Subprogramas, Programas, Ayuda Programas y Volver.
+La principal usa dos columnas: Real y Pas/Res/Fin a la izquierda, Obj/Dur a la
+derecha. La tercera fila reúne `[INICIO][CFG][PRG]` y el indicador WiFi; `[Pxx]`
+reemplaza a `[PRG]` solo durante precalentamiento/marcha de un programa.
+El pie identifica `Pxx PARADO` antes de iniciar.
+
+Creá A/B/C desde PRG > Biblioteca > Subprogramas y confirmá con Guardar. Después
+creá P01 desde Biblioteca > Programas, agregá A-B-A-C y guardá. Para usarlo:
+PRG > P01 > Elegir P01 > INICIO. La revisión muestra nombre, total y pasos;
+Volver o timeout no cambian la selección. PRG conserva el foco del seleccionado.
+Durante marcha ofrece Ejecución, Biblioteca y Volver. Volver a manual aparece
+inactivo tanto en PRG como dentro de Biblioteca > Programas.
 
 Ayuda Programas explica el recorrido dentro del propio LCD. Las cuatro filas
 se usan para texto, sin título ni pie. Girar desplaza una línea; pulsar vuelve
@@ -53,11 +58,11 @@ El botón Cargar ejemplo A-B-A-C prepara A=2 h/80 °C, B=3 h/50 °C y C=4 h/60 �
 con P01 ya guardado. Solicita confirmación porque reemplaza los datos del mockup.
 Empezar de cero borra únicamente esa memoria del navegador.
 
-Todo el arbol MAN, sus editores y ayuda vencen a los veinte segundos sin
+Todo el arbol PRG, sus editores y ayuda vencen a los veinte segundos sin
 interaccion. CFG y sus pantallas conservan cinco segundos. Pausar timeout permite
 explorarlos despacio; al desmarcarlo vuelve el comportamiento propuesto. Al
 vencer, el foco se conserva en el botón de origen de la principal (CFG o
-MAN/P01), también desde las ayudas y subpantallas. El banco virtual ajusta
+PRG/Pxx), también desde las ayudas y subpantallas. El banco virtual ajusta
 el sensor, lleva la lectura al objetivo, acelera el contador
 o suma una hora. Durante espera de temperatura no se suma mantenimiento. No
 se modela automáticamente la evolución térmica: el usuario mueve la lectura.
@@ -73,7 +78,7 @@ El mockup también permite comprobar la falla a 85 °C y su RESET local bajo 83 
 El guardado usa localStorage en este navegador y este origen (IP/puerto), con
 la clave `horno.ui.programas.v1`. Otro navegador o una URL distinta tienen su
 propia memoria. Las pantallas de WiFi y reloj son simuladas; CFG abre el menú
-de configuración con la nueva fila Ayuda/Volver. La version visible 1.7.0 corresponde
+de configuración con la nueva fila Ayuda/Volver. La version visible 1.7.1 corresponde
 a la entrega del firmware.
 
 La UI está escrita en JavaScript para explorar el diseño sin compilar. No ejecuta
@@ -165,10 +170,24 @@ actualizar los archivos del mockup. Version 1.6.1 visible en CFG.
 
 El panel Nombre desde Telegram · simulado permite elegir P01-P10, escribir un
 nombre y ver la adaptacion a ocho caracteres ASCII antes de aplicarla. Proba
-con ABCDEFGHIJK: guarda ABCDEFGH. Abri MAN > Programas y entra a P01 para
+con ABCDEFGHIJK: guarda ABCDEFGH. Abri PRG > Biblioteca > Programas y entra a P01 para
 comprobar nombre completo y abreviatura p. cuando pasos no entra. El nombre
 se conserva al recargar y las memorias anteriores del mockup reciben nombres
 vacios sin perder recetas. No envia Telegram ni reproduce el asistente real.
 
 La prueba JavaScript adicional verifica nombres, compatibilidad de la memoria
 simulada y filas de veinte columnas; ahora son 18 pruebas junto al editor.
+
+## Principal y selector directo (1.7.1)
+
+La ayuda actualizada se lee en **PRG > Biblioteca > Ayuda Programas**. En la
+pestaña **Editor de ayudas**, elegir **Ayuda Programas · PRG** permite leer el
+texto completo y editarlo. El código equivalente está en Horno/HelpText.h.
+Los borradores de ayuda de cada navegador siguen teniendo prioridad: para ver
+la nueva ayuda predeterminada si hay un borrador anterior, usar **Restaurar esta
+ayuda**; se conserva Deshacer. No se reemplazan recetas ni borradores propios
+al abrir una nueva versión.
+
+Las 21 pruebas JavaScript incluyen lista de programas guardados, revisión y
+cancelación sin escrituras, selección sin inicio, foco del seleccionado,
+PRG/Pxx, ejecución directa, regreso a manual y distribución de dos columnas.
