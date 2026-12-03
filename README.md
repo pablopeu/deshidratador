@@ -720,6 +720,11 @@ una orden explicita y puerto correcto.
 
 ### Historial y publicacion
 
+Procedimiento de mantenimiento: [runbook de entregas](docs/RUNBOOK_ENTREGAS.md).
+Incluye sincronizacion de ayudas, README y GitHub Pages, con verificacion posterior
+al despliegue y sin fusionar automaticamente la rama de firmware aislada.
+
+
 [Notas historicas](https://github.com/pablopeu/deshidratador/blob/v1.6.1/docs/HISTORIA.md) archivadas, saneadas y potencialmente obsoletas.
 Tag v1.4.8 preserva la logica original; se extrajeron claves antes del primer commit y
 se elimino su impresion serie. ZIP original verificado y prompt quedan solo locales.

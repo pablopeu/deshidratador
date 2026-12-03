@@ -178,6 +178,16 @@ Scripts leen clave OTA por entorno o prompt oculto y no la imprimen ni exponen p
 
 ## Toolchain, Git y entrega
 
+Runbook obligatorio para cada entrega: [docs/RUNBOOK_ENTREGAS.md](docs/RUNBOOK_ENTREGAS.md).
+Preparar ayudas/README/mapa antes del tag; tras commit/push/release, publicar y
+verificar GitHub Pages, README predeterminado y ayudas. Publicar no actualiza la
+ayuda instalada en el equipo: una carga sigue requiriendo orden explicita.
+Excepcion autorizada por el usuario 2026-12-02: GitHub Pages para documentacion y
+mockup estaticos, en gh-pages, sin workflows propios ni CI remoto de firmware.
+La fuente web actual sigue en feature/programas-telegram; no fusionar firmware
+ni reemplazar la guia estable de main como parte de una actualizacion documental.
+
+
 `make setup` fija toolchain.lock, aislando bibliotecas en .arduino/sketchbook y usando
 los paquetes instalados del CLI. No modificar configuracion global, actualizar en cada
 build ni instalar cores ajenos. Core ESP32 3.x/IDF5; usar exactamente las versiones del
