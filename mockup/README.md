@@ -282,3 +282,9 @@ de recursos a build/pages, adapta sus enlaces para el prefijo del repositorio y
 genera .nojekyll. El servidor LAN conserva sus rutas. La rama gh-pages contiene
 solo la copia publica; las fuentes editables siguen en mockup/. Detalles de
 publicacion y actualizacion: [GITHUB_PAGES](../docs/GITHUB_PAGES.md).
+
+Mapa, simulador y galeria comparten el encabezado **HORNO / MAPA DE FUNCIONAMIENTO /
+SIMULADOR**, con la pagina actual indicada. site-nav.css conserva el estilo comun;
+la exportacion adapta sus enlaces y publica esta hoja de estilo en la raiz del sitio.
+La lectura grande sigue requiriendo ciclo activo, principal y 30 s sin actividad;
+cargar un navegador con el mockup parado no inicia un ciclo ni la lectura grande.

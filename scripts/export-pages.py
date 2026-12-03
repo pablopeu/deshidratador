@@ -22,14 +22,15 @@ for name in files:
     content = (source / name).read_text()
     if name.endswith('.html'):
         content = content.replace('href="flujo.html', 'href="../')
-        content = content.replace('PROTOTIPO LOCAL', 'SIMULACIÓN LCD')
+        content = content.replace('href="site-nav.css"', 'href="../site-nav.css"')
     (output / 'simulador' / name).write_text(content)
-for name in ('flujo.css', 'flujo.js'):
+for name in ('flujo.css', 'flujo.js', 'site-nav.css'):
     shutil.copyfile(source / name, output / name)
 content = (source / 'flujo.html').read_text()
 content = content.replace('data-simulator="./" data-reading="lectura.html"',
                           'data-simulator="simulador/" data-reading="simulador/lectura.html"')
-content = content.replace('href="./">Volver al simulador', 'href="simulador/">Probar el simulador')
+content = content.replace('href="flujo.html"', 'href="./"')
+content = content.replace('data-site-simulator href="./"', 'data-site-simulator href="simulador/"')
 content = content.replace('href="./">Simulador y ayudas LCD', 'href="simulador/">Simulador y ayudas LCD')
 content = content.replace('href="lectura.html"', 'href="simulador/lectura.html"')
 (output / 'index.html').write_text(content)

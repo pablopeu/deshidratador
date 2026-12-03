@@ -852,3 +852,18 @@ consulta entre diagramas, simulador y temperatura grande. Sin cambios de firmwar
 
 Estas pruebas son de la web y simulaciones del navegador, no del ESP32, sensor,
 LCD real, rele ni Telegram. Las pruebas fisicas pendientes anteriores se mantienen.
+
+## Navegacion comun y enlace README — 2026-12-02
+
+- [x] Encabezado HORNO / MAPA DE FUNCIONAMIENTO / SIMULADOR en mapa, mockup y
+      galeria, con enlaces y pagina activa indicada; sustituye el acceso superior
+      Probar el simulador. Fuente CSS comun y rutas locales/publicas exportadas.
+- [x] Chromium escritorio 1440 px y movil 390 px: encabezados completos, sin
+      desborde horizontal. Preview con prefijo /deshidratador/ sin recursos ausentes.
+- [x] Comprobacion del reloj del navegador: Idle durante 31 s no entra en lectura
+      grande; ciclo iniciado, a 29,9 s conserva principal y a 30,1 s muestra grande.
+      Primera pulsacion solo despierta, conserva Preheat y no abre PARAR.
+      No cambia la condicion existente ni inicia automaticamente el mockup.
+- [x] Las 26 pruebas JavaScript existentes siguen pasando. Solo HTML/CSS y exportacion,
+      sin cambios de firmware. Enlace publico al principio de README en main y en
+      feature/programas-telegram; el cambio de main solo agrega ese enlace.

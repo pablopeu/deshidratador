@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#10171b">
     <title>Horno · Prueba de interfaz</title>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="site-nav.css">
     <script defer src="large-temperature.js"></script>
     <script defer src="ui.js"></script>
     <script defer src="help-editor.js"></script>
@@ -15,8 +16,11 @@
 <body>
     <main>
         <header class="topbar">
-            <a class="brand" href="./" aria-label="Horno, inicio"><span class="brand-mark">h.</span> HORNO <span class="separator">/</span> <span class="muted">Interfaz de programas</span></a>
-            <span class="prototype-label">PROTOTIPO LOCAL</span>
+            <nav class="site-nav" aria-label="Navegación principal">
+                <a class="site-home" href="flujo.html">HORNO</a>
+                <span class="site-section"><span class="site-divider" aria-hidden="true">/</span><a href="flujo.html">MAPA DE FUNCIONAMIENTO</a></span>
+                <span class="site-section"><span class="site-divider" aria-hidden="true">/</span><a data-site-simulator href="./" aria-current="page">SIMULADOR</a></span>
+            </nav>
         </header>
         <div class="intro">
             <div><p class="eyebrow">ENCODER + LCD 20 × 4</p><h1>Probá el próximo ciclo.</h1><p class="lede">Armá subprogramas, combiná sus letras y recorré la interfaz como en el controlador.</p></div>

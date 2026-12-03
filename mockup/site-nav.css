@@ -1,0 +1,10 @@
+/* Navegacion comun al mapa, al simulador y a la galeria de lectura. */
+.topbar { min-height:96px; padding-top:12px; padding-bottom:12px; justify-content:flex-start; }
+.site-nav { display:flex; align-items:center; flex-wrap:wrap; gap:14px; font-size:12px; font-weight:600; letter-spacing:.06em; line-height:1.5; }
+.site-nav .site-section { display:inline-flex; align-items:center; gap:14px; white-space:nowrap; }
+.site-nav a { display:inline-block; padding:8px 0; color:var(--muted); text-decoration:none; font-size:inherit; }
+.site-nav .site-home { color:var(--ink,var(--text)); font-weight:750; }
+.site-nav a[aria-current="page"] { color:var(--ink,var(--text)); text-decoration:underline; text-underline-offset:7px; text-decoration-thickness:2px; }
+.site-nav a:hover { color:var(--ink,var(--text)); }
+.site-divider { color:var(--line); }
+@media(max-width:520px) { .topbar { min-height:78px; }.site-nav { gap:8px; font-size:10px; letter-spacing:.025em; }.site-nav .site-section { gap:8px; } }
