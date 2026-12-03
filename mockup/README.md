@@ -78,7 +78,7 @@ El mockup también permite comprobar la falla a 85 °C y su RESET local bajo 83 
 El guardado usa localStorage en este navegador y este origen (IP/puerto), con
 la clave `horno.ui.programas.v1`. Otro navegador o una URL distinta tienen su
 propia memoria. Las pantallas de WiFi y reloj son simuladas; CFG abre el menú
-de configuración con la nueva fila Ayuda/Volver. La version visible 1.7.7 corresponde
+de configuración con la nueva fila Ayuda/Volver. La version visible 1.7.8 corresponde
 a la entrega del firmware.
 
 La UI está escrita en JavaScript para explorar el diseño sin compilar. No ejecuta
@@ -229,14 +229,16 @@ La unidad usa una c de segmentos: barra superior más baja que los números y ba
 alineada. Conserva las dos filas, sin círculo ni letra normal. Reutiliza los cinco
 patrones existentes. La galería y el simulador muestran la misma forma del firmware.
 
-## Reanudación por Telegram (1.7.6)
+## Sensor y Telegram (1.7.8)
 
-El firmware permite /reanudar (alias /reiniciar) tras SensorFault y recuperación
-estable: conserva fase, contador y paso guardados, además del aviso único. El mockup
-conserva sus simulaciones anteriores; no emula el transporte Telegram, las tres
-conversiones ni la escritura verificada del ciclo reanudado y su migración NVS.
-Ese flujo se verifica con pruebas C++ y el build real.
+El firmware recupera automaticamente una falla breve del sensor durante un ciclo
+activo, dentro de una ventana de 5 s y tras confirmar tres conversiones frescas
+<83 C durante >=2 s. Si vence, espera /reanudar para conservar el ciclo o
+/reset_sensor para quedar parado; despues /iniciar comienza un ciclo nuevo.
+No cambia el contador al reanudar ni permite reconocer otras fallas remotamente.
 
-La entrega 1.7.7 actualiza la ayuda del bot: Ayuda, /ayuda y /help explican
-reanudacion, Sin ciclo a retomar y RESET local. No cambia el control ni las
-simulaciones; la ayuda de Telegram no se reproduce en este mockup.
+Este mockup conserva las simulaciones anteriores de fallas y RESET local; no
+emula la ventana de cinco segundos, /reset_sensor ni el transporte Telegram.
+Los estados REVISANDO/ESPERE y RESET se comprueban con Display.cpp nativo; la
+recuperacion, persistencia, tiempos y OTA se prueban en C++. La version visible
+esta sincronizada. Las pruebas fisicas quedan pendientes.

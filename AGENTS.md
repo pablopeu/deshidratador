@@ -83,17 +83,27 @@ Histeresis +/-2 C, conservar demanda en banda; precalentamiento pide calor por d
 del objetivo. OFF inmediato, bloqueo OFF->ON de 10 s incluso al arrancar. Nunca
 forzar GPIO ni quitar protecciones para diagnosticar. DS18B20 12 bits, conversion
 asincrona 800 ms, periodo 1000 ms, timeout 3000 ms. Lectura invalida/desconectada/stale
-=> SensorFault enclavada. >=85 C => Overheat enclavada, tambien si habia SensorFault.
-El sensor se sigue leyendo con falla. Tres conversiones validas <83 C, separadas
-al menos 800 ms y durante al menos 2 s, confirman recuperacion; stale/invalida/83 C
-reinician esa confirmacion. Aviso Telegram una vez por enclavamiento/arranque;
-no reconoce ni inicia automaticamente. RESET local, fresco y <83 C, deja Idle.
-Correccion del usuario 2026-12-02: /reanudar (alias /reiniciar) autorizado retoma SOLO
-SensorFault recuperado estable, conservando fase previa, contador, paso y copia
-congelada. No suma espera/falla/apagon ni incrementa serial; no valida revision de
-biblioteca porque sigue el mismo ciclo. Comprueba NVS/watchdog y reserva OTA;
-guarda/relee el ciclo retomado antes de permitir calor. No admite sobretemperatura ni fallas de memoria/sistema. Mostrar RESET SENSOR si se recupera la lectura
-pero sigue enclavada la falla. NVS/watchdog fallidos mantienen salida OFF.
+=> SensorFault y OFF inmediatos, guardando contador/paso y fase suspendida.
+>=85 C => Overheat enclavada, tambien durante SensorFault/observacion.
+Orden del usuario 2026-12-02: implementar recuperacion automatica y reactivacion
+remota completas. Con ciclo activo y ultima lectura correcta <83 C de hasta 5 s,
+se abre observacion de 5 s desde el primer fallo (REVISANDO/ESPERE en LCD). Tres
+conversiones frescas <83 C, separadas >=800 ms y durante >=2 s, antes de vencer,
+retoman automaticamente fase, contador, paso, serial y copia congelada. OFF->ON
+sigue bloqueado 10 s. La lectura anterior nunca habilita calor. Invalida/stale/83 C
+reinician confirmacion, nunca extienden ventana. La ventana es solo RAM; reboot
+de una falla guardada exige orden explicita, aunque conserve la fase suspendida.
+Vencida/no elegible: monitorea, notifica recuperacion una vez por enclavamiento/
+arranque y espera orden. /reanudar (alias /reiniciar) retoma el ciclo identificado;
+/reset_sensor reconoce SOLO SensorFault recuperado estable y deja Idle sin iniciar,
+como RESET local. Descarta fase suspendida, conserva contador hasta un nuevo
+/iniciar explicito. Sin origen no adivinar: reset_sensor y luego iniciar permiten
+ciclo nuevo remoto. PARAR cancela tambien ciclo suspendido/observacion sin reconocer
+la falla. No valida revision al reanudar la copia congelada; nuevo inicio si.
+Reanudaciones automatica/remota y RESET remoto comprueban NVS/watchdog y reserva OTA;
+guardan/releen el resultado antes de permitir GPIO. Las fallas de sobretemperatura,
+memoria y sistema no se reconocen remotamente. NVS/watchdog fallidos mantienen OFF.
+Mostrar RESET SENSOR cuando la lectura vuelva y se requiera intervencion.
 
 `SERIAL_VERBOSE` solo modifica logs periodicos, nunca control, limites, NVS, red,
 watchdog ni seguridad. Conservar version, fallas, transiciones de rele y eventos de red
@@ -200,12 +210,12 @@ rechazar antiguedad >90 s y reloj invalido, UTC RTC/NTP. Mantener /start, /estad
 y atajos para biblioteca/seleccion; borrador 5 min, revision validada en control.
 Guardar no inicia; durante un borrador Iniciar suelto no arranca, /iniciar explicito si. Responder exito/rechazo;
 notificar fases/fin sin repetir cada tick ni prometer entrega. Timeouts de red reintentan
-sin bloquear control. Portal y reconocimiento general siguen locales. /reanudar (alias /reiniciar) es la excepcion explicita
-para SensorFault recuperado estable; no permite reset remoto de sobretemperatura.
-Ayuda, /ayuda y /help explican el flujo sin consultar control ni alterar borradores.
-Sin fase suspendida, /reanudar rechaza y explica RESET local y posterior /iniciar
-nuevo; no inventar origen por contador 00:00. No hay /reset remoto. La entrega
-1.7.7 solo aclara ayuda/mensajes; recuperacion automatica breve sigue pendiente.
+sin bloquear control. Portal y reconocimiento general siguen locales. /reanudar
+(alias /reiniciar) y /reset_sensor son las excepciones explicitas para SensorFault
+recuperado estable; no permiten reset remoto de sobretemperatura/memoria/sistema.
+Ayuda, /ayuda y /help explican observacion, reanudacion y nuevo ciclo, sin consultar
+control ni alterar borradores. Sin fase suspendida, no adivinar por contador 00:00:
+/reset_sensor deja parado y posterior /iniciar comienza nuevo. No hay /reset generico.
 
 ArduinoOTA horno-esp32.local UDP 3232, solamente inactivo y AP cerrado. No detener
 un ciclo para actualizar. Excluir inicio mientras OTA y viceversa; progreso LCD y rele

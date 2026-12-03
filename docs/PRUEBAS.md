@@ -732,3 +732,75 @@ Sin carga al ESP32 ni mensajes de prueba al bot real.
 - [ ] Confirmar origen del estado reportado, pruebas fisicas y de Telegram previas.
 - [x] `make secrets`: archivos, indice e historial completo con gitleaks sin
       hallazgos antes de publicar. Mockup LAN responde en :8136.
+
+## Version 1.7.8 — 2026-12-02 — Recuperacion automatica y RESET remoto de sensor
+
+Por orden del usuario se completa la recuperacion automatica breve y la
+reactivacion remota cuando falta un ciclo identificado. Las pruebas fisicas
+quedan para despues; se implementa, prueba en PC y compila sin cargar el ESP32.
+
+- [x] Baseline 1.7.7: quince ejecutables C++ y 26 pruebas JavaScript aprobados.
+- [x] `make test`: dieciseis ejecutables C++ aprobados. Se mantienen pruebas de
+      control termico, migraciones/corrupcion/prioridad, UI, Telegram y carreras OTA.
+- [x] `node --test tests/*.test.cjs`: 26 pruebas aprobadas. Version visible del
+      mockup sincronizada; no se afirma que emule el protocolo nuevo del sensor.
+- [x] Falla invalida/stale: OFF y persistencia inmediata de SensorFault con origen,
+      contador y paso. Ultima lectura buena solo habilita la ventana de observacion,
+      nunca el GPIO. Requiere ciclo activo, lectura previa <83 C y antiguedad <=5 s.
+- [x] Ventana fija de 5 s desde el primer fallo. Tres conversiones frescas <83 C,
+      separadas >=800 ms y durante >=2 s, deben confirmarse antes del vencimiento.
+      Pruebas a 4999, 5000 y 5001 ms; lecturas intermitentes no extienden el plazo.
+      Rollover de millis probado; muestra anterior vieja/ausente/83 C no autoriza auto.
+- [x] Recuperacion automatica conserva siete horas de ocho, paso/serial y copia
+      congelada. No suma espera; siguiente segundo agrega solo ese segundo. Preheat
+      conserva direccion de subida/bajada; Running no vuelve a esperar objetivo.
+      Reserva OTA y guarda/relee el activo antes de GPIO; conserva OFF->ON de 10 s.
+- [x] Falla prolongada/restaurada: no se reanuda sola, mantiene lectura y avisa una
+      vez al recuperar estabilidad. Registro guardado se decodifica/restaura sin
+      reabrir observacion RAM, conservando fase suspendida/contador/indice.
+- [x] /reset_sensor exacto entra en lista positiva remota; requiere SensorFault
+      fresco y estable, NVS/watchdog y reserva OTA. Guarda/relee Idle, no inicia
+      ni borra contador; descarta origen. Posterior Start manual/programado vuelve
+      a cero y primer paso. Funciona sin origen; /reanudar sigue rechazando sin
+      inventar estado. Acknowledge general y portal permanecen fuera de la lista.
+- [x] /detener cancela tambien fase suspendida y autoobservacion; conserva falla
+      y OFF hasta reconocer. Una recuperacion posterior no inicia ese ciclo cancelado.
+- [x] OTA, hardware no sano, invalida/stale/83 C, >=85 C y otras fases/fallas no
+      habilitan acciones automaticas/remotas indebidas. >=85 C promueve Overheat;
+      el reconocimiento de sobretemperatura sigue siendo local.
+- [x] Guardados de auto-reanudacion y RESET remoto: fallo, parcial, falsa confirmacion
+      con dato anterior y relectura corrupta terminan StorageFault/OFF. Se conservan
+      pruebas previas de migracion e interrupciones; formato run-v2 3/320 bytes,
+      Record v1, enum y biblioteca no cambian.
+- [x] LCD nativo: REVISANDO/ESPERE durante observacion, lectura ERR sin inventar
+      temperatura, sin confirmacion de RESET hasta que requiera intervencion. Luego
+      RESET SENSOR y confirmacion local original. No afecta contador ni reloj.
+- [x] Revision de mensajes: se omite aviso de RESET transitorio durante observacion;
+      se informa recuperacion automatica o fallo vencido. /estado y Ayuda distinguen
+      observacion, sensor recuperado y ausencia de ciclo; /reset_sensor deja PARADO,
+      /iniciar nuevo requiere seleccion vigente. Autorizacion/frescura se conservan.
+- [x] AddressSanitizer/UndefinedBehaviorSanitizer en test_sensor_auto y
+      test_sensor_restart, sin hallazgos.
+- [x] `make build`: aplicacion OTA **1304912 / 1966080 bytes (66,37%)**;
+      RAM estatica **60920 bytes**, quedan **266760 bytes** antes de asignaciones
+      dinamicas. Toolchain, dos slots y version 1.7.8 verificados.
+- [x] README, reglas y documentacion Telegram actualizados. Ayuda del bot accesible
+      por Ayuda, /ayuda y /help, sin modificar borrador/teclado. Ayuda LCD sin cambios.
+
+- [x] `make secrets`: archivos, indice e historial completo con gitleaks sin
+      hallazgos antes de publicar. Mockup LAN responde HTTP en :8136.
+
+No se cargaron firmwares ni se enviaron mensajes al bot real. El mockup sigue
+sirviendo en LAN y conserva su simulacion anterior de fallas; REVISANDO/ESPERE se
+verifican con Display.cpp nativo, no con una supuesta prueba fisica del navegador.
+
+Pendiente fisico, a pedido del usuario:
+
+- [ ] Falla breve real del DS18B20, recuperacion dentro de ventana, LCD y conservacion
+      de contador/paso; comprobar OFF inmediato y lockout antes del nuevo ON.
+- [ ] Falla prolongada, aviso real de recuperacion y /reanudar autorizado en Telegram,
+      sin comenzar desde cero; repetir en precalentamiento y paso combinado.
+- [ ] Caso Sin ciclo a retomar: /reset_sensor deja PARADO y posterior /iniciar inicia
+      nuevo; rechazo de usuarios/mensajes viejos y sensor que vuelve a fallar.
+- [ ] Reinicio/corte durante la falla, exclusion OTA real y verificaciones fisicas
+      anteriores de LCD, entradas, guardado y protecciones.

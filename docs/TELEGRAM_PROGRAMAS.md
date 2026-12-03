@@ -100,8 +100,8 @@ El control comparte la validacion de encoder/Telegram y escribe la biblioteca en
 una sola operacion verificada. Las ediciones de biblioteca, incluidos los nombres,
 no alteran los pasos congelados, fase ni contador del ciclo activo. Antes del
 proximo inicio se debe volver a seleccionar si cambio la biblioteca. El reconocimiento
-general, reloj, vista de tiempo y portal siguen siendo locales; /reanudar (alias /reiniciar) solo
-admite SensorFault recuperado estable. OTA conserva su
+general, reloj, vista de tiempo y portal siguen siendo locales; /reanudar (alias /reiniciar) y /reset_sensor solo
+admiten SensorFault recuperado estable. OTA conserva su
 exclusion con cualquier ciclo, incluidas esperas termicas.
 
 Las respuestas incluyen una copia de biblioteca, sin credenciales. Los buffers
@@ -136,54 +136,59 @@ Pruebas y build de esta entrega se registran en [PRUEBAS](PRUEBAS.md).
 El ESP32 no esta conectado a este Debian. No se envian comandos al bot real ni
 se afirma una prueba de Telegram/hardware a partir del parser o del navegador.
 
-## Reanudación explícita tras recuperación del sensor (1.7.6)
+## Recuperacion automatica y reactivacion remota (1.7.8)
 
-`/reanudar` y su alias `/reiniciar` retoman el ciclo interrumpido por SensorFault:
-misma fase, contador, índice, serial y pasos congelados. Siete horas de ocho dejan
-una hora pendiente; no se suma el tiempo en falla, apagado ni arranque. Preheat
-continúa esperando objetivo con su dirección de subida/bajada; Running cuenta
-incluso si enfrió. No se vuelve a seleccionar ni se usa una biblioteca modificada.
-`/iniciar` conserva su significado: ciclo nuevo, contador cero y primer paso.
+La falla invalida/stale corta y se persiste inmediatamente con fase suspendida,
+contador e indice. Con ciclo activo y lectura correcta <83 C de antiguedad <=5 s,
+abre observacion RAM durante 5 s desde el primer fallo. Tres conversiones frescas
+<83 C, separadas >=800 ms y durante >=2 s, deben confirmarse ANTES de vencer.
+Entonces retoma automaticamente fase/contador/paso/serial/copia congelada, sin
+sumar espera ni apagon. El LCD muestra REVISANDO/ESPERE; no ofrece confirmacion de
+RESET durante esa ventana. No usa la temperatura anterior para permitir calor.
+Invalida/stale/83 C reinician confirmacion sin extender el plazo. >=85 C enclava
+Overheat inmediatamente. Se conserva el bloqueo OFF->ON de 10 s.
 
-Requiere chat privado/remitente autorizado, fecha dentro de ventana y orden no
-vencida; tres conversiones frescas <83 C, separadas al menos 800 ms y durante
-al menos 2 s. El aviso único de recuperación no inicia ni garantiza entrega.
-`/estado` informa recuperación y si existe un ciclo para retomar. RESET local
-reconoce y deja Idle; sobretemperatura y reconocimiento general siguen locales.
+Fuera de la ventana, o tras restaurar una falla guardada, sigue monitoreando y
+notifica una vez cuando confirma recuperacion; queda esperando al operador:
 
-La reserva OTA cubre restauración de fase y escritura/relectura del ciclo retomado,
-sin Idle intermedio. NVS/watchdog y bloqueo OFF→ON de 10 s siguen vigentes.
-El texto Reanudar ciclo o Reiniciar ciclo se acepta solo fuera de un borrador;
-los comandos explícitos funcionan durante el asistente. Una orden duplicada no
-reinicia el contador: fuera de SensorFault se rechaza. La entrega conserva el
-corte y enclavamiento inmediato; no implementa la propuesta de espera automática
-de 5 s ni recuperación automática.
+- `/reanudar` y alias `/reiniciar`: conservan fase, contador, indice, serial y pasos
+  congelados. Siete horas de ocho dejan una. Running sigue contando aunque enfriara;
+  Preheat conserva su direccion de subida/bajada. No consulta una biblioteca editada.
+- `/reset_sensor`: solo SensorFault recuperado estable. Guarda Idle y descarta la
+  fase suspendida; no inicia, ni borra el contador. Luego `/iniciar` comienza un
+  ciclo NUEVO desde cero y primer paso, sujeto a revision de biblioteca vigente.
+  Si cambio, usar `/usar Pxx` o `/manual` tras el reconocimiento antes de iniciar.
+- `/detener`: cancela tambien reanudacion suspendida/automatica; si habia falla,
+  sigue SensorFault sin ciclo a retomar. Recuperar el sensor no lo inicia.
 
-`horno/run-v2` conserva 320 bytes y magic, con **contenedor formato 3**: la palabra
-reservada guarda la fase suspendida (0 ninguna, 1 Preheat, 2 Running), válida solo
-con SensorFault. El Record de 28 bytes y enum no cambian. Se migra formato 2 con
-escritura/relectura, sin borrar legados ni rescatar una clave corrupta; la siguiente
-carga no vuelve a escribir. Una falla anterior sin fase guardada no se reanuda por
-suposición. Activos anteriores conservan fase/contador/pasos al migrar.
-Firmware <=1.7.5 rechaza el nuevo formato: no degradar sin preparar datos compatibles.
-Un reinicio normal conserva la falla y la fase suspendida; watchdog/panic con un
-ciclo suspendido bloquea por SystemFault. No se recupera un contador que 1.7.5 ya
-haya puesto en cero por una orden explícita.
+**Sin ciclo a retomar** no se deduce de 00:00: puede faltar el origen por migracion
+de una falla de <=1.7.5 o porque ocurrio estando parado. No inventa estado previo.
+/reset_sensor y posterior /iniciar permiten empezar nuevo sin ir al equipo.
+RESET local sigue dejando Idle. Sobretemperatura requiere reconocimiento local;
+memoria/sistema no admiten estos comandos.
 
-## Ayuda de Telegram y diagnostico de RESET SENSOR (1.7.7)
+Las tres operaciones comparten propietario de control, reserva OTA, comprobacion
+NVS/watchdog y escritura/relectura del resultado antes de permitir GPIO. Si falla
+el guardado, StorageFault/OFF. Mensajes privados autorizados, fecha valida/90 s y
+vencimiento en cola siguen obligatorios; ninguna accion general Acknowledge entra
+en la lista remota. Orden duplicada fuera de SensorFault se rechaza.
 
-**Ayuda**, `/ayuda` y `/help` muestran los comandos y el flujo de recuperacion.
-Se responden desde red, sin esperar una consulta a control ni cerrar/modificar
-un borrador, manteniendo autorizacion y antiguedad del mensaje. Comandos
-desconocidos fuera del asistente muestran la misma ayuda.
+La observacion no genera aviso de RESET transitorio: si recupera, avisa reanudacion
+automatica; si vence, notifica falla y luego recuperacion una vez por enclavamiento/
+arranque, sin garantizar entrega. /estado distingue observacion, bloqueo y sensor
+recuperado con o sin ciclo guardado.
 
-La ayuda distingue `/iniciar` (nuevo ciclo) de `/reanudar` y `/reiniciar` (retomar
-un ciclo suspendido guardado). Recuperar el sensor no reconoce ni inicia solo.
-La ventana automatica de cinco segundos sigue pendiente: no se cambia control.
+**Ayuda**, `/ayuda` y `/help` explican todo el flujo. Responden desde red sin esperar
+consulta a control ni modificar borrador/teclado. Comandos explicitos de sensor
+funcionan durante el asistente; Reanudar ciclo/Reiniciar ciclo como texto, solo
+fuera de borrador. Tras exito remoto de reanudacion/reset se descarta el borrador.
 
-**Sin ciclo a retomar** significa que falta la fase suspendida; puede corresponder
-a una falla migrada de una version anterior a 1.7.6 o una falla estando parado.
-No permite confirmar cual fue la causa ni deducirla del contador 00:00. En esa
-situacion, la respuesta indica pulsar RESET en el equipo y confirmar: queda Idle.
-Luego `/iniciar` permite un ciclo nuevo. No existe `/reset` remoto, ni se agregan
-acciones o permisos remotos. La ayuda y los mensajes no recuperan datos ausentes.
+No cambia NVS respecto de 1.7.6: `horno/run-v2`, 320 bytes, contenedor formato 3;
+palabra antes reservada guarda 0 ninguna/1 Preheat/2 Running solo con SensorFault.
+Record v1, enum y magic intactos. Migracion formato 2 con escritura/relectura e
+idempotencia, sin rescate de legados si la clave esta corrupta. Falla anterior sin
+fase guardada no se adivina; activos anteriores conservan sus datos al migrar.
+Firmware <=1.7.5 rechaza formato 3: no degradar sin preparar datos compatibles.
+Reinicio normal de falla conserva origen pero no reabre ventana automatica;
+watchdog/panic con ciclo suspendido bloquea SystemFault. No recupera un contador
+ya borrado por un inicio nuevo anterior.
