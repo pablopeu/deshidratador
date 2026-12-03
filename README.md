@@ -569,6 +569,16 @@ Si el RESET se rechaza o persiste un error de memoria/sistema, necesitás revisa
 el diagnóstico técnico. Las excepciones remotas son `/reanudar` y `/reset_sensor` para SensorFault
 recuperado estable; la sobretemperatura sigue siendo exclusivamente local.
 
+## Diagrama de funcionamiento completo
+
+El [mapa de flujo](mockup/flujo.html) documenta estados, arranque y memoria,
+configuración, programas, recuperación del sensor, Telegram, OTA y bloqueos sin
+RESET de usuario. En la red local está en
+[diagrama del horno](http://192.168.68.117:8136/flujo.html), enlazado desde el simulador.
+Elegí un tema y pulsá un nodo para leer sus condiciones y salidas. Tiene zoom,
+descarga SVG y una tabla de recuperación de los ocho estados. Está basado en
+v1.7.8; es documentación, sin conexión con el ESP32.
+
 ## Probar la interfaz y editar las ayudas en el navegador
 
 El mockup permite practicar los menús con una perilla virtual **sin compilar**.

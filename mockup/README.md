@@ -242,3 +242,25 @@ emula la ventana de cinco segundos, /reset_sensor ni el transporte Telegram.
 Los estados REVISANDO/ESPERE y RESET se comprueban con Display.cpp nativo; la
 recuperacion, persistencia, tiempos y OTA se prueban en C++. La version visible
 esta sincronizada. Las pruebas fisicas quedan pendientes.
+
+## Mapa de funcionamiento del firmware
+
+Abrir **flujo.html** en el mismo servidor del mockup (por ejemplo,
+http://192.168.68.117:8136/flujo.html). El enlace tambien esta en la portada.
+
+Documenta el comportamiento de 1.7.8 en nueve diagramas: vista general, arranque
+y memoria, ciclo/regulacion, recuperacion automatica del sensor, intervencion
+por Telegram/RESET, configuracion/LCD, programas/biblioteca, red/OTA y fallas.
+Cada nodo tiene condiciones, salidas y archivos fuente; los nodos con enlace
+permiten pasar al tema correspondiente. Incluye zoom, desplazamiento, navegacion
+por teclado, enlaces a un nodo mediante fragmento y exportacion del diagrama SVG.
+La seccion de fallas incluye los ocho estados persistidos y sus salidas permitidas.
+
+StorageFault y SystemFault se describen como bloqueos sin reconocimiento desde
+interfaz, no como hardware necesariamente irreparable: requieren diagnostico y
+correccion. No promete que un reinicio o borrar memoria los resuelva.
+
+Es documentacion estatica local, sin dependencias de Internet ni conexion al ESP32.
+No reemplaza ni altera la simulacion de ui.js. Los archivos son flujo.html,
+flujo.css y flujo.js; al cambiar el firmware hay que revisar sus condiciones,
+recorridos y version indicada. No genera una nueva entrega de firmware.

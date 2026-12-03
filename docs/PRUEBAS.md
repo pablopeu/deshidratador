@@ -804,3 +804,28 @@ Pendiente fisico, a pedido del usuario:
       nuevo; rechazo de usuarios/mensajes viejos y sensor que vuelve a fallar.
 - [ ] Reinicio/corte durante la falla, exclusion OTA real y verificaciones fisicas
       anteriores de LCD, entradas, guardado y protecciones.
+
+## Mapa documental HTML — 2026-12-02 — Firmware de referencia 1.7.8
+
+Se agrega mockup/flujo.html al servidor LAN existente, con enlace desde la portada.
+Documenta el firmware actual; no modifica control, configuracion ni version del ESP32.
+
+- [x] Nueve diagramas y 106 nodos: estados, arranque/migracion, ciclo/regulacion,
+      sensor automatico, sensor por operador, CFG/LCD, biblioteca, red/OTA y bloqueos.
+- [x] Condiciones contrastadas con Oven.h, Horno.ino, SensorRestart.h, almacenamientos,
+      Display.cpp y contratos de Telegram/OTA. Tabla de los ocho estados persistidos.
+      Diferencia bloqueos sin RESET de usuario de hardware necesariamente irreparable.
+- [x] Chromium headless real: nueve temas, seleccion de todos los nodos y panel de
+      detalles, enlaces entre temas, fragmento a nodo, navegacion por teclado,
+      zoom/ajuste, descarga y apertura independiente de SVG con estilos incluidos.
+      Sin errores JavaScript; recursos estaticos locales, sin CDN ni conexion al ESP32.
+- [x] Vista 1660 px y movil 390 px, temas claro/oscuro. Capturas revisadas; sin desborde
+      de pagina movil. Recorrido desplazable; control geometrico sin flechas que
+      atraviesen nodos ajenos ni rotulos de conectores superpuestos sobre nodos.
+- [x] `node --check mockup/flujo.js` y las 26 pruebas JavaScript existentes aprobados.
+      HTTP LAN responde en :8136. No corresponde nueva compilacion/tag de firmware.
+- [x] `make secrets`: archivos, indice e historial completo con gitleaks sin hallazgos
+      antes de publicar los cambios de documentacion.
+
+Las pruebas fisicas del firmware 1.7.8 siguen pendientes, como solicito el usuario.
+El mapa no representa una ejecucion ni una lectura del dispositivo.
