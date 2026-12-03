@@ -867,3 +867,20 @@ LCD real, rele ni Telegram. Las pruebas fisicas pendientes anteriores se mantien
 - [x] Las 26 pruebas JavaScript existentes siguen pasando. Solo HTML/CSS y exportacion,
       sin cambios de firmware. Enlace publico al principio de README en main y en
       feature/programas-telegram; el cambio de main solo agrega ese enlace.
+
+## Runbook de entregas — 2026-12-02
+
+- [x] docs/RUNBOOK_ENTREGAS.md enlazado como obligatorio desde AGENTS.md y README,
+      tanto en main como en feature/programas-telegram, sin fusionar firmware.
+- [x] Define ayudas/README/mapa antes del tag, commit/push/release cuando corresponde,
+      exportacion y despliegue de Pages despues, validacion del commit built y
+      comprobacion de web real, README predeterminado y About → Website.
+- [x] Distingue ayuda compilada de ayuda instalada; carga/pruebas fisicas requieren
+      autorizacion y no forman parte automatica de publicar. Incluye cierre,
+      bloqueos y reversion normal del sitio, sin forzar historial ni mover tags.
+- [x] Sintaxis de ocho bloques Bash y las dos lecturas de version verificadas.
+      Sincronizacion exacta del bloque documentado en repositorio/worktree temporal:
+      conserva .git, elimina recurso obsoleto, copia exportacion y deja commit limpio.
+      Guardia de igualdad de firmware con tag comprobada, sin publicar una prueba.
+- [x] Cambios solo documentales. Sitio, firmware, ayudas y README de producto
+      revisados sin modificaciones de comportamiento; no corresponde nueva release.

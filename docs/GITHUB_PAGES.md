@@ -1,5 +1,7 @@
 # Documentación y mockup públicos
 
+Procedimiento completo y obligatorio: [Runbook de entregas](RUNBOOK_ENTREGAS.md).
+
 El sitio se publica con GitHub Pages desde la rama **gh-pages**, carpeta raíz:
 
 - [Diagrama del horno](https://pablopeu.github.io/deshidratador/).

@@ -902,6 +902,11 @@ una orden explicita y puerto correcto.
 
 ### Historial y publicacion
 
+Para futuras entregas seguir el [runbook de sincronización](docs/RUNBOOK_ENTREGAS.md):
+ayudas, README y mapa antes del tag; publicación y verificación de GitHub Pages
+después de la release. La ayuda instalada en el equipo requiere cargar ese firmware.
+
+
 [Notas historicas](https://github.com/pablopeu/deshidratador/blob/v1.7.8/docs/HISTORIA.md) archivadas, saneadas y potencialmente obsoletas.
 Tag v1.4.8 preserva la logica original; se extrajeron claves antes del primer commit y
 se elimino su impresion serie. ZIP original verificado y prompt quedan solo locales.
