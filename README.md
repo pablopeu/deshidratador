@@ -1,5 +1,7 @@
 # Deshidratador ESP32 — guía de uso
 
+**[Mapa de funcionamiento y simulador LCD](https://pablopeu.github.io/deshidratador/)**
+
 Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
