@@ -6,13 +6,20 @@
     <title>Horno · Temperatura grande</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="lectura.css">
+    <link rel="stylesheet" href="../site-nav.css">
     <script defer src="large-temperature.js"></script>
     <script defer src="ui.js"></script>
     <script defer src="lectura.js"></script>
 </head>
 <body>
 <main class="reading-page">
-    <header class="topbar"><a class="brand" href="./">HORNO / Simulador</a><span class="prototype-label">VISTA DE LECTURA</span></header>
+    <header class="topbar">
+            <nav class="site-nav" aria-label="Navegación principal">
+                <a class="site-home" href="../">HORNO</a>
+                <span class="site-section"><span class="site-divider" aria-hidden="true">/</span><a href="../">MAPA DE FUNCIONAMIENTO</a></span>
+                <span class="site-section"><span class="site-divider" aria-hidden="true">/</span><a data-site-simulator href="./" aria-current="page">SIMULADOR</a></span>
+            </nav>
+        </header>
     <div class="intro"><div><p class="eyebrow">LCD 20 × 4 · DOS FILAS DE ALTURA</p><h1>Temperatura a distancia.</h1><p class="lede">Durante el ciclo, 30 segundos sin tocar el encoder muestran la lectura grande. El primer giro o pulsación vuelve a la principal sin ejecutar ninguna acción.</p></div></div>
     <section class="reading-demo" aria-labelledby="demo-title">
         <div>
