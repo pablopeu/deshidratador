@@ -829,3 +829,26 @@ Documenta el firmware actual; no modifica control, configuracion ni version del 
 
 Las pruebas fisicas del firmware 1.7.8 siguen pendientes, como solicito el usuario.
 El mapa no representa una ejecucion ni una lectura del dispositivo.
+
+## GitHub Pages — 2026-12-02 — Documentacion y LCD publicos
+
+Por orden del usuario se publica tambien el mockup LCD existente, con enlaces de
+consulta entre diagramas, simulador y temperatura grande. Sin cambios de firmware.
+
+- [x] Exportacion local con lista explicita de recursos, .nojekyll y rutas bajo
+      /deshidratador/. Portada: diagrama; simulador y editor en /simulador/;
+      lectura grande en /simulador/lectura.html. El acceso LAN sigue independiente.
+- [x] Preview Chromium con prefijo realista: nueve temas, LCD de 80 celdas, encoder,
+      inicio simulado, cruce al objetivo, editor de ayudas, lectura grande y enlaces
+      de ida/vuelta. Sin recursos faltantes ni errores JavaScript. 26 pruebas JS pasan.
+- [x] Sitio PUBLICO HTTPS verificado con Chromium real: respuestas correctas, nueve
+      diagramas, LCD 80 celdas, inicio a Preheat y objetivo a Running simulados,
+      editor de ayudas, lectura grande y enlaces contextuales. Sin errores HTTP/JS.
+- [x] GitHub Pages built, gh-pages/(root), commit publico b2bb399; HTTPS obligatorio.
+      Campo homepage de About apunta a https://pablopeu.github.io/deshidratador/.
+      No workflows propios ni CI remoto de firmware; copia publica solo HTML/CSS/JS.
+- [x] `make secrets` sobre fuentes/indice e historial completo, incluida gh-pages,
+      sin hallazgos antes de publicar. main no se fusiona ni se modifica.
+
+Estas pruebas son de la web y simulaciones del navegador, no del ESP32, sensor,
+LCD real, rele ni Telegram. Las pruebas fisicas pendientes anteriores se mantienen.
