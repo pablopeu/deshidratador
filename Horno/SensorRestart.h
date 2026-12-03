@@ -7,7 +7,8 @@ enum class SensorRestartResult
     SensorNotReady,
     NoSuspendedCycle,
     Interlocked,
-    StorageFailed
+    StorageFailed,
+    Reset
 };
 
 // Solo control lo ejecuta. Mantener la reserva OTA hasta terminar o conciliar el rechazo.
@@ -32,6 +33,35 @@ SensorRestartResult restartSensorCycle(Oven& oven, uint32_t now, bool hardwareOK
     return SensorRestartResult::Started;
 }
 
+// Reset explicito: solo sensor recuperado, guarda Idle y nunca inicia por si mismo.
+template <typename Reserve, typename Save>
+SensorRestartResult resetSensorFault(Oven& oven, uint32_t now, bool hardwareOK,
+                                    Reserve reserve, Save save)
+{
+    if (!oven.sensorRestartReady(now))
+        return SensorRestartResult::SensorNotReady;
+    if (!hardwareOK || !reserve())
+        return SensorRestartResult::Interlocked;
+    if (!oven.acknowledge(now))
+        return SensorRestartResult::SensorNotReady;
+    if (!save())
+    {
+        oven.fail(Phase::StorageFault, now);
+        return SensorRestartResult::StorageFailed;
+    }
+    return SensorRestartResult::Reset;
+}
+
+// La ventana solo vive en RAM: un reboot de una falla nunca habilita autoarranque.
+template <typename Reserve, typename Save>
+SensorRestartResult recoverSensorAutomatically(Oven& oven, uint32_t now, bool hardwareOK,
+                                             Reserve reserve, Save save)
+{
+    if (!oven.sensorObserving(now))
+        return SensorRestartResult::SensorNotReady;
+    return restartSensorCycle(oven, now, hardwareOK, reserve, save);
+}
+
 // Una notificacion por enclavamiento/arranque; lecturas repetidas no generan una tormenta.
 class SensorRecoveryNotice
 {
@@ -42,7 +72,7 @@ class SensorRecoveryNotice
     {
         if (oven.phase != Phase::SensorFault)
             announced = false;
-        if (announced || !oven.sensorRestartReady(now))
+        if (announced || oven.sensorObserving(now) || !oven.sensorRestartReady(now))
             return false;
         announced = true;
         return true;

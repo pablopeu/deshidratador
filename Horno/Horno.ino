@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v1.7.7
+// Horno de deshidratacion ESP32 - v1.7.8
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -100,7 +100,9 @@ Snapshot snapshot()
     if (oven.program.combined())
         memcpy(state.programName, library.programs[oven.program.selected].name,
                sizeof(state.programName));
-    state.sensorRecovered = oven.sensorRestartReady(millis());
+    const uint32_t now = millis();
+    state.sensorObserving = oven.sensorObserving(now);
+    state.sensorRecovered = oven.sensorRestartReady(now);
     state.sensorRestartReady = state.sensorRecovered && active(oven.suspendedPhase);
     return state;
 }
@@ -190,13 +192,26 @@ void reconcile(uint32_t now)
         applyRelay();
     if (oven.dirty || (active(oven.phase) && now - lastSave >= cfg::SAVE_MS))
         persist(now);
+    if (!networkOTAUpdating() && oven.sensorObserving(now))
+    {
+        const auto result = recoverSensorAutomatically(
+            oven, now, storageOK && watchdogOK,
+            []() { return networkReserveStart(); }, [now]() { return persist(now); });
+        if (result == SensorRestartResult::Started)
+        {
+            const char* b = "Sensor recuperado automaticamente. Ciclo retomado con tiempo y paso guardados.";
+            networkNotice(b);
+            Serial.println(b);
+        }
+    }
     applyRelay();
     if (!active(oven.phase) && !physicalRelay)
         networkReleaseStart();
     // Notificar solo transiciones, no en cada vuelta del loop.
-    if (announced != oven.phase ||
-        (oven.program.combined() &&
-         (announcedStep != oven.program.index || announcedSerial != oven.program.serial)))
+    if (!oven.sensorObserving(now) &&
+        (announced != oven.phase ||
+         (oven.program.combined() &&
+          (announcedStep != oven.program.index || announcedSerial != oven.program.serial))))
     {
         announced = oven.phase;
         announcedStep = oven.program.index;
@@ -216,7 +231,7 @@ void reconcile(uint32_t now)
     {
         const char* b = active(oven.suspendedPhase)
                             ? "Sensor recuperado. /reanudar retoma tiempo y paso guardados. No arranca solo."
-                            : "Sensor recuperado, sin ciclo guardado para retomar. RESET local deja parado.";
+                            : "Sensor recuperado sin ciclo a retomar. /reset_sensor deja parado; /iniciar empieza nuevo.";
         networkNotice(b);
         Serial.println(b);
     }
@@ -311,16 +326,20 @@ bool execute(Action a, int v, const LocalCommand* local = nullptr)
                               oven.fresh(now), oven.actual);
             break;
         case Action::RestartSensorCycle:
+        case Action::ResetSensorFault:
         {
-            const auto result = restartSensorCycle(
-                oven, now, storageOK && watchdogOK,
-                []() { return networkReserveStart(); }, [now]() { return persist(now); });
-            ok = result == SensorRestartResult::Started;
+            const auto reserve = []() { return networkReserveStart(); };
+            const auto save = [now]() { return persist(now); };
+            const auto result = a == Action::ResetSensorFault
+                ? resetSensorFault(oven, now, storageOK && watchdogOK, reserve, save)
+                : restartSensorCycle(oven, now, storageOK && watchdogOK, reserve, save);
+            ok = result == SensorRestartResult::Started || result == SensorRestartResult::Reset;
             commandReject = result == SensorRestartResult::NoSuspendedCycle ? RejectReason::NoSuspendedCycle
                             : result == SensorRestartResult::StorageFailed ? RejectReason::Storage
                             : result == SensorRestartResult::Interlocked ? RejectReason::Unavailable
                                                                        : RejectReason::SensorNotReady;
-            Serial.printf("[REANUDAR CICLO] resultado=%d aceptado=%d\n", (int)result, ok);
+            Serial.printf("[SENSOR %s] resultado=%d aceptado=%d\n",
+                          a == Action::ResetSensorFault ? "RESET" : "REANUDAR", (int)result, ok);
             break;
         }
         case Action::Temp:
@@ -603,7 +622,7 @@ void loop()
 
     Command c;
     // Consumir ordenes remotas con antiguedad inferior a 3 s en la cola. Reconocimiento
-    // general, reloj y portal son locales; /reiniciar solo admite SensorFault recuperado.
+    // general, reloj y portal son locales; reanudar/reset_sensor solo admiten SensorFault estable.
     while (networkRead(c))
     {
         commandReject = RejectReason::Unavailable;

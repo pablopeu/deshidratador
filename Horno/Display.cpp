@@ -73,6 +73,8 @@ int& clockField(ClockFields& fields, int index)
 
 const char* mainState(const Snapshot& s)
 {
+    if (s.sensorObserving)
+        return "REVISANDO";
     if (s.phase == Phase::SensorFault && s.sensorOK)
         return "RESET SENSOR";
     if (s.phase == Phase::Overheat)
@@ -316,6 +318,8 @@ void Display::press(const Snapshot& s, const ProgramLibrary* library)
             origin = focus;
             if (focus == 2)
             {
+                if (s.sensorObserving)
+                    return;
                 if (active(s.phase))
                     navigate(StopConfirm);
                 else if (fault(s.phase))
@@ -962,7 +966,9 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
         timeLabel[3] = 0;  // Sin dos puntos; conservar F+N para dias siguientes.
         put(rows[1], 0, 3, timeLabel);
         put(rows[1], 5, 5, timeValue);
-        put(rows[2], 0, 8, active(s.phase) ? "[PARAR ]" : fault(s.phase) ? "[RESET ]" : "[INICIO]");
+        put(rows[2], 0, 8, s.sensorObserving ? "[ESPERE]"
+                           : active(s.phase) ? "[PARAR ]"
+                           : fault(s.phase) ? "[RESET ]" : "[INICIO]");
         rows[2][19] = networkAP() ? 'A' : networkConnected() ? (char)WIFI_CONNECTED_CHAR : '-';
         // Reservar la esquina para el reloj sin ocultar fallas ni RESET SENSOR.
         const char* state = mainState(s);

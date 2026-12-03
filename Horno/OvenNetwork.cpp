@@ -43,26 +43,30 @@ constexpr char keyboard[] =
 // Ayuda accesible tambien durante un borrador, sin consultar ni modificar control.
 constexpr char telegramHelp[] =
     "Ayuda del horno\n\n"
-    "/start: muestra estado y teclado; no inicia.\n"
+    "/start: estado y teclado; no inicia.\n"
     "/estado: temperatura, fase, contador y paso.\n"
     "/iniciar: ciclo NUEVO desde cero y primer paso; requiere estar sin falla.\n"
-    "/detener: cancela todo el ciclo.\n\n"
-    "Si aparece RESET SENSOR:\n"
-    "El equipo sigue leyendo el sensor. Tras 3 lecturas frescas <83 C durante al menos 2 s, "
-    "avisa que se recupero; sigue apagado y espera una orden. Esta version no recupera "
-    "automaticamente el ciclo.\n"
-    "/reanudar (alias /reiniciar): retoma SOLO el ciclo interrumpido guardado, con su tiempo "
-    "y paso. Si llevaba 7 de 8 h, queda 1 h. No suma la espera ni el apagon.\n"
-    "Sin ciclo a retomar: no quedo identificado un ciclo interrumpido. Puede ocurrir si "
-    "la falla venia de una version anterior a 1.7.6 o aparecio estando parado. "
-    "El contador 00:00 no permite saberlo. "
-    "En ese estado, pulsa RESET en el equipo y confirma: queda PARADO. Luego /iniciar "
-    "empieza un ciclo nuevo. No hay /reset por Telegram.\n"
-    "Sobretemperatura: RESET solo en el equipo.\n\n"
-    "/temp 60: objetivo manual, 20-80 C.\n"
-    "/time 8: duracion manual, 1-99 h.\n"
+    "/detener: cancela todo, tambien una reanudacion pendiente por sensor.\n\n"
+    "Sensor y recuperacion:\n"
+    "Ante falla, salida OFF inmediata. En un ciclo activo, con una lectura correcta de "
+    "hasta 5 s de antiguedad y <83 C, observa hasta 5 s. Si confirma 3 lecturas frescas <83 C durante "
+    "al menos 2 s antes de vencer, retoma automaticamente tiempo y paso; no suma la espera. "
+    "LCD: REVISANDO / ESPERE. No usa la lectura anterior para encender.\n"
+    "Si vence el plazo o la falla estaba guardada al arrancar, queda en RESET. Sigue "
+    "monitoreando y avisa al recuperar esas 3 lecturas; espera una orden.\n"
+    "/reanudar (alias /reiniciar): retoma el ciclo interrumpido guardado, con su tiempo y "
+    "paso. Si llevaba 7 de 8 h, queda 1 h. No suma la espera ni el apagon.\n"
+    "Sin ciclo a retomar: no quedo identificado un ciclo interrumpido; puede ser una falla "
+    "anterior a 1.7.6 o producida estando parado. El contador 00:00 no permite saberlo.\n"
+    "/reset_sensor: reconoce SOLO sensor recuperado estable y deja PARADO; no inicia. "
+    "Descarta la reanudacion pendiente. Luego /iniciar comienza un ciclo NUEVO desde cero. "
+    "Para conservar tiempo y paso usa /reanudar antes de reconocer la falla. "
+    "Si /iniciar dice Revisar programa, volve a elegir con /usar P01 o /manual.\n"
+    "RESET local tambien deja parado. Sobretemperatura: RESET exclusivamente local. "
+    "Memoria/sistema no admiten estas ordenes.\n\n"
+    "/temp 60: objetivo manual, 20-80 C. /time 8: duracion manual, 1-99 h.\n"
     "Temp +/-1 y Horas +/-1: ajustes manuales. En programas se rechazan.\n"
-    "Subprogramas y Programas: abren el asistente. Guardar no inicia.\n"
+    "Subprogramas y Programas: asistente. Guardar no inicia.\n"
     "Atajos: /sub A 80 2; /programa P01 A-B-A-C; /nombre P01 FRUTAS; /usar P01; "
     "/manual; /borrar P01. Nombres ASCII de hasta 8 caracteres.\n"
     "/cancelar: descarta el borrador.\n"
@@ -101,12 +105,20 @@ String report(const Snapshot& s)
         result += b;
     }
     if (s.phase == Phase::SensorFault)
-        result += s.sensorRestartReady
-                      ? "\nSensor recuperado. /reanudar conserva tiempo y paso del ciclo interrumpido."
-                      : s.sensorRecovered ? "\nSensor recuperado, sin ciclo guardado para retomar. Pulsa RESET en el equipo y "
-                                            "confirma: queda PARADO. Luego /iniciar empieza de cero. Envia Ayuda "
-                                            "para ver los detalles."
-                                          : "\nSensor en observacion. /reanudar requiere 3 lecturas estables <83 C.";
+    {
+        if (s.sensorObserving)
+            result += "\nREVISANDO SENSOR: salida OFF. Hasta 5 s para recuperar y retomar "
+                      "automaticamente tiempo y paso. /detener cancela la reanudacion.";
+        else if (s.sensorRestartReady)
+            result += "\nSensor recuperado. /reanudar conserva tiempo y paso del ciclo interrumpido. "
+                      "/reset_sensor descarta esa reanudacion y deja PARADO.";
+        else if (s.sensorRecovered)
+            result += "\nSensor recuperado, sin ciclo guardado para retomar. /reset_sensor deja "
+                      "PARADO; despues /iniciar empieza un ciclo NUEVO desde cero. Envia Ayuda.";
+        else
+            result += "\nRESET SENSOR: salida OFF; sigue monitoreando. Se requieren 3 lecturas "
+                      "frescas <83 C durante 2 s. Al recuperarse, avisa y espera una orden.";
+    }
     else if (s.phase == Phase::Overheat)
         result += "\nSobretemperatura enclavada: RESET exclusivamente local.";
     return result;
@@ -671,6 +683,8 @@ void task(void*)
                                 c.action = Action::Start;
                             else if (text == "Detener" || text == "/detener")
                                 c.action = Action::Stop;
+                            else if (telegramSensorReset(text.c_str()))
+                                c.action = Action::ResetSensorFault;
                             else if (telegramSensorRestart(text.c_str()) &&
                                      (text == "/reanudar" || text == "/reiniciar" || !programDialog.active()))
                                 c.action = Action::RestartSensorCycle;
@@ -765,6 +779,17 @@ void task(void*)
                                         programDialog.reset();
                                         programKeys = RecipeKeys::Main;
                                         out = "Ciclo reanudado: conserva tiempo y paso.\n" + out;
+                                    }
+                                    if (c.action == Action::Stop && r.ok &&
+                                        r.state.phase == Phase::SensorFault)
+                                        out = "Ciclo cancelado. Sigue bloqueado por sensor y no "
+                                              "se reanudara solo.\n" + out;
+                                    if (c.action == Action::ResetSensorFault && r.ok)
+                                    {
+                                        programDialog.reset();
+                                        programKeys = RecipeKeys::Main;
+                                        out = "Sensor reconocido: queda PARADO. /iniciar comienza un "
+                                              "ciclo NUEVO desde cero.\n" + out;
                                     }
                                     Serial.printf("[TG CMD] accion=%d aceptada=%d\n", (int)c.action,
                                                   r.ok);

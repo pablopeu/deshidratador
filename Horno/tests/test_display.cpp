@@ -441,4 +441,27 @@ int main()
     assert(!memcmp(LiquidCrystal_I2C::cells[1], "Fin  --:--", 10));
     assert(s.elapsedMs == 3600000 && s.phase == Phase::Running && s.hours == 8);
     puts("PASS main time modes share the same unchanged cycle counter and duration");
+    Display checking;
+    checking.begin();
+    s.phase = Phase::SensorFault;
+    s.sensorOK = false;
+    s.sensorObserving = true;
+    draw(checking, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[2], "[ESPERE]", 8));
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 5, " ERR", 4));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3], "REVISANDO", 9));
+    checking.rotate(2, s);
+    checking.press(s);
+    draw(checking, s);
+    assert(!checking.read(action, value));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3], "REVISANDO", 9));
+    s.sensorObserving = false;
+    s.sensorOK = true;
+    draw(checking, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[3], "RESET SENSOR", 12));
+    checking.press(s);
+    draw(checking, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "RECONOCER ERROR?", 16));
+    puts("PASS sensor observation shows ESPERE/REVISANDO and blocks RESET dialog until manual intervention is required");
+
 }

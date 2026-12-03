@@ -24,7 +24,8 @@ enum class Action : uint8_t
     SelectProgram,
     SelectManual,
     RenameProgram,
-    RestartSensorCycle
+    RestartSensorCycle,
+    ResetSensorFault
 };
 
 // Lista positiva: ninguna accion local nueva puede entrar desde Telegram por omision.
@@ -34,7 +35,8 @@ inline bool remoteActionAllowed(Action a)
            a == Action::Hours || a == Action::TempDelta || a == Action::HoursDelta ||
            a == Action::SaveSlot || a == Action::DeleteSlot || a == Action::SaveProgram ||
            a == Action::DeleteProgram || a == Action::RenameProgram || a == Action::SelectProgram ||
-           a == Action::SelectManual || a == Action::RestartSensorCycle;
+           a == Action::SelectManual || a == Action::RestartSensorCycle ||
+           a == Action::ResetSensorFault;
 }
 
 struct LocalCommand
@@ -119,6 +121,7 @@ struct Snapshot
     char programName[PROGRAM_NAME_LENGTH + 1]{};
     bool sensorRestartReady = false;
     bool sensorRecovered = false;
+    bool sensorObserving = false;
 };
 // Respuesta de la tarea de control al bot, con estado actualizado.
 struct Reply
