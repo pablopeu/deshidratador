@@ -24,6 +24,7 @@ registrar “revisado, sin cambios” con el motivo; no retocar archivos solo po
   por orden del usuario; no marcarlas ejecutadas.
 
 ```sh
+set -euo pipefail
 git status --short
 git branch --show-current
 git fetch origin --tags
@@ -65,6 +66,7 @@ Si solo cambia documentación o la web, no inventar una versión de firmware nue
 Para cambios de firmware, ejecutar las pruebas pertinentes y la compilación real:
 
 ```sh
+set -euo pipefail
 make test
 node --test tests/*.test.cjs
 make build
@@ -75,6 +77,7 @@ pantallas afectadas; ejecutar las pruebas JavaScript existentes cuando correspon
 No agregar tests que solo repitan un texto o un estilo sin verificar comportamiento.
 
 ```sh
+set -euo pipefail
 node --check mockup/flujo.js
 python3 scripts/export-pages.py
 git diff --check
@@ -106,6 +109,7 @@ Incluir la ayuda y documentación aplicables en los commits fuente **antes del t
 Revisar el diff y el índice; agregar archivos concretos, no cambios ajenos.
 
 ```sh
+set -euo pipefail
 git diff --check
 git diff --cached
 # git add <archivos de esta entrega>
@@ -119,6 +123,7 @@ con gitleaks, incluidas ramas generadas. No imprimir valores privados al investi
 En una entrega de firmware, con tests/build y auditoría aprobados:
 
 ```sh
+set -euo pipefail
 release_version=$(python3 -c 'import re; from pathlib import Path; print(re.search(r"VERSION\[\] = \"([^\"]+)\"", Path("Horno/Version.h").read_text())[1])')
 source_branch=$(git branch --show-current)
 # Comprobar que source_branch es la rama de entrega acordada.
@@ -214,6 +219,7 @@ branch → gh-pages → /(root)**, con HTTPS. No agregar un build remoto de firm
 ## 6. Verificar despliegue y README de GitHub
 
 ```sh
+set -euo pipefail
 gh api repos/pablopeu/deshidratador/pages \
     --jq '{status,html_url,source,https_enforced}'
 gh api repos/pablopeu/deshidratador/pages/builds/latest \
@@ -247,6 +253,7 @@ main por la de otra rama. Verificar también About → Website.
 Tras publicar correctamente y con el worktree limpio:
 
 ```sh
+set -euo pipefail
 git -C "$pages_worktree" status --short
 git worktree remove "$pages_worktree"
 ```
