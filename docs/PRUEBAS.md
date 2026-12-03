@@ -884,3 +884,13 @@ LCD real, rele ni Telegram. Las pruebas fisicas pendientes anteriores se mantien
       Guardia de igualdad de firmware con tag comprobada, sin publicar una prueba.
 - [x] Cambios solo documentales. Sitio, firmware, ayudas y README de producto
       revisados sin modificaciones de comportamiento; no corresponde nueva release.
+
+## Acceso GitHub en el encabezado — 2026-12-02
+
+- [x] GITHUB apunta al repositorio desde el mapa, simulador y galeria, tanto en LAN
+      como en la exportacion de Pages. Conserva las otras opciones del encabezado.
+- [x] Chromium: los tres headers, escritorio 1440 px y moviles 390/320 px, sin
+      desborde horizontal; enlace y texto correctos. No cambia logica del mockup.
+- [x] Ayudas, version de firmware y enlace superior del README revisados sin cambios
+      necesarios. Runbook y README del mockup reflejan la nueva opcion de navegacion.
+      Solo web/documentacion: no corresponde tag/release ni carga del ESP32.

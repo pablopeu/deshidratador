@@ -90,7 +90,7 @@ Su control de versión no sustituye la revisión del contenido.
 
 En navegador o Chromium/Playwright, revisar lo afectado y la navegación común:
 
-- HORNO / MAPA DE FUNCIONAMIENTO / SIMULADOR, página activa y enlaces de ida/vuelta.
+- HORNO / MAPA DE FUNCIONAMIENTO / SIMULADOR / GITHUB, página activa y enlaces de ida/vuelta.
 - Mapa: temas, selección de nodos, condiciones de recuperación, tabla de bloqueos,
   zoom, enlaces al mockup y exportación SVG si se modificaron.
 - LCD: ochenta celdas, encoder, inicio simulado, temperatura objetivo y editor.
