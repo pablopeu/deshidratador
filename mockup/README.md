@@ -264,3 +264,21 @@ Es documentacion estatica local, sin dependencias de Internet ni conexion al ESP
 No reemplaza ni altera la simulacion de ui.js. Los archivos son flujo.html,
 flujo.css y flujo.js; al cambiar el firmware hay que revisar sus condiciones,
 recorridos y version indicada. No genera una nueva entrega de firmware.
+
+## Sitio publico de GitHub Pages
+
+- [Diagrama de funcionamiento](https://pablopeu.github.io/deshidratador/).
+- [Simulador LCD y editor de ayudas](https://pablopeu.github.io/deshidratador/simulador/).
+- [Temperatura grande](https://pablopeu.github.io/deshidratador/simulador/lectura.html).
+
+La portada publica es el diagrama. Los nodos de ciclo, configuracion y programas
+enlazan al simulador; el nodo de lectura grande abre su galeria. El mockup tiene
+accesos al flujo del ciclo, programas y protecciones, y la galeria vuelve al nodo
+que explica su comportamiento. Los enlaces no envian acciones ni cambian el estado
+del mockup; la memoria de prueba queda en el navegador de cada visitante.
+
+Se prepara con `python3 scripts/export-pages.py`, que copia una lista explicita
+de recursos a build/pages, adapta sus enlaces para el prefijo del repositorio y
+genera .nojekyll. El servidor LAN conserva sus rutas. La rama gh-pages contiene
+solo la copia publica; las fuentes editables siguen en mockup/. Detalles de
+publicacion y actualizacion: [GITHUB_PAGES](../docs/GITHUB_PAGES.md).

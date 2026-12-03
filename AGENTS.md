@@ -14,7 +14,11 @@ preparacion de la actualizacion. Esa prueba de banco forma parte del flujo solic
 
 Un solo controlador, un solo firmware. Debian headless, Arduino CLI oficial, Git,
 Makefile, Bash y tests C++ nativos. No PlatformIO, IDE, servidor, nube, CI remoto,
-perfiles de banco/produccion ni infraestructura adicional. Leer fuentes y pruebas
+perfiles de banco/produccion ni infraestructura adicional. Excepcion explicita del
+usuario 2026-12-02: publicar documentacion y mockup estaticos en GitHub Pages,
+rama gh-pages separada, sin workflows propios ni CI remoto de firmware. Fuente
+editable en mockup/, exportacion local scripts/export-pages.py a build/pages;
+solo HTML/CSS/JS publicos, sin credenciales, firmware ni conexion al ESP32. Leer fuentes y pruebas
 antes de cambiar comportamiento; preservar funcionalidades verificadas. Implementar,
 compilar y probar; no limitarse a recomendaciones. No refactorizar por estetica.
 No cargar firmware, reiniciar ni modificar el horno fisico sin una orden explicita de

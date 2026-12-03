@@ -61,6 +61,7 @@
                     <div class="settings-row"><label for="speed">Velocidad del contador</label><select id="speed"><option value="1">Tiempo real</option><option value="60">1 minuto por segundo</option><option value="600">10 minutos por segundo</option><option value="3600">1 hora por segundo</option></select></div>
                     <label class="check-row"><input id="pause-timeout" type="checkbox"> Pausar timeout para explorar los menús</label>
                     <p class="small">El sensor se mueve con el deslizador. Al bajar de 80 a 50 °C, el ciclo espera: usá «Alcanzar objetivo» para continuar. A 85 °C se simula la falla térmica.</p>
+                    <p class="small"><a href="flujo.html#fallas">Ver protecciones y recuperaciones en el diagrama</a></p>
                 </section>
             </section>
             <aside class="inspector">
@@ -85,10 +86,11 @@
                     <div id="slots" class="slot-grid"></div>
                     <div class="library-subtitle program-heading">PROGRAMAS P01–P10</div>
                     <div id="programs" class="program-list"></div>
+                    <p class="small"><a href="flujo.html#programas">Entender cómo crear y elegir programas</a></p>
                     <div class="library-actions"><button id="example" class="primary">Cargar ejemplo A-B-A-C</button><button id="clear" class="quiet">Empezar de cero</button></div>
                     <p class="small">Se conserva al recargar este navegador. Representa el guardado propuesto; no escribe la NVS del controlador.</p>
                 </section>
-                <section class="run-panel"><div class="section-heading"><h2>Ejecución</h2><span id="run-mode">MANUAL</span></div><p id="run-summary">Sin ciclo activo.</p><div id="run-steps"></div></section>
+                <section class="run-panel"><p class="small"><a href="flujo.html#ciclo">Ver cómo ejecuta y cuenta el ciclo</a></p><div class="section-heading"><h2>Ejecución</h2><span id="run-mode">MANUAL</span></div><p id="run-summary">Sin ciclo activo.</p><div id="run-steps"></div></section>
             </aside>
         </div>
         </div>

@@ -310,6 +310,12 @@
             const target=graphs.find(g=>g.id===n.jump), button=document.createElement('button');
             button.textContent=`Abrir: ${target.tab} ↗`;button.addEventListener('click',()=>openGraph(target.id));$('detail-links').append(button);
         }
+        const reading=current.id==='configuracion'&&n.id==='read';
+        const canTry=reading||['ciclo','configuracion','programas'].includes(current.id)||
+            (current.id==='general'&&['idle','cfg','prg','preheat','running','done'].includes(n.id));
+        if(canTry){const link=document.createElement('a');link.className='detail-demo';
+            link.href=reading?(document.body.dataset.reading||'lectura.html'):(document.body.dataset.simulator||'./');
+            link.textContent=reading?'Probar la temperatura grande ↗':'Abrir el simulador LCD ↗';$('detail-links').append(link);}
         $('detail-source').textContent=`Fuentes: ${n.source}. Versión 1.7.8.`;
         if(updateHash) history.replaceState(null,'',`#${current.id}/${n.id}`);
     }

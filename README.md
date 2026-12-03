@@ -573,8 +573,8 @@ recuperado estable; la sobretemperatura sigue siendo exclusivamente local.
 
 El [mapa de flujo](mockup/flujo.html) documenta estados, arranque y memoria,
 configuración, programas, recuperación del sensor, Telegram, OTA y bloqueos sin
-RESET de usuario. En la red local está en
-[diagrama del horno](http://192.168.68.117:8136/flujo.html), enlazado desde el simulador.
+RESET de usuario. Se puede consultar en el [sitio público de GitHub Pages](https://pablopeu.github.io/deshidratador/)
+o en la [red local](http://192.168.68.117:8136/flujo.html), enlazado desde el simulador.
 Elegí un tema y pulsá un nodo para leer sus condiciones y salidas. Tiene zoom,
 descarga SVG y una tabla de recuperación de los ocho estados. Está basado en
 v1.7.8; es documentación, sin conexión con el ESP32.
@@ -582,7 +582,12 @@ v1.7.8; es documentación, sin conexión con el ESP32.
 ## Probar la interfaz y editar las ayudas en el navegador
 
 El mockup permite practicar los menús con una perilla virtual **sin compilar**.
-Funciona en una computadora de la red local; abrí la URL que muestre quien lo
+Abrí el [simulador LCD público](https://pablopeu.github.io/deshidratador/simulador/)
+o la [galería de temperatura grande](https://pablopeu.github.io/deshidratador/simulador/lectura.html).
+El editor de ayudas está dentro del simulador. Los cambios y recetas de prueba
+se guardan en tu navegador. El diagrama y las pantallas tienen enlaces entre sí.
+
+También funciona en una computadora de la red local; abrí la URL que muestre quien lo
 inició. La dirección del mockup pertenece a esa computadora y es distinta de
 `192.168.4.1`, que se usa para configurar el WiFi del equipo.
 
