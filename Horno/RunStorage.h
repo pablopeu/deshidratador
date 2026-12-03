@@ -4,17 +4,22 @@
 #include <initializer_list>  // Biblioteca estandar C++
 
 constexpr char RUN_KEY[] = "run-v2";
+// El nombre de clave se conserva: versiones viejas deben bloquear, no leer un registro historico.
+constexpr uint32_t RUN_FORMAT = 3;
 constexpr unsigned RUN_BYTES = (3 + 7 + 9 + PROGRAM_STEPS * 3 + 1) * 4;
 static_assert(RUN_BYTES <= 512, "Presupuesto de ejecucion");
 struct RunRecord
 {
     Record cycle{};
     ProgramRun program;
+    uint32_t suspendedPhase = 0;
 };
 
 inline bool validRunRecord(const RunRecord& r)
 {
-    if (!validRecord(r.cycle) || !validRun(r.program))
+    if (!validRecord(r.cycle) || !validRun(r.program) || r.suspendedPhase > 2 ||
+        (r.suspendedPhase && r.cycle.phase != (uint32_t)Phase::SensorFault) ||
+        (r.suspendedPhase == (uint32_t)Phase::Preheat && r.cycle.elapsedMs != 0))
         return false;
     if (r.program.combined())
     {
@@ -38,14 +43,14 @@ inline void encodeRun(const RunRecord& r, uint8_t (&bytes)[RUN_BYTES])
 {
     unsigned o = 0;
     binaryPut(bytes, o, 0x48525502u);
-    binaryPut(bytes, o, 2);
+    binaryPut(bytes, o, RUN_FORMAT);
     binaryPut(bytes, o, RUN_BYTES);
     for (auto value : {r.cycle.magic, r.cycle.temp, r.cycle.hours, r.cycle.phase, r.cycle.elapsedMs,
                        r.cycle.rtcStamp, r.cycle.hash})
         binaryPut(bytes, o, value);
     const auto& p = r.program;
     for (auto value : {(uint32_t)(p.selected + 1), p.count, p.index, p.revision, p.serial,
-                       p.manualTemp, p.manualHours, p.wait, (uint32_t)0})
+                       p.manualTemp, p.manualHours, p.wait, r.suspendedPhase})
         binaryPut(bytes, o, value);
     for (const auto& step : p.steps)
         for (auto value : {step.slot, step.temp, step.hours})
@@ -56,8 +61,10 @@ inline void encodeRun(const RunRecord& r, uint8_t (&bytes)[RUN_BYTES])
 inline bool decodeRun(const uint8_t (&bytes)[RUN_BYTES], RunRecord& r)
 {
     unsigned o = 0;
-    if (binaryGet(bytes, o) != 0x48525502u || binaryGet(bytes, o) != 2 ||
-        binaryGet(bytes, o) != RUN_BYTES)
+    if (binaryGet(bytes, o) != 0x48525502u)
+        return false;
+    const auto format = binaryGet(bytes, o);
+    if ((format != 2 && format != RUN_FORMAT) || binaryGet(bytes, o) != RUN_BYTES)
         return false;
     r.cycle.magic = binaryGet(bytes, o);
     r.cycle.temp = binaryGet(bytes, o);
@@ -77,7 +84,8 @@ inline bool decodeRun(const uint8_t (&bytes)[RUN_BYTES], RunRecord& r)
     r.program.manualTemp = binaryGet(bytes, o);
     r.program.manualHours = binaryGet(bytes, o);
     r.program.wait = binaryGet(bytes, o);
-    if (binaryGet(bytes, o) != 0)
+    r.suspendedPhase = binaryGet(bytes, o);
+    if (format == 2 && r.suspendedPhase != 0)
         return false;
     for (auto& step : r.program.steps)
     {
@@ -110,7 +118,13 @@ bool loadRun(Storage& storage, RunRecord& r, CycleLoad& legacy)
                     storage.getBytes(RUN_KEY, bytes, sizeof(bytes)) == sizeof(bytes) &&
                     decodeRun(bytes, r);
         if (legacy.ok)
+        {
             legacy.record = r.cycle;
+            unsigned offset = 4;
+            // Migracion en la misma clave, con escritura/relectura verificada e idempotente.
+            if (binaryGet(bytes, offset) == 2)
+                legacy.ok = writeRun(storage, r);
+        }
         return legacy.ok;
     }
     legacy = loadCycle(storage);
@@ -125,16 +139,18 @@ bool loadRun(Storage& storage, RunRecord& r, CycleLoad& legacy)
 
 inline RunRecord runRecord(const Oven& oven, uint32_t stamp)
 {
-    return {oven.record(stamp), oven.program};
+    return {oven.record(stamp), oven.program, (uint32_t)oven.suspendedPhase};
 }
 inline void restoreRun(Oven& oven, const RunRecord& r, uint32_t now)
 {
     oven.restore(r.cycle, now);
     oven.program = r.program;
+    oven.suspendedPhase = (Phase)r.suspendedPhase;
 }
 
 // Evaluar el estado guardado aunque restore haya terminado o parado un legado.
 inline Phase storedPhaseForRecovery(const RunRecord& r, const CycleLoad& source)
 {
-    return source.stoppedLegacy ? Phase::Running : (Phase)r.cycle.phase;
+    return source.stoppedLegacy ? Phase::Running
+           : r.suspendedPhase ? (Phase)r.suspendedPhase : (Phase)r.cycle.phase;
 }

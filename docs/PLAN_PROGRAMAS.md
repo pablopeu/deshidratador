@@ -3,6 +3,11 @@
 Implementados en 1.6.0. Integrados en `main` por orden del usuario en 1.6.1,
 con los textos de ayuda exportados desde el editor HTML.
 
+La etapa iniciada en 1.7.0 agrega [edicion por Telegram y nombres](TELEGRAM_PROGRAMAS.md)
+y queda integrada en main con las mejoras hasta 1.7.8. Las descripciones de 1.6.0
+mas abajo son historicas; formatos y recuperacion actuales estan en README y
+TELEGRAM_PROGRAMAS.md.
+
 La version 1.6.0 implementa una biblioteca de diez subprogramas A–J, cada uno con
 temperatura y horas, y diez programas P01–P10 que encadenan esas letras. El modo
 manual conserva su funcionamiento. Todo se configura con giros y pulsaciones
@@ -82,31 +87,31 @@ transitorio. Una falla tiene prioridad sobre el avance del programa.
 
 El menú de configuración conserva Reloj RTC, WiFi, Tiempo y versión; agrega
 Ayuda a la izquierda y alinea Volver a la derecha de su cuarta fila.
-En la principal, su botón se abrevia `[CFG]` y la tercera
-fila reúne `[INICIO][CFG][MAN]`, con el indicador WiFi en la última columna.
-Al seleccionar un programa, `[P01]` reemplaza a `[MAN]`. La segunda fila conserva
-`H.Set` y la duración en las columnas 6–7.
-
-Coordenadas base cero de los botones: INICIO/PARAR/RESET en 0–7, CFG en 8–12,
-MAN/P01 en 13–17, espacio en 18 e indicador WiFi en 19. Esta distribución
-reemplaza la posición anterior del acceso CONFIG en la principal.
-
-Ejemplo manual, con espacios finales hasta completar veinte columnas:
+En la principal, su botón se abrevia `[CFG]`. Desde 1.7.1 se adopta la principal
+de dos columnas: lecturas y tiempo a la izquierda, Obj/Dur a la derecha.
 
 ```text
-T.Set:60C Real:25.0C
-H.Set:08h Pas:00:00
-[INICIO][CFG][MAN] -
-Est:PARADO      9:05
+Real 25.0C  Obj>60C
+Pas  00:00  Dur 08h
+[INICIO][CFG][PRG] -
+PARADO          9:05
 ```
 
-Se añade ese botón como quinto foco, después de CFG. Se conservan los
-primeros cuatro en el orden temperatura → horas → inicio/parada → CFG;
-después viene modo/programas y se vuelve a temperatura. El marcador `>` ocupa
-el corchete izquierdo del botón seleccionado. La vuelta circular incorpora
-el nuevo foco y requiere actualizar sus pruebas.
+Coordenadas base cero: objetivo en fila 0/cols 16–17; horas en fila 1/cols 16–17.
+El marcador ocupa col 15. Se conserva el orden de focos temperatura → horas →
+inicio/parada → CFG → PRG. Botones: INICIO/PARAR/RESET en 0–7, CFG en 8–12,
+PRG/Pxx en 13–17, espacio en 18 e indicador WiFi en 19. Reloj abajo a la derecha.
+Las fallas conservan texto completo, sin prefijo Est. En combinado, la primera
+fila muestra `Real49.4C B02/04 50C`; entra también A20/20 y una lectura de -55 C.
 
-Pulsar `[MAN]` o `[P01]` abre:
+PRG abre directamente los programas guardados, con nombre y horas totales de
+mantenimiento; no muestra posiciones vacías. El foco inicial es el seleccionado.
+Pulsar un programa abre una revisión con título/nombre, Elegir Pxx, total y
+pasos desplazables. Elegir emite SelectProgram con la revisión vista y vuelve
+a INICIO sin arrancar. Volver/timeout no cambian selección. La principal muestra
+Pxx PARADO en el pie y PRG en el botón; solo activo pasa a Pxx.
+
+Biblioteca abre el recorrido de creación preservado:
 
 ```text
 >Subprogramas
@@ -115,18 +120,17 @@ Pulsar `[MAN]` o `[P01]` abre:
  [Volver]
 ```
 
-Subprogramas aparece primero porque sus letras son necesarias para crear un
-programa. Se elimina la opción redundante Modo manual de este primer menú.
-Dentro de Programas, Volver a manual aparece solo con un programa seleccionado
-e inactivo y recupera los últimos ajustes manuales. Elegir un programa tampoco
-inicia calor: selecciona qué ejecutará INICIO.
-Durante un ciclo se puede consultar y editar la biblioteca, pero se rechaza
-cambiar el modo o la selección activa. Todos los borradores secundarios
-vencen a los 20 s en todo el arbol MAN y a los 5 s en CFG/demas secundarias.
-Vuelven a la principal sin guardar, conservando
-el foco en el botón de origen: CFG o MAN/P01, también desde sus pantallas
-anidadas. Lo mismo ocurre al volver mediante Volver; el foco no salta de CFG
-a MAN. El control continúa y los giros y pulsaciones renuevan ese plazo.
+Sin recetas, el selector dice SIN PROGRAMAS y ofrece Biblioteca/Volver. Durante
+un ciclo dice CICLO EN MARCHA y ofrece Ejecución (si combinado), Biblioteca y
+Volver; ante falla dice HORNO BLOQUEADO y conserva Biblioteca/Volver. No se cambia
+selección activa. Volver a manual aparece solo inactivo, en PRG y también en
+Biblioteca > Programas, recuperando los últimos ajustes manuales.
+
+Todo PRG, biblioteca, revisión, editores, ejecución y ayudas vence a los 20 s;
+CFG/demás secundarias a los 5 s. Volver o timeout descartan borradores sin
+acciones y mantienen foco del botón de origen en principal. El AP mantiene su
+plazo independiente. Esta revisión de UI no cambia control, datos persistidos,
+autorización Telegram ni exclusión de OTA.
 
 Ayuda Programas explica cómo crear y guardar una letra, agregarla a una
 secuencia, guardar/seleccionar el programa e iniciarlo. Las cuatro filas del
@@ -166,7 +170,7 @@ independientes después de Tiempo. La ayuda explica ajuste de fecha/hora y
 Guardado, estado WiFi y portal manual de cinco minutos, y los modos de tiempo
 Pas/Res/Fin, incluyendo los requisitos de RTC y último paso para mostrar Fin.
 Usa el mismo lector con encoder y vuelta al pulsar. Su timeout es de cinco
-segundos; Ayuda Programas pertenece a MAN y tiene veinte segundos.
+segundos; Ayuda Programas pertenece a PRG y tiene veinte segundos.
 
 ## Crear y guardar un subprograma con el encoder
 
@@ -244,7 +248,7 @@ Para construir A-B-A-C desde vacío:
 5. En la ficha, elegir Seleccionar. Volver a principal y pulsar INICIO.
 
 Guardar no selecciona ni arranca. Seleccionar muestra una revisión con P01,
-la secuencia desplazable y las 11 horas de mantenimiento; Aplicar selecciona
+la secuencia desplazable y las 11 horas de mantenimiento; Elegir Pxx selecciona
 el programa y vuelve a principal. Para secuencias largas, la revisión permite
 recorrer todos los pasos, sin truncar silenciosamente el contenido.
 
@@ -256,14 +260,14 @@ campos solo actualiza el borrador; Guardar aplica el conjunto. Si no existen let
 ## Información durante la marcha
 
 En combinado la primera fila muestra letra, número de paso, objetivo y lectura.
-La segunda conserva H.Set, horas del paso y modo de tiempo; la tercera reúne
+La segunda muestra tiempo a la izquierda y Dur/horas del paso a la derecha; la tercera reúne
 parada, configuración y selección de programa:
 
 ```text
-B02/04 50C R:65.0C
-H.Set:03h Res:03:00
+Real65.0C B02/04 50C
+Res  03:00  Dur 03h
 [PARAR ][CFG][P01] -
- ESPERA TEMP    9:05
+ESPERA TEMP     9:05
 ```
 
 `B02/04` significa subprograma B, paso 2 de 4; caben también `J20/20`.
@@ -323,7 +327,7 @@ borradores ni un evento por cada campo. La cola remota Command conserva su
 contrato. El control valida límites, referencias, revisiones y origen local.
 
 Las revisiones permiten rechazar un borrador antiguo en vez de pisar cambios.
-Antes de Aplicar/INICIO se compara la revision global de biblioteca con la
+Antes de Elegir Pxx/INICIO se compara la revision global de biblioteca con la
 seleccionada; cualquier edicion exige volver a seleccionar antes del proximo
 inicio, aunque afecte otra letra. La copia de un ciclo ya activo no cambia. La edición de
 biblioteca no genera dirty del ciclo ni reinicia su contador. Una falla real
@@ -463,7 +467,7 @@ las pruebas fisicas siguen pendientes en PRUEBAS.
    a edición de A y totales de 1980 h, con rollover de millis().
 4. **Encoder y LCD.** Agregar foco y editores con los stubs actuales. Probar
    recorrido completo para crear A/B/C y P01, inserción/quita, listas largas,
-   Guardar frente a Volver, vencimiento a 20 s en MAN y 5 s en CFG, cero comandos
+   Guardar frente a Volver, vencimiento a 20 s en PRG y 5 s en CFG, cero comandos
    accidentales y mensajes de éxito únicamente con respuesta del control.
    Probar conservación del foco de origen, las dos ayudas desplazables sin
    escrituras, y Ayuda/Volver como focos independientes en la cuarta fila de CFG.
@@ -508,3 +512,21 @@ sin cambios de fuentes: tests aprobados y build ESP32 correcto. Aplicación OTA
 Estos valores son la base de comparacion. Los resultados de 1.6.0 se documentan
 en [PRUEBAS](PRUEBAS.md).
 No se cargó firmware ni se hicieron pruebas físicas en esta entrega.
+
+## Vista de lectura 1.7.2
+
+Ciclo activo, principal sin borrador y 30 s sin actividad local: temperatura real
+con un decimal en filas 0–1. Segmentar dígitos reutiliza patrones; no requiere
+invertir texto arbitrario. Patrones propios en CGRAM 2–7, cargados una vez junto
+al WiFi de 1. La técnica se investigó en el [hilo del usuario](https://forum.arduino.cc/t/large-alphanumeric-on-lcd/8946/10).
+
+Fila 2: MAN/objetivo/horas, o Pxx/letra/índice/cantidad/objetivo/horas; WiFi en 19.
+Fila 3: Pas/Res/Fin, valor, CAL/MANT/SUBE/BAJA y reloj derecho. Fin mantiene sus
+restricciones: solo Running, RTC válido y último paso combinado.
+
+Primer evento local consume todo su delta o pulsación para volver a principal
+con el foco existente, sin comando. Los siguientes eventos operan normalmente.
+Cada actividad renueva el plazo; un ciclo nuevo dispone de 30 s completos.
+Los menús, su timeout y los borradores se conservan. Idle/Done/fallas, sensor
+inválido y OTA quitan esta vista. La resta unsigned sigue tolerando rollover.
+No se escribe NVS ni se modifica Oven, GPIO, contador, red o exclusión OTA.

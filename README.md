@@ -6,9 +6,9 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-**Esta guía describe la versión 1.6.1.** Podés ver la versión instalada entrando
+**Esta guía describe la versión 1.7.8, en la rama `main`.** Podés ver la versión instalada entrando
 en **CFG**, a la derecha de la tercera fila. Las fuentes están en la
-[release v1.6.1](https://github.com/pablopeu/deshidratador/releases/tag/v1.6.1).
+[release v1.7.8](https://github.com/pablopeu/deshidratador/releases/tag/v1.7.8).
 
 Los mockups de LCD que siguen muestran las mismas cuatro filas y veinte columnas
 que dibuja el firmware. Son ejemplos de interfaz, con datos ilustrativos.
@@ -55,16 +55,40 @@ En el ejemplo de arriba, el equipo está parado y se preparó un ciclo manual de
 
 | Dónde mirar | Qué significa |
 | --- | --- |
-| `T.Set:60C` | Temperatura objetivo que querés mantener. En modo manual se edita acá. |
-| `Real:25.0C` | Temperatura medida por el sensor, no la temperatura elegida. |
-| `H.Set:08h` | Horas de mantenimiento configuradas. No incluye el tiempo inicial para llegar a la temperatura. |
-| `Pas:00:00` | Tiempo de mantenimiento transcurrido. Se puede cambiar por restante u hora estimada de fin desde CFG. |
+| `Obj 60C` | Temperatura objetivo que querés mantener. En modo manual se edita acá. |
+| `Real 25.0C` | Temperatura medida por el sensor, no la temperatura elegida. |
+| `Dur 08h` | Horas de mantenimiento configuradas. No incluye el tiempo inicial para llegar a la temperatura. |
+| `Pas  00:00` | Tiempo de mantenimiento transcurrido. Se puede cambiar por restante u hora estimada de fin desde CFG. |
 | `[INICIO]` | Arranca el ciclo seleccionado. Durante la marcha pasa a `[PARAR]`; ante una falla, a `[RESET]`. |
 | `[CFG]` | Configuración de reloj, WiFi y forma de mostrar el tiempo. |
-| `[MAN]` | Entrada a subprogramas y programas. Si elegiste uno, muestra su número, por ejemplo `[P01]`. |
-| `Est:PARADO` | Estado actual: parado, precalentando, en marcha, finalizado o una falla. |
+| `[PRG]` | Selector de programas guardados. Durante un ciclo combinado muestra el número activo, por ejemplo `[P01]`. Biblioteca permite crear y editar. |
+| `PARADO` | Estado actual: parado, precalentando, en marcha, finalizado o una falla. |
 | `9:05` abajo a la derecha | Hora local en formato de 24 horas. `--:--` indica que el reloj no tiene una hora válida. |
 | Último carácter de la tercera fila | Icono WiFi personalizado con conexión; `-` sin conexión; `A` con el portal de configuración abierto. |
+
+### Temperatura grande tras 30 segundos
+
+Durante precalentamiento o marcha, tras **30 segundos sin tocar el encoder**,
+la temperatura real ocupa las dos primeras filas con dígitos grandes y un decimal,
+acompañados por una **c minúscula de segmentos**, con la parte superior más baja y
+la base alineada con los números, sin símbolo de grados ni unidad de texto normal.
+La vista también funciona mientras el relé descansa dentro de su ciclo normal.
+
+![Vista de lectura con temperatura grande](docs/imagenes/lectura-manual.svg)
+
+Las otras filas conservan modo o programa/paso, objetivo, duración, WiFi,
+Pas/Res/Fin y el reloj. **CAL** significa calentando; **MANT**, mantenimiento;
+**SUBE/BAJA**, espera de temperatura de un paso combinado.
+
+**El primer giro o pulsación solo vuelve a la principal actual**, conservando el
+foco: no edita, no abre un menú y no para el ciclo. El siguiente gesto funciona
+normalmente. Cada actividad renueva los 30 segundos. Los menús y borradores
+conservan sus plazos; esta vista no los tapa mientras están abiertos. Al parar,
+finalizar o detectar una falla aparece automáticamente la principal normal.
+
+Los [mockups navegables](mockup/lectura.html) muestran manual, precalentamiento,
+programa y espera de bajada con los mismos segmentos usados por el firmware.
+En la red local del banco: [ver ejemplos y probar la transición](http://192.168.68.117:8136/lectura.html).
 
 ### Cuánto tiempo queda abierto cada menú
 
@@ -73,13 +97,13 @@ giro o pulsación renueva el tiempo disponible.
 
 | Pantalla | Sin tocar la perilla durante… | Qué sucede |
 | --- | --- | --- |
-| MAN/P01 y sus listas, editores, ayudas y ejecución | **20 segundos** | Vuelve a la principal; descarta lo que todavía no guardaste. |
+| PRG/Pxx y sus listas, editores, ayudas y ejecución | **20 segundos** | Vuelve a la principal; descarta lo que todavía no guardaste. |
 | CFG y sus pantallas, incluida su ayuda | **5 segundos** | Vuelve a la principal; descarta borradores. |
 | Confirmaciones de parada o RESET | **5 segundos** | Se cancelan sin ejecutar la acción. |
 | Edición de temperatura u horas en la principal | **30 segundos** | Cancela el número que todavía no confirmaste. |
 
 Salir de una pantalla por inactividad **no detiene un ciclo**. El foco vuelve
-al botón por el que entraste: CFG o MAN/P01. El portal WiFi tiene su propio
+al botón por el que entraste: CFG o PRG/Pxx. El portal WiFi tiene su propio
 plazo de **5 minutos**, independiente de estos tiempos.
 
 ## Hacer un ciclo manual
@@ -89,9 +113,9 @@ Podés elegir **20 a 80 °C**, de un grado por vez, y **1 a 99 horas**, de una h
 por vez. Al estrenar una memoria sin ajustes anteriores se proponen 60 °C y 8 h;
 luego se recuperan tus valores guardados.
 
-1. En la principal, llevá `>` a **T.Set** y presioná.
+1. En la principal, llevá `>` a **Obj** y presioná.
 2. Girá hasta la temperatura deseada y presioná para confirmarla.
-3. Llevá `>` a **H.Set**, presioná, elegí las horas y presioná de nuevo.
+3. Llevá `>` a **Dur**, presioná, elegí las horas y presioná de nuevo.
 4. Revisá ambos valores. Llevá `>` a **INICIO** y presioná.
 
 ![Temperatura en edición, con el bloque sobre el número](docs/imagenes/editar-temperatura.svg)
@@ -105,7 +129,7 @@ Por ejemplo, 8 h a 60 °C significa llegar a 60 °C y después contar 8 h. Duran
 esas 8 h el contador sigue avanzando aunque la lectura oscile alrededor del objetivo.
 Al completar el tiempo aparece el estado finalizado y se apaga la salida.
 
-Mientras un ciclo manual está activo podés cambiar T.Set y H.Set con el mismo
+Mientras un ciclo manual está activo podés cambiar Obj y Dur con el mismo
 procedimiento. Se conserva el tiempo transcurrido: si llevás las horas a un
 valor que ya se cumplió, termina; si las aumentás, se extiende. Un ciclo que ya
 finalizó necesita otro **INICIO**, aunque después aumentes las horas.
@@ -130,10 +154,11 @@ hay que crearlo, no viene cargado como receta de fábrica.
 
 ### 1. Guardá primero las letras A, B y C
 
-En la principal elegí **MAN**. Si ya tenés un programa seleccionado, la entrada
-se llama **P01**, P02, etc.; abre el mismo menú.
+En la principal elegí **PRG > Biblioteca**. Durante un ciclo combinado el botón
+se llama **P01**, P02, etc.; conserva el mismo acceso. Biblioteca mantiene el
+recorrido de creación: Subprogramas primero y Programas después.
 
-![Menú MAN, con Subprogramas antes que Programas](docs/imagenes/menu-man.svg)
+![Biblioteca, con Subprogramas antes que Programas](docs/imagenes/menu-man.svg)
 
 1. Entrá a **Subprogramas**.
 2. Elegí **A vacío** y presioná. Si ya existe A, vas a editar sus valores.
@@ -154,7 +179,7 @@ La lista queda así; las letras sin usar siguen vacías:
 
 ### 2. Armá P01 con la secuencia A-B-A-C
 
-1. Desde la lista de letras, buscá **Volver** al final para regresar a MAN.
+1. Desde la lista de letras, buscá **Volver** al final para regresar a Biblioteca.
 2. Entrá a **Programas** y elegí **P01 vacío**.
 3. Presioná **Crear**.
 4. Presioná **Agregar paso**, elegí **A** y presioná.
@@ -170,24 +195,34 @@ se pierde ese borrador y se conserva la versión guardada anteriormente.
 
 ### 3. Elegilo para ejecutar y luego iniciá
 
-Guardar una receta y elegirla para ejecutar son dos acciones distintas.
+Desde la principal, **PRG** abre directamente los programas guardados: no mezcla
+posiciones vacías con recetas disponibles ni obliga a pasar por el editor.
+Cada fila muestra Pxx, su nombre de hasta ocho caracteres y las horas de
+mantenimiento. Estas horas no incluyen las esperas de temperatura.
 
-1. Entrá a **P01** y elegí **Seleccionar**.
-2. Girá para revisar todos los pasos y la fila **Total: 11h**.
-3. Volvé a la primera opción, **Aplicar P01**, y presioná.
-4. En la principal vas a ver **P01** donde antes decía MAN.
-5. Cuando quieras empezar, elegí **INICIO** y presioná.
+![Selector de programas guardados por nombre y horas](docs/imagenes/elegir-programa.svg)
 
-![Revisión del programa y opción Aplicar P01](docs/imagenes/revisar-programa.svg)
+1. Entrá a **PRG** y elegí el programa, por ejemplo **P01**.
+2. Revisá su nombre, **Total: 11h** y los pasos desplazando la lista.
+3. Volvé a **Elegir P01** y presioná. Queda preparado, sin iniciar.
+4. La principal muestra **P01 PARADO** en el pie; el botón sigue siendo **PRG**.
+5. Elegí **INICIO** cuando quieras empezar. El botón pasa a **P01** durante
+   el precalentamiento y la marcha.
 
-![Total de mantenimiento de P01](docs/imagenes/total-programa.svg)
+![Revisión del programa y opción Elegir P01](docs/imagenes/revisar-programa.svg)
 
-**Guardar no inicia. Aplicar tampoco inicia. INICIO arranca desde el primer paso.**
+**Volver** o el timeout de 20 segundos durante la revisión conservan la selección
+anterior. Al volver a PRG, el foco queda en el programa seleccionado.
+**Biblioteca** abre los editores existentes. Si no hay programas, se muestra
+**SIN PROGRAMAS** con acceso a Biblioteca. Durante un ciclo, el selector ofrece
+**Ejecución**, Biblioteca y Volver; para cambiar el programa hay que detenerlo.
 
-El recorrido completo es:
+**Guardar no inicia. Elegir tampoco inicia. INICIO arranca desde el primer paso.**
 
-**MAN → Subprogramas → Guardar letras → Programas → Crear → Agregar pasos →
-Guardar → Seleccionar → Aplicar P01 → INICIO.**
+Para crear: **PRG > Biblioteca > Subprogramas > Guardar letras > Programas >
+Crear > Agregar pasos > Guardar**. Para usar una receta guardada:
+**PRG > Pxx > Elegir Pxx > INICIO**. La ficha del editor conserva Seleccionar
+como acceso a la misma revisión.
 
 ## Seguir, detener y cambiar un programa
 
@@ -209,12 +244,11 @@ función independiente de ventilación para acelerar esa bajada.
 ![Segundo paso del programa, esperando bajar a 50 grados](docs/imagenes/programa-en-marcha.svg)
 
 En esta pantalla, `B02/04` quiere decir **letra B, paso 2 de 4**. `50C` es el
-objetivo y `R:65.0C` la lectura actual. `H.Set:03h` corresponde a B, y
-`Res:03:00` indica que todavía quedan sus tres horas de mantenimiento:
+objetivo y `Real65.0C` la lectura actual. `Dur 03h` corresponde a B, y
+`Res  03:00` indica que todavía quedan sus tres horas de mantenimiento:
 aún está esperando llegar a 50 °C. Pas y Res siempre corresponden al **paso actual**.
 
-Para consultar el avance general, entrá a **P01 > Programas** y buscá
-**Ejecución** al final de la lista. Esa opción aparece mientras está activo
+Para consultar el avance general, entrá a **P01 > Ejecución**. Esa opción aparece mientras está activo
 un ciclo combinado. Permite recorrer el paso actual y los tiempos de mantenimiento
 del conjunto; las esperas térmicas no se suman como horas de mantenimiento.
 
@@ -230,7 +264,7 @@ empieza desde el primer paso, no desde donde lo detuviste.
 
 ### Editar o borrar recetas
 
-Para cambiar una letra, entrá a **MAN/P01 > Subprogramas > letra**, modificá
+Para cambiar una letra, entrá a **PRG/Pxx > Biblioteca > Subprogramas > letra**, modificá
 los valores y elegí **Guardar**. Los programas que usan esa letra tomarán los
 nuevos valores cuando vuelvas a seleccionarlos.
 
@@ -241,8 +275,8 @@ Podés guardar hasta veinte pasos por programa.
 
 Al comenzar un ciclo, el equipo guarda una copia de todos sus pasos.
 **Editar la biblioteca durante la marcha no cambia la ejecución que ya empezó.**
-Después de cualquier cambio de biblioteca, volvé a **Seleccionar > Aplicar**
-el programa antes del próximo INICIO, incluso si modificaste otra letra o programa.
+Después de cualquier cambio de biblioteca, volvé a elegir el programa desde
+**PRG > Pxx > Elegir Pxx** antes del próximo INICIO, incluso si modificaste otra letra o programa.
 Si aparece **Revisar programa**, ese es el recorrido que tenés que repetir.
 
 **Borrar** aparece al seguir girando en el editor de una letra existente o en
@@ -252,17 +286,17 @@ Tampoco se puede borrar el programa seleccionado.
 
 ### Volver a manual
 
-Con el ciclo inactivo, entrá a **P01 > Programas**, seguí hasta el final y elegí
-**Volver a manual**. Se recuperan los últimos ajustes manuales de temperatura
-y horas. La principal vuelve a mostrar MAN. Elegir el modo no arranca un ciclo.
+Con el ciclo inactivo, entrá a **PRG** y elegí **Volver a manual**. También
+se conserva esa opción dentro de Biblioteca > Programas. Se recuperan los últimos ajustes manuales de temperatura
+y horas. El botón de la principal muestra PRG. Elegir el modo no arranca un ciclo.
 
 ### Leer las ayudas del propio equipo
 
-**MAN/P01 > Ayuda Programas** recuerda cómo crear las letras y armar una secuencia.
+**PRG/Pxx > Biblioteca > Ayuda Programas** recuerda cómo crear las letras y armar una secuencia.
 **CFG > Ayuda** explica las opciones de configuración. Las cuatro filas se usan
 para texto, sin título ni pie: girá para leer y presioná para volver.
-Si dejás de interactuar, vuelve a la principal a los 20 s en MAN o 5 s en CFG.
-En el LCD real los nombres se destacan en **mayúsculas**; en el mockup HTML se
+Si dejás de interactuar, vuelve a la principal a los 20 s en PRG o 5 s en CFG.
+En el LCD real los nombres de opciones se destacan en **mayúsculas**; en el mockup HTML se
 ven con letras invertidas.
 
 ## Configurar reloj, WiFi y tiempo mostrado
@@ -355,6 +389,55 @@ Cuando C alcanza 60 °C y empiezan sus 4 horas, ya puede estimarse el final.
 `F+1:` indica mañana; `F+2:`, dentro de dos días. Parado, precalentando,
 finalizado o con falla, la vista Fin muestra `--:--`.
 
+### Recuperar el sensor y reactivar el ciclo
+
+Ante una lectura inválida o vencida, la salida se apaga inmediatamente y se guarda
+la falla con el contador y el paso interrumpidos. La última lectura correcta
+**nunca se usa para permitir calor**.
+
+Si había un ciclo activo y una lectura correcta menor de 83 °C de hasta 5 segundos
+de antigüedad, se abre una ventana de **5 segundos desde el primer fallo**.
+El LCD muestra **REVISANDO** y **ESPERE**, con la salida OFF. Si dentro de ese plazo
+se obtienen **tres conversiones válidas y frescas, menores de 83 °C**, separadas
+al menos 800 ms y durante al menos dos segundos, el ciclo **se retoma solo**.
+Conserva fase, contador, paso y ajustes congelados. El tiempo en falla no se suma.
+Se genera un aviso de recuperación automática, sin garantizar entrega.
+
+Si vence la ventana, no había una lectura correcta reciente o la falla estaba
+ya guardada al reiniciar, queda esperando al operador. Sigue monitoreando al
+sensor; al confirmar su recuperación envía un aviso una vez por enclavamiento/
+arranque, sin iniciar el ciclo. En el LCD queda RESET SENSOR al volver la lectura.
+Una nueva lectura inválida reinicia la confirmación, pero no extiende los 5 segundos.
+
+Desde Telegram:
+
+- **`/reanudar`** (alias `/reiniciar`) retoma el ciclo identificado. **Si llevaba
+  7 de 8 horas, queda una hora**. En programas sigue el mismo paso con la copia
+  congelada, aunque se haya editado la biblioteca. No suma falla, apagado ni arranque.
+- **`/reset_sensor`** reconoce exclusivamente la falla de sensor recuperado
+  estable y deja **PARADO**, sin iniciar. Descarta la posibilidad de reanudar ese
+  ciclo; el contador no se borra hasta pedir un nuevo inicio.
+- **`/iniciar`**, después del RESET, comienza un ciclo **nuevo desde cero** y desde
+  el primer paso. Para conservar el trabajo cumplido, usar `/reanudar`.
+- **`/detener`** cancela también una reanudación pendiente, automática o manual;
+  si había falla, sigue apagado hasta reconocerla.
+
+Para el mensaje **Sin ciclo a retomar**, enviar `/reset_sensor` y, cuando confirme
+PARADO, `/iniciar` para empezar de nuevo. `00:00` no prueba que hubiera un ciclo
+activo. Una falla guardada con firmware <=1.7.5 no contiene la fase interrumpida:
+no se puede deducir ni recuperar un contador ya borrado. Los ciclos activos
+anteriores se migran conservando sus datos. El RESET local sigue dejando parado.
+
+Las dos vías de reanudación y el RESET remoto verifican sensor estable, NVS/watchdog
+y reserva OTA, y guardan/releen el resultado antes de permitir calor. Se conserva
+el bloqueo OFF→ON de 10 s: retomar el contador no significa encendido inmediato.
+**85 °C enclava sobretemperatura inmediata**, incluso durante la observación.
+Sobretemperatura sigue requiriendo RESET local; memoria/sistema no se reconocen
+con estas órdenes. Una falla guardada no vuelve a abrir la ventana automática al
+reiniciar el ESP32: necesita orden explícita.
+
+La ayuda del bot está en **Ayuda**, `/ayuda` o `/help`, incluso durante un borrador.
+
 ## Usar Telegram
 
 El bot del proyecto es **[@deshidratabot](https://t.me/deshidratabot)**.
@@ -366,18 +449,83 @@ privado autorizado en la configuración.
 | --- | --- |
 | `/start` | Muestra el estado y el teclado. No inicia el ciclo. |
 | `/estado` o **Estado** | Consulta temperatura, fase, tiempo y, si corresponde, programa y paso. |
-| `/iniciar` o **Iniciar** | Arranca el modo que dejaste seleccionado localmente: manual o P01–P10. |
-| `/detener` o **Detener** | Detiene inmediatamente todo el ciclo, sin la confirmación del LCD. |
+| `/iniciar` o **Iniciar** | Arranca el modo que dejaste seleccionado desde el control o Telegram: manual o P01–P10. |
+| `/detener` o **Detener** | Cancela todo el ciclo, incluida una reanudación pendiente por sensor. |
+| `/reanudar` o `/reiniciar` | Tras SensorFault recuperado estable, retoma fase, contador y paso guardados. |
+| `/reset_sensor` | Reconoce solo el sensor recuperado estable, descarta reanudar y deja PARADO; después `/iniciar` empieza de cero. |
 | `/temp 60` | Cambia el objetivo manual a 60 °C; admite 20–80. |
 | `/time 8` | Cambia la duración manual a 8 horas; admite 1–99. |
 | **Temp +1 / Temp -1** | Sube o baja un grado en manual. |
 | **Horas +1 / Horas -1** | Sube o baja una hora en manual. |
-| **Ayuda** | Muestra los comandos disponibles. |
+| **Subprogramas** / **Programas** | Abren el asistente para consultar y configurar recetas. |
+| **Ayuda**, `/ayuda` o `/help` | Muestra comandos y cómo salir de RESET SENSOR, sin cerrar el borrador. |
 
-En modo programado, los cambios de temperatura u horas se rechazan para
-conservar los pasos elegidos. Las letras, los programas y la selección del modo
-se preparan con la perilla. El RESET de fallas, el portal y el reloj también
-se manejan localmente.
+En modo programado, /temp y /time se rechazan para conservar los pasos
+elegidos. Las letras, secuencias y selección se pueden preparar con la perilla
+o con el asistente de Telegram. El reconocimiento general de fallas, el portal, el reloj y la
+vista de tiempo siguen siendo locales. `/reanudar` (alias `/reiniciar`) y `/reset_sensor` son las excepciones
+para la falla de sensor recuperado estable.
+
+### Crear letras desde Telegram
+
+1. Pulsá **Subprogramas** en el teclado del bot, o enviá `/subprogramas`.
+2. Elegí una letra **A–J**. El bot muestra las que ya están guardadas.
+3. Ingresá la temperatura, por ejemplo **80**, y luego las horas, por ejemplo **2**.
+4. Revisá el resumen y pulsá **Guardar**. **Cancelar** descarta el borrador.
+
+Para hacerlo más rápido, `/sub A 80 2` prepara lo mismo y pide confirmar con
+Guardar. Repetí para B y C. Esto guarda recetas; no inicia un ciclo.
+
+### Crear, nombrar y elegir un programa desde Telegram
+
+1. Pulsá **Programas** o enviá `/programas`. Elegí **P01–P10**.
+2. Pulsá **Editar pasos**. Tocá letras para agregarlas al final, o escribí una
+   secuencia completa como **A-B-A-C** para reemplazar la actual. **Quitar ultimo**
+   elimina el último paso del borrador.
+3. Pulsá **Revisar**, comprobá cada temperatura/duración y elegí **Guardar**.
+4. Volvé a **Programas > P01 > Nombre** y escribí el nombre deseado. El bot muestra
+   cómo queda adaptado; **Guardar** lo confirma. Podés nombrar incluso un programa vacío.
+5. Elegí **Seleccionar** para dejarlo preparado. Cuando corresponda, **/iniciar**
+   arranca el ciclo; seleccionar y guardar nunca lo arrancan.
+
+El nombre admite **hasta 8 caracteres**, adaptados a mayúsculas ASCII. Las tildes
+se quitan y la ñ se convierte en N; se admiten números, espacios, guion y guion
+bajo. Por ejemplo, **Piñas secas** queda **PINAS SE**. Los símbolos incompatibles
+se eliminan y el resultado se muestra antes de guardarlo. Usá **-** para quitar el nombre.
+
+En la lista y al entrar al programa se muestra junto a P01. Si falta espacio,
+**pasos** se abrevia a **p.**, conservando todas las letras del nombre. En la
+principal sigue apareciendo P01 porque ese botón ocupa cinco columnas.
+
+![Programas con nombre de ocho caracteres y abreviatura de pasos](docs/imagenes/programas-nombre.svg)
+
+![Entrada al programa conservando el nombre completo](docs/imagenes/entrada-programa-nombre.svg)
+
+Atajos equivalentes:
+
+```text
+/programa P01 A-B-A-C
+Guardar
+/nombre P01 FRUTAS
+Guardar
+/usar P01
+/iniciar
+```
+
+`/manual` recupera el modo manual cuando está inactivo y sin falla. **Borrar** o
+`/borrar P01` pide confirmación; `/borrar A` permite quitar una letra que ningún
+programa use. No se puede borrar el programa seleccionado.
+
+El borrador del asistente vence tras **5 minutos**. **Cancelar**, `/cancelar` o
+`/start` salen de la edición sin guardar. Si el encoder u otra edición cambian
+la biblioteca mientras tanto, el bot pide consultar y revisar de nuevo para no
+pisar esos cambios. Los ciclos activos conservan su copia de pasos aunque edites
+las recetas: seleccioná nuevamente el programa antes del próximo inicio.
+
+**Estado y Detener** siguen disponibles durante el asistente. El texto suelto
+**Iniciar** dentro de un borrador no arranca; para iniciar desde ahí usá la orden
+explícita **/iniciar**. Si querés un nombre que coincida con un botón reservado,
+como Estado, podés usar `/nombre P01 ESTADO`.
 
 El bot responde si la orden fue aceptada o rechazada y muestra el estado.
 Puede enviar avisos de cambios de fase y finalización, pero una falla de red
@@ -409,7 +557,7 @@ no significa que se haya reconocido la falla.
 | Mensaje o situación | Qué hacer |
 | --- | --- |
 | Error de sensor o lectura `ERR` | Revisar la lectura y la conexión del sensor. La falla queda retenida. |
-| `RESET SENSOR`, con lectura normal | El sensor volvió a responder, pero falta reconocer localmente la falla. |
+| `RESET SENSOR`, con lectura normal | El sensor volvió a responder. Durante los primeros 5 s puede retomar automáticamente; después, /reanudar retoma el ciclo guardado. /reset_sensor reconoce y deja parado. |
 | `EXCESO TEMP` | Se alcanzó el límite de protección de 85 °C. Esperar a que la lectura sea válida y menor de 83 °C antes de reconocer. |
 | Error de memoria | Resolver el problema de guardado antes de intentar iniciar. No borrar la memoria para ocultar el error. |
 | Error de sistema tras un reinicio anormal | Revisar la causa del reinicio; un ciclo activo no se retoma automáticamente tras watchdog, panic o una causa desconocida. |
@@ -420,12 +568,28 @@ Cuando corresponde reconocer la falla y el sensor está fresco y por debajo de
 83 °C, elegí **RESET** en la principal y confirmá **Sí**. El equipo queda parado;
 **no arranca por reconocer el error**. Hace falta un INICIO explícito.
 Si el RESET se rechaza o persiste un error de memoria/sistema, necesitás revisar
-el diagnóstico técnico. Telegram no permite resetear fallas.
+el diagnóstico técnico. Las excepciones remotas son `/reanudar` y `/reset_sensor` para SensorFault
+recuperado estable; la sobretemperatura sigue siendo exclusivamente local.
+
+## Diagrama de funcionamiento completo
+
+El [mapa de flujo](mockup/flujo.html) documenta estados, arranque y memoria,
+configuración, programas, recuperación del sensor, Telegram, OTA y bloqueos sin
+RESET de usuario. Se puede consultar en el [sitio público de GitHub Pages](https://pablopeu.github.io/deshidratador/)
+o en la [red local](http://192.168.68.117:8136/flujo.html), enlazado desde el simulador.
+Elegí un tema y pulsá un nodo para leer sus condiciones y salidas. Tiene zoom,
+descarga SVG y una tabla de recuperación de los ocho estados. Está basado en
+v1.7.8; es documentación, sin conexión con el ESP32.
 
 ## Probar la interfaz y editar las ayudas en el navegador
 
 El mockup permite practicar los menús con una perilla virtual **sin compilar**.
-Funciona en una computadora de la red local; abrí la URL que muestre quien lo
+Abrí el [simulador LCD público](https://pablopeu.github.io/deshidratador/simulador/)
+o la [galería de temperatura grande](https://pablopeu.github.io/deshidratador/simulador/lectura.html).
+El editor de ayudas está dentro del simulador. Los cambios y recetas de prueba
+se guardan en tu navegador. El diagrama y las pantallas tienen enlaces entre sí.
+
+También funciona en una computadora de la red local; abrí la URL que muestre quien lo
 inició. La dirección del mockup pertenece a esa computadora y es distinta de
 `192.168.4.1`, que se usa para configurar el WiFi del equipo.
 
@@ -476,16 +640,16 @@ Las instrucciones para iniciarlo están al final, en
 
 | Duda | Explicación |
 | --- | --- |
-| No veo MAN o Programas. | Revisá la versión en CFG. Esta guía describe 1.6.1; el firmware anterior tiene otros menús. |
+| No veo PRG o Biblioteca. | Revisá la versión en CFG. Esta guía describe 1.7.8; el firmware anterior tiene otros menús. |
 | El contador está en cero, aunque ya inicié. | Todavía puede estar esperando alcanzar la temperatura del primer paso. Las horas cuentan después. |
 | El tiempo total no coincide con las 11 h del ejemplo. | Las 11 h son solo mantenimiento; faltan las esperas para subir o bajar la temperatura. |
-| Guardé P01 pero la principal sigue en MAN. | Falta entrar a P01 > Seleccionar > Aplicar P01. Después INICIO comienza el ciclo. |
+| Guardé P01: ¿cómo lo uso? | Entrá a PRG > P01 > Elegir P01. El pie muestra P01 PARADO; INICIO comienza el ciclo. PRG pasa a P01 mientras corre. |
 | No puedo cambiar temperatura en P01. | Esos campos muestran el paso y son de lectura. Editá su letra para una futura ejecución o volvé a manual con el ciclo inactivo. |
 | Volví a un menú y desaparecieron mis cambios. | El borrador venció o saliste sin Guardar. En la principal basta confirmar cada número; en letras, programas y reloj hace falta Guardar. |
 | ¿Por qué el calefactor no se enciende inmediatamente? | Puede estar esperando una lectura válida, el bloqueo de encendido de 10 s o que baje la temperatura. Revisá el estado y la temperatura medida. |
 | Fin muestra `--:--`. | Hace falta reloj válido y mantenimiento en marcha; en combinado también tiene que ser el último paso. |
 | El LCD salió de WiFi, pero Horno-Setup sigue visible. | Es lo previsto: la pantalla vence a los 5 s y la red temporal tiene hasta 5 min. |
-| El sensor volvió a medir y sigue RESET SENSOR. | La falla queda retenida hasta el RESET local; recuperar la lectura no inicia el ciclo. |
+| El sensor volvió a medir y sigue RESET SENSOR. | Tras vencer la ventana automática, /reanudar conserva el ciclo; /reset_sensor deja parado para iniciar uno nuevo. |
 | ¿Los cambios del editor HTML ya están en el equipo? | Quedan en el navegador. El archivo exportado requiere una actualización posterior del firmware. |
 
 ---
@@ -493,12 +657,13 @@ Las instrucciones para iniciarlo están al final, en
 ## Notas técnicas
 
 A partir de acá se conserva la referencia de instalación, compilación, carga,
-persistencia e historial. La versión 1.6.1 integra los programas combinados y las ayudas editadas por el
-usuario en `main`. Las fuentes de cada entrega quedan fijadas en su tag.
+persistencia e historial. La versión 1.7.8 incluye Telegram y nombres en
+`main`, tras integrar la etapa que se desarrollo desde 1.6.1. Las fuentes de cada
+entrega quedan fijadas en su tag; la integracion conserva el firmware de v1.7.8.
 
 ### Herramienta de práctica local
 
-En una copia de `main` o del tag `v1.6.1`, con Python 3 disponible:
+En una copia de `main` o del tag `v1.7.8`, con Python 3 disponible:
 
 ```sh
 make mockup
@@ -519,9 +684,10 @@ por resistencia y ventilador. Un solo firmware, temperatura 20-80 °C y duracion
 Incluye diez subprogramas A-J y diez programas P01-P10 de hasta veinte pasos.
 Proyecto personal actualmente en banco, sin horno conectado hasta que el usuario
 valide el firmware. Conserva el control local, Telegram y ArduinoOTA. Reglas de mantenimiento y pinout en
-[AGENTS.md](https://github.com/pablopeu/deshidratador/blob/v1.6.1/AGENTS.md); resultados y banco pendiente en [PRUEBAS](https://github.com/pablopeu/deshidratador/blob/v1.6.1/docs/PRUEBAS.md).
+[AGENTS.md](https://github.com/pablopeu/deshidratador/blob/main/AGENTS.md); resultados y banco pendiente en [PRUEBAS](https://github.com/pablopeu/deshidratador/blob/main/docs/PRUEBAS.md).
 
-Version 1.6.1 en `main`, integrada desde `feature/programas-combinados`: [diseño de subprogramas y ciclos](https://github.com/pablopeu/deshidratador/blob/main/docs/PLAN_PROGRAMAS.md)
+Version 1.7.8 agrega recuperación automática breve del sensor y /reset_sensor remoto; conserva /reanudar con tiempo y paso guardados. La ayuda explica observación, RESET y ciclo nuevo. Se mantienen temperatura grande, principal de dos columnas y selector PRG. En `main` se conserva: [asistente Telegram, nombres y migración](docs/TELEGRAM_PROGRAMAS.md).
+Los programas combinados se incorporaron en 1.6.0: [diseño de subprogramas y ciclos](https://github.com/pablopeu/deshidratador/blob/main/docs/PLAN_PROGRAMAS.md)
 y [mockup de LCD/encoder para navegador](https://github.com/pablopeu/deshidratador/blob/main/mockup/README.md). `make mockup` muestra
 su URL en la red local, sin compilar ni comunicarse con el ESP32.
 
@@ -606,22 +772,23 @@ El monitor serie funciona por USB a 115200; OTA no proporciona monitor remoto.
 
 LCD: girar navega, pulsar edita/confirma; parada local con confirmacion. RESET local
 solo con sensor fresco y <83 °C, queda parado. La tercera fila muestra
-`[INICIO][CFG][MAN]` e indicador WiFi; al seleccionar programa, MAN cambia a P01.
+`[INICIO][CFG][PRG]` e indicador WiFi; durante un ciclo combinado, PRG cambia a Pxx.
 Los ajustes manuales de temperatura/horas siguen en la principal (borrador 30 s).
 
-MAN abre Subprogramas, Programas, Ayuda Programas y Volver. Crear una letra A-J,
+PRG lista programas guardados; Biblioteca abre Subprogramas, Programas, Ayuda Programas
+y Volver. Crear una letra A-J,
 editar temperatura/horas y Guardar. Despues crear P01-P10, Agregar paso y elegir
-letras (ejemplo A-B-A-C). Guardar, Seleccionar, Aplicar; INICIO arranca.
+letras (ejemplo A-B-A-C). Guardar; PRG > Pxx > Elegir Pxx lo prepara e INICIO arranca.
 Guardar nunca arranca. Las cuatro filas de ayuda se desplazan con el encoder;
-pulsar vuelve. Todo el arbol MAN tiene timeout de **20 s** sin interaccion.
+pulsar vuelve. Todo el arbol PRG tiene timeout de **20 s** sin interaccion.
 
 Cada paso espera alcanzar su temperatura antes de contar. Si debe bajar, la
 salida compartida permanece OFF hasta cruzar el objetivo; no hay enfriamiento
 forzado. A=2h/80°C, B=3h/50°C y C=4h/60°C hacen A-B-A-C de 11h de mantenimiento,
 mas esperas termicas. Al iniciar se copia la secuencia completa; editar la
 biblioteca no cambia ese ciclo. PARAR cancela todo y otro INICIO vuelve a A.
-En combinado los campos son de lectura; Volver a manual aparece dentro de
-Programas cuando esta inactivo, recuperando los ajustes manuales anteriores.
+En combinado los campos son de lectura; Volver a manual aparece en PRG y dentro de
+Biblioteca > Programas cuando esta inactivo, recuperando los ajustes manuales anteriores.
 Una edicion de biblioteca exige volver a seleccionar antes del proximo inicio.
 
 CFG conserva Reloj RTC, WiFi, Tiempo/version y agrega `[Ayuda]     [Volver]`
@@ -657,19 +824,29 @@ modo manual persistente en `horno/rtc-manual` evita que NTP deshaga el ajuste. N
 sigue corrigiendo el reloj del sistema para TLS/Telegram. Ajustar el RTC no cambia
 fase, duracion ni contador del ciclo, que usa millis().
 
-Telegram conserva @deshidratabot y /start, /estado, /iniciar, /detener, /temp N,
+Telegram conserva @deshidratabot y /start, /estado, /iniciar, /detener, /reanudar, /reiniciar, /reset_sensor, /temp N,
 /time N y teclado. Solo usuario/remitente privado autorizado y mensajes recientes.
 Requiere hora RTC/NTP valida y TLS. La perdida de WiFi no detiene el control.
 /iniciar ejecuta el modo seleccionado; /detener cancela todo. /estado informa
 programa, paso y mantenimiento pendiente. /temp y /time se rechazan en modo
-programado; la biblioteca se crea/edita solo localmente con el encoder.
+programado; la biblioteca se crea/edita con encoder o Telegram autorizado.
 
 ### Persistencia y recuperacion
 
 Registro canonico `horno/run-v2`: 320 bytes little endian y checksum FNV-1a,
 incluye el Record v1 intacto (28 bytes), modo, ajustes manuales, pasos congelados,
-indice y contador. Biblioteca `horno-prog/library-v1`: 940 bytes, una escritura
-completa y verificada por Guardar/Borrar, sin reescribirla en checkpoints.
+indice y contador. Desde 1.7.6 el contenedor tiene formato **3** y usa la palabra
+antes reservada para la fase suspendida (0: ninguna, 1: precalentamiento, 2: marcha).
+Se conserva la clave y el tamaño; Record, enum de fases y magic no cambian.
+El formato 2 se migra con escritura/relectura verificada, sin rescate de legados
+si la clave existente está corrupta. Una falla antigua no obtiene una fase inventada.
+**Firmware <=1.7.5 rechaza el formato 3**: no degradar sin preparar datos compatibles.
+Biblioteca `horno-prog/library-v2`: 1020 bytes, con ocho bytes de nombre por
+programa, una escritura completa y verificada por Guardar/Borrar, sin reescribirla
+en checkpoints. Si falta v2 se migra library-v1 (940 bytes), se conservan letras,
+secuencias y revision y se escriben nombres vacios con relectura verificada.
+Una v2 existente corrupta bloquea sin fallback; v1 no se borra. Firmware <=1.6.1
+desconoce la biblioteca nueva: no degradar sin preparar datos compatibles.
 
 Prioridad `run-v2` > `cycle` > `record-debug` > `record` > defaults. Si falta v2,
 se aplica la migracion anterior y se promueve a un ciclo manual v2 verificado,
@@ -690,20 +867,25 @@ se calcula desde la duracion y ese contador. Espera sensor valido y protecciones
 de retomar; nunca suma apagon, transferencia ni arranque. Un corte/reset abrupto puede
 perder hasta los 30 s del checkpoint no escrito. Watchdog/panic o causa desconocida
 bloquean el ciclo activo; no confundir un reset USB con corte de alimentacion. Un ciclo finalizado
-necesita nuevo inicio explicito. ERROR SENSOR requiere RESET local aunque la lectura
-se recupere. ERROR MEMORIA/SISTEMA requiere diagnostico: guardar logs privados,
+necesita nuevo inicio explicito. ERROR SENSOR apaga y se guarda inmediatamente:
+con ciclo activo y lectura correcta reciente, tiene una ventana de 5 s para retomar
+tras tres lecturas frescas <83 C durante 2 s. Vencida la ventana o tras reboot con
+falla guardada, espera orden: /reanudar conserva tiempo/paso; /reset_sensor deja
+Idle sin iniciar, como RESET local. ERROR MEMORIA/SISTEMA requiere diagnostico: guardar logs privados,
 revisar NVS/watchdog y resolver la causa; no borrar flash ni credenciales como primer
-recurso. El firmware no ofrece reset remoto de fallas ni reformateo automatico.
+recurso. Solo SensorFault recuperado estable admite reanudacion o reconocimiento remoto; no hay reset remoto general
+ni reformateo automatico.
 
 ### Compilar esta release en otra computadora
 
 Usar el tag completo, no copiar solamente Horno.ino: necesita todos los headers,
-Display.cpp e Input/OvenNetwork del mismo tag. La rama main incluye esta funcionalidad.
+Display.cpp e Input/OvenNetwork del mismo tag. main ya integra las funciones de
+Telegram, nombres y recuperacion de sensor de v1.7.8.
 
 ```sh
 git clone https://github.com/pablopeu/deshidratador.git
 cd deshidratador
-git switch --detach v1.6.1
+git switch --detach v1.7.8
 make setup
 # Traer por un canal privado el Horno/Secrets.h vigente; no publicarlo.
 chmod 600 Horno/Secrets.h
@@ -714,18 +896,18 @@ make build
 Secrets.h no esta en GitHub ni en los archivos de fuentes de la release. Si se
 parte de Secrets.example.h, completar las claves AP/OTA vigentes; vacias no
 compilan. Token/chat y credenciales WiFi permanecen en la NVS del ESP32, no se
-solicitan otra vez. Este Debian no tiene ESP32 conectado; la entrega 1.6.1 no
+solicitan otra vez. Este Debian no tiene ESP32 conectado; la entrega 1.7.8 no
 incluye carga ni validacion fisica. Las instrucciones de carga siguen requiriendo
 una orden explicita y puerto correcto.
 
 ### Historial y publicacion
 
-Procedimiento de mantenimiento: [runbook de entregas](docs/RUNBOOK_ENTREGAS.md).
-Incluye sincronizacion de ayudas, README y GitHub Pages, con verificacion posterior
-al despliegue y sin fusionar automaticamente la rama de firmware aislada.
+Para futuras entregas seguir el [runbook de sincronización](docs/RUNBOOK_ENTREGAS.md):
+ayudas, README y mapa antes del tag; publicación y verificación de GitHub Pages
+después de la release. La ayuda instalada en el equipo requiere cargar ese firmware.
 
 
-[Notas historicas](https://github.com/pablopeu/deshidratador/blob/v1.6.1/docs/HISTORIA.md) archivadas, saneadas y potencialmente obsoletas.
+[Notas historicas](https://github.com/pablopeu/deshidratador/blob/v1.7.8/docs/HISTORIA.md) archivadas, saneadas y potencialmente obsoletas.
 Tag v1.4.8 preserva la logica original; se extrajeron claves antes del primer commit y
 se elimino su impresion serie. ZIP original verificado y prompt quedan solo locales.
 Tag v1.5.0 identifica la primera migracion. La revision 1.5.1 permite recuperar

@@ -6,7 +6,7 @@ Contexto confirmado por el usuario: proyecto personal en banco, sin horno real n
 conectados. No se conectara al horno hasta que el usuario este satisfecho con el firmware.
 Recordar este contexto y no repetir advertencias de desconectar un horno inexistente.
 El 2026-11-30 el usuario confirma que el ESP32 no esta conectado a este Debian;
-compilara desde otra computadora. Las entregas 1.6.x se verifican en PC, sin carga.
+compilara desde otra computadora. Las entregas 1.6.x/1.7.x se verifican en PC, sin carga.
 Las protecciones del firmware siguen vigentes. El usuario prueba 33 C con ciclo activo:
 no interrumpir esa prueba sin orden de carga. El usuario autorizo y se ejecuto la carga
 USB 1.5.1 y 1.5.2 con fase activa: conservar fase/ajustes/contador y no ejecutar PARAR como
@@ -14,7 +14,11 @@ preparacion de la actualizacion. Esa prueba de banco forma parte del flujo solic
 
 Un solo controlador, un solo firmware. Debian headless, Arduino CLI oficial, Git,
 Makefile, Bash y tests C++ nativos. No PlatformIO, IDE, servidor, nube, CI remoto,
-perfiles de banco/produccion ni infraestructura adicional. Leer fuentes y pruebas
+perfiles de banco/produccion ni infraestructura adicional. Excepcion explicita del
+usuario 2026-12-02: publicar documentacion y mockup estaticos en GitHub Pages,
+rama gh-pages separada, sin workflows propios ni CI remoto de firmware. Fuente
+editable en mockup/, exportacion local scripts/export-pages.py a build/pages;
+solo HTML/CSS/JS publicos, sin credenciales, firmware ni conexion al ESP32. Leer fuentes y pruebas
 antes de cambiar comportamiento; preservar funcionalidades verificadas. Implementar,
 compilar y probar; no limitarse a recomendaciones. No refactorizar por estetica.
 No cargar firmware, reiniciar ni modificar el horno fisico sin una orden explicita de
@@ -30,11 +34,22 @@ carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardwa
 - `Display.cpp`: LCD diferencial ASCII, icono WiFi CGRAM 1 inicializado una vez;
   50 ms al interactuar / 200 ms reposo, foco fijo `>` y bloque al editar.
   Ajustes manuales solo en principal, borrador 30 s. Tercera fila:
-  [INICIO][CFG][MAN] o [P01], inicio/parar/reset cols 0..7, CFG 8..12,
-  MAN/P01 13..17, WiFi en 19. CFG sin titulo: Reloj RTC fila 1, WiFi fila 2,
+  [INICIO][CFG][PRG] o [Pxx] en marcha, inicio/parar/reset cols 0..7, CFG 8..12,
+  PRG/Pxx 13..17, WiFi en 19. CFG sin titulo: Reloj RTC fila 1, WiFi fila 2,
   Tiempo y version corta alineada a la derecha fila 3; Ayuda izquierda y Volver
   derecha (cols 12..19) en fila 4. Tiempo conserva cursor subrayado y texto completo.
-  MAN: Subprogramas, Programas, Ayuda Programas, Volver; todo ese arbol tiene
+  Vista de lectura durante Preheat/Running tras 30 s sin actividad local: temperatura
+  real con un decimal y c minuscula de segmentos en dos filas, sin circulo ni unidad
+  de texto normal; su barra superior queda mas baja y la base coincide con los digitos;
+  datos restantes abajo. Primer evento completo
+  del encoder solo vuelve a principal conservando foco, sin acciones. Idle/Done,
+  fallas, lectura invalida y OTA recuperan principal; no tapa menus ni borradores.
+  LargeTemperature.h: cinco segmentos propios CGRAM 2..6, inicializados una vez; no usar 0
+  ni redefinir WiFi en 1. Mismo refresco diferencial, sin cambios de control/NVS.
+  Principal adoptada: Real/tiempo a la izquierda y Obj/Dur a la derecha; sin Est.
+  PRG lista solo programas guardados con nombre y horas; revision con Elegir Pxx,
+  total y pasos. Elegir no inicia; Pxx PARADO identifica la seleccion preparada.
+  Biblioteca conserva Subprogramas, Programas, Ayuda Programas, Volver; todo PRG tiene
   timeout de 20 s. CFG y demas secundarias: 5 s. Timeout descarta borradores sin
   acciones y devuelve foco al boton de origen. No cierra AP: 5 min independientes.
   Ayudas: cuatro filas de texto, girar desplaza una linea, pulsar vuelve; nombres
@@ -72,9 +87,27 @@ Histeresis +/-2 C, conservar demanda en banda; precalentamiento pide calor por d
 del objetivo. OFF inmediato, bloqueo OFF->ON de 10 s incluso al arrancar. Nunca
 forzar GPIO ni quitar protecciones para diagnosticar. DS18B20 12 bits, conversion
 asincrona 800 ms, periodo 1000 ms, timeout 3000 ms. Lectura invalida/desconectada/stale
-=> SensorFault enclavada. >=85 C => Overheat enclavada. RESET solo local, sensor
-fresco y <83 C; queda Idle sin iniciar. Mostrar RESET SENSOR si se recupera la lectura
-pero sigue enclavada la falla. NVS/watchdog fallidos mantienen salida OFF.
+=> SensorFault y OFF inmediatos, guardando contador/paso y fase suspendida.
+>=85 C => Overheat enclavada, tambien durante SensorFault/observacion.
+Orden del usuario 2026-12-02: implementar recuperacion automatica y reactivacion
+remota completas. Con ciclo activo y ultima lectura correcta <83 C de hasta 5 s,
+se abre observacion de 5 s desde el primer fallo (REVISANDO/ESPERE en LCD). Tres
+conversiones frescas <83 C, separadas >=800 ms y durante >=2 s, antes de vencer,
+retoman automaticamente fase, contador, paso, serial y copia congelada. OFF->ON
+sigue bloqueado 10 s. La lectura anterior nunca habilita calor. Invalida/stale/83 C
+reinician confirmacion, nunca extienden ventana. La ventana es solo RAM; reboot
+de una falla guardada exige orden explicita, aunque conserve la fase suspendida.
+Vencida/no elegible: monitorea, notifica recuperacion una vez por enclavamiento/
+arranque y espera orden. /reanudar (alias /reiniciar) retoma el ciclo identificado;
+/reset_sensor reconoce SOLO SensorFault recuperado estable y deja Idle sin iniciar,
+como RESET local. Descarta fase suspendida, conserva contador hasta un nuevo
+/iniciar explicito. Sin origen no adivinar: reset_sensor y luego iniciar permiten
+ciclo nuevo remoto. PARAR cancela tambien ciclo suspendido/observacion sin reconocer
+la falla. No valida revision al reanudar la copia congelada; nuevo inicio si.
+Reanudaciones automatica/remota y RESET remoto comprueban NVS/watchdog y reserva OTA;
+guardan/releen el resultado antes de permitir GPIO. Las fallas de sobretemperatura,
+memoria y sistema no se reconocen remotamente. NVS/watchdog fallidos mantienen OFF.
+Mostrar RESET SENSOR cuando la lectura vuelva y se requiera intervencion.
 
 `SERIAL_VERBOSE` solo modifica logs periodicos, nunca control, limites, NVS, red,
 watchdog ni seguridad. Conservar version, fallas, transiciones de rele y eventos de red
@@ -83,7 +116,7 @@ con verbose false. No agregar selectores de comportamiento DEBUG/produccion.
 ## Subprogramas y programas
 
 Diez letras A-J con 20-80 C y 1-99 h; diez programas P01-P10, 1-20 pasos,
-con repeticiones. Biblioteca editable por encoder; solo Guardar escribe. No
+con repeticiones. Biblioteca editable por encoder y Telegram autorizado; Guardar confirma cambios. No
 borrar letras usadas ni el programa seleccionado. Ordenes locales completas,
 revision validada por control; red usa lista positiva de acciones permitidas.
 Al iniciar se congelan todos los pasos; editar biblioteca no altera ese ciclo.
@@ -94,15 +127,26 @@ por oscilaciones termicas. Avance sin Idle/Done intermedios ni soltar OtaGate;
 apagar y guardar nuevo indice/ajustes/contador juntos antes de permitir ON.
 PARAR cancela todo; nuevo INICIO vuelve al primer paso. Ultimo paso -> Done.
 Manual conserva ajustes y edicion en marcha; en combinado /temp y /time se
-rechazan. Volver a manual solo inactivo, dentro de Programas. Totales uint64_t,
+rechazan. Volver a manual solo inactivo, desde PRG o Biblioteca > Programas. Totales uint64_t,
 contador de paso uint32_t; Fin global solo en Running del ultimo paso con RTC.
 
 ## Persistencia y recuperacion
 
 Canonico `horno/run-v2`: blob little endian de 320 bytes, magic propio, FNV-1a,
 Record v1, ajustes manuales, seleccion/revision/identidad, pasos congelados e indice.
-Biblioteca `horno-prog/library-v1`: blob completo de 940 bytes con revision,
-diez letras y diez secuencias; se escribe solo al confirmar cambios, no checkpoints.
+Desde 1.7.6, contenedor formato 3 (antes 2), misma clave/magic/tamano; palabra
+reservada guarda fase suspendida: 0 ninguna, 1 Preheat, 2 Running, solo con
+SensorFault. Record y enum intactos. Migrar formato 2 con escritura/relectura
+verificada, sin fallback ante corrupcion; idempotente. Falla antigua sin origen
+no admite reanudacion: no adivinar. Firmware <=1.7.5 rechaza formato 3, no degradar
+sin preparar datos compatibles. Watchdog/panic con fase suspendida activa bloquea
+SystemFault; reinicio normal conserva SensorFault hasta orden explicita.
+Biblioteca `horno-prog/library-v2`: 1020 bytes con revision, diez letras, diez
+secuencias y nombres ASCII de hasta ocho caracteres. Prioridad por existencia
+v2 > v1 (940 bytes) > vacia. Migrar v1 conservando revision y verificando escritura
+v2; no borrar v1 ni rescatarlo si v2 existe corrupto. Firmware <=1.6.1 desconoce
+los cambios de library-v2: no degradar sin preparar datos compatibles. La biblioteca
+se escribe solo al confirmar cambios, no checkpoints.
 Toda escritura se relee y compara; corrupcion existente bloquea sin fallback.
 Ausencia de biblioteca crea posiciones vacias en RAM, no recetas inventadas.
 
@@ -166,9 +210,16 @@ webhook/conflicto y AsyncTelegram2 para identificacion/envio confirmado. TLS con
 nunca setInsecure(). Autorizar usuario y remitente del chat privado por ID int64_t;
 rechazar antiguedad >90 s y reloj invalido, UTC RTC/NTP. Mantener /start, /estado,
 /iniciar, /detener, /temp N, /time N y teclado Estado/Iniciar/Detener/Temp +/-1/Horas
-+/-1/Ayuda. Inicio remoto directo sujeto a protecciones. Responder exito/rechazo;
++/-1/Ayuda. Inicio remoto directo sujeto a protecciones. TelegramPrograms implementa asistentes
+y atajos para biblioteca/seleccion; borrador 5 min, revision validada en control.
+Guardar no inicia; durante un borrador Iniciar suelto no arranca, /iniciar explicito si. Responder exito/rechazo;
 notificar fases/fin sin repetir cada tick ni prometer entrega. Timeouts de red reintentan
-sin bloquear control. RESET y portal solo locales.
+sin bloquear control. Portal y reconocimiento general siguen locales. /reanudar
+(alias /reiniciar) y /reset_sensor son las excepciones explicitas para SensorFault
+recuperado estable; no permiten reset remoto de sobretemperatura/memoria/sistema.
+Ayuda, /ayuda y /help explican observacion, reanudacion y nuevo ciclo, sin consultar
+control ni alterar borradores. Sin fase suspendida, no adivinar por contador 00:00:
+/reset_sensor deja parado y posterior /iniciar comienza nuevo. No hay /reset generico.
 
 ArduinoOTA horno-esp32.local UDP 3232, solamente inactivo y AP cerrado. No detener
 un ciclo para actualizar. Excluir inicio mientras OTA y viceversa; progreso LCD y rele
@@ -179,13 +230,10 @@ Scripts leen clave OTA por entorno o prompt oculto y no la imprimen ni exponen p
 ## Toolchain, Git y entrega
 
 Runbook obligatorio para cada entrega: [docs/RUNBOOK_ENTREGAS.md](docs/RUNBOOK_ENTREGAS.md).
-Preparar ayudas/README/mapa antes del tag; tras commit/push/release, publicar y
-verificar GitHub Pages, README predeterminado y ayudas. Publicar no actualiza la
-ayuda instalada en el equipo: una carga sigue requiriendo orden explicita.
-Excepcion autorizada por el usuario 2026-12-02: GitHub Pages para documentacion y
-mockup estaticos, en gh-pages, sin workflows propios ni CI remoto de firmware.
-La fuente web actual sigue en feature/programas-telegram; no fusionar firmware
-ni reemplazar la guia estable de main como parte de una actualizacion documental.
+Preparar ayudas/README/mapa antes del tag; tras commit/push/release, exportar y
+verificar GitHub Pages (commit built correcto), README de rama predeterminada y
+ayudas. Si no aplica un cambio, registrar revision sin cambios. Publicar fuentes
+no actualiza la ayuda instalada: cargar firmware sigue requiriendo orden explicita.
 
 
 `make setup` fija toolchain.lock, aislando bibliotecas en .arduino/sketchbook y usando
@@ -204,6 +252,14 @@ de cargar con ciclo activo autoriza el reinicio conservando su registro; no apli
 una parada que destruya la fase que se quiere probar. USB puerto explicito o
 unico inequívoco; nunca arbitrario. OTA solo aplicacion, no merged.bin ni SPIFFS;
 sin fallback a USB ni parar ciclo. OTA_LOCAL_IP/PORT para conexion TCP de retorno.
+
+Por orden del usuario 2026-12-02, programas-telegram queda integrado en main,
+con todas las entregas hasta 1.7.8, documentacion y mockup. main es la fuente
+actual de firmware y sitio; las ramas feature antiguas se eliminan solo tras
+verificar su integracion y publicar main. gh-pages se conserva como rama de
+publicacion activa: no se fusiona con main ni se borra durante esta limpieza.
+La integracion conserva exactamente el firmware del tag v1.7.8; no es una nueva
+version de firmware. Nuevos cambios de firmware siguen requiriendo version/tag/release.
 
 La funcionalidad de `feature/programas-combinados` se integra en main por orden
 explicita del usuario para la entrega 1.6.1. Cada nueva entrega que cambie el INO

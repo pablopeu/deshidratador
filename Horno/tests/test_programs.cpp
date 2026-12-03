@@ -97,7 +97,7 @@ int main()
         encodeLibrary(lib, bytes);
         encodeLibrary(check, same);
         assert(!memcmp(bytes, same, sizeof(bytes)));
-        assert(LIBRARY_BYTES == 940 && RUN_BYTES == 320);
+        assert(LIBRARY_BYTES == 1020 && LEGACY_LIBRARY_BYTES == 940 && RUN_BYTES == 320);
         for (unsigned i = 0; i < sizeof(bytes); ++i)
         {
             bytes[i] ^= 1;
@@ -395,8 +395,7 @@ int main()
         assert(!o.acknowledge(now + 1000));
         at(o, now + 2000, 82);
         assert(o.acknowledge(now + 2000) && o.phase == Phase::Idle && !o.relay);
-        assert(!remoteActionAllowed(Action::SelectManual) &&
-               !remoteActionAllowed(Action::SaveSlot));
+        assert(remoteActionAllowed(Action::SelectManual) && remoteActionAllowed(Action::SaveSlot));
         assert(!remoteActionAllowed(Action::SetClock) && !remoteActionAllowed((Action)255));
         assert(remoteActionAllowed(Action::Start) && remoteActionAllowed(Action::Stop));
         ProgramLibrary lib = example();

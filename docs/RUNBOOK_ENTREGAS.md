@@ -12,13 +12,13 @@ registrar “revisado, sin cambios” con el motivo; no retocar archivos solo po
 
 - Leer AGENTS.md y comprobar rama, estado y cambios existentes. No incluir cambios
   ajenos, alterar identidad global, forzar pushes ni mover un tag publicado.
-- Mantener feature/programas-telegram aislada hasta una orden explícita de fusión.
-  gh-pages es solo la copia del sitio; nunca se fusiona con una rama de firmware.
-- Las fuentes actuales del sitio estan en feature/programas-telegram; cotejar la
-  version indicada en su portada con Version.h de esa fuente. main puede tener
-  otro firmware. No exportar desde un main antiguo ni copiar el README completo
-  de una rama a otra para aparentar que coinciden. Si cambia la fuente del sitio,
-  preparar primero en esa rama mapa, mockup y exportador coherentes con su firmware.
+- main es la fuente actual de firmware, ayudas, documentacion y mockup, tras la
+  integracion autorizada de las ramas de desarrollo. gh-pages es solo la copia
+  del sitio: nunca se fusiona con main ni se elimina como una rama antigua.
+- Cotejar la version indicada en la portada con Version.h de main. Las fuentes
+  del firmware deben corresponder al tag de la release documentada. Si en el futuro
+  se trabaja en otra rama, respetar la politica de integracion acordada y no
+  presentar como estable en main una funcion que todavia no se haya integrado.
 - No cargar, reiniciar ni mandar órdenes al equipo o al bot real sin autorización.
   Las pruebas físicas siguen separadas de las de PC y pueden quedar pendientes
   por orden del usuario; no marcarlas ejecutadas.
@@ -247,8 +247,8 @@ main, además del README de la rama de entrega. Debe conservar arriba el enlace
 **Mapa de funcionamiento y simulador LCD** a la portada pública. Si ya es correcto,
 no hace falta un commit artificial en main. Si falta o cambió la URL, modificar
 solo ese enlace/documentación común en un worktree separado, auditar y hacer push
-normal; no fusionar la funcionalidad aislada ni cambiar la versión de la guía de
-main por la de otra rama. Verificar también About → Website.
+normal. Si se trabaja en otra rama futura, no cambiar la guia estable de main por
+funciones todavia no integradas. Verificar tambien About → Website.
 
 Tras publicar correctamente y con el worktree limpio:
 

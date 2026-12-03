@@ -2,6 +2,7 @@
 #include "Secrets.h"
 #include "OtaGate.h"
 #include "TelegramPolicy.h"
+#include "TelegramPrograms.h"
 #include "StationRetry.h"
 #include <ArduinoOTA.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/ArduinoOTA
 #include <WiFi.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/WiFi
@@ -30,11 +31,47 @@ std::atomic<unsigned> otaProgress{0};
 std::atomic<uint32_t> stationIP{0};
 std::atomic<int> disconnectReason{-1};
 OtaGate otaGate;
+// Buffers propios de red: evitar sumar varios KB al stack mientras TLS esta activo.
+Reply controlReply;
+RecipeOutput recipeOutput;
+static_assert(sizeof(Command) <= 192 && sizeof(Reply) <= 1600, "Presupuesto de colas");
 
 // Teclado de respuesta de Telegram, no botones inline.
 constexpr char keyboard[] =
     "{\"keyboard\":[[\"Estado\",\"Iniciar\",\"Detener\"],[\"Temp -1\",\"Temp +1\"],[\"Horas "
-    "-1\",\"Horas +1\"],[\"Ayuda\"]],\"resize_keyboard\":true}";
+    "-1\",\"Horas +1\"],[\"Subprogramas\",\"Programas\"],[\"Ayuda\"]],\"resize_keyboard\":true}";
+// Ayuda accesible tambien durante un borrador, sin consultar ni modificar control.
+constexpr char telegramHelp[] =
+    "Ayuda del horno\n\n"
+    "/start: estado y teclado; no inicia.\n"
+    "/estado: temperatura, fase, contador y paso.\n"
+    "/iniciar: ciclo NUEVO desde cero y primer paso; requiere estar sin falla.\n"
+    "/detener: cancela todo, tambien una reanudacion pendiente por sensor.\n\n"
+    "Sensor y recuperacion:\n"
+    "Ante falla, salida OFF inmediata. En un ciclo activo, con una lectura correcta de "
+    "hasta 5 s de antiguedad y <83 C, observa hasta 5 s. Si confirma 3 lecturas frescas <83 C durante "
+    "al menos 2 s antes de vencer, retoma automaticamente tiempo y paso; no suma la espera. "
+    "LCD: REVISANDO / ESPERE. No usa la lectura anterior para encender.\n"
+    "Si vence el plazo o la falla estaba guardada al arrancar, queda en RESET. Sigue "
+    "monitoreando y avisa al recuperar esas 3 lecturas; espera una orden.\n"
+    "/reanudar (alias /reiniciar): retoma el ciclo interrumpido guardado, con su tiempo y "
+    "paso. Si llevaba 7 de 8 h, queda 1 h. No suma la espera ni el apagon.\n"
+    "Sin ciclo a retomar: no quedo identificado un ciclo interrumpido; puede ser una falla "
+    "anterior a 1.7.6 o producida estando parado. El contador 00:00 no permite saberlo.\n"
+    "/reset_sensor: reconoce SOLO sensor recuperado estable y deja PARADO; no inicia. "
+    "Descarta la reanudacion pendiente. Luego /iniciar comienza un ciclo NUEVO desde cero. "
+    "Para conservar tiempo y paso usa /reanudar antes de reconocer la falla. "
+    "Si /iniciar dice Revisar programa, volve a elegir con /usar P01 o /manual.\n"
+    "RESET local tambien deja parado. Sobretemperatura: RESET exclusivamente local. "
+    "Memoria/sistema no admiten estas ordenes.\n\n"
+    "/temp 60: objetivo manual, 20-80 C. /time 8: duracion manual, 1-99 h.\n"
+    "Temp +/-1 y Horas +/-1: ajustes manuales. En programas se rechazan.\n"
+    "Subprogramas y Programas: asistente. Guardar no inicia.\n"
+    "Atajos: /sub A 80 2; /programa P01 A-B-A-C; /nombre P01 FRUTAS; /usar P01; "
+    "/manual; /borrar P01. Nombres ASCII de hasta 8 caracteres.\n"
+    "/cancelar: descarta el borrador.\n"
+    "Ayuda, /ayuda o /help: muestra este texto sin cerrar el borrador.";
+static_assert(sizeof(telegramHelp) < 4096, "Ayuda dentro del limite de Telegram");
 // Construir texto de estado a partir de una copia recibida de control.
 String report(const Snapshot& s)
 {
@@ -58,14 +95,32 @@ String report(const Snapshot& s)
         const uint64_t minutes = left / 60000u + (left % 60000u ? 1 : 0);
         snprintf(
             b, sizeof(b),
-            "\nPrograma: P%02ld, paso %lu/%lu (%c)\n%s\n"
+            "\nPrograma: P%02ld%s%.8s, paso %lu/%lu (%c)\n%s\n"
             "Mantenimiento pendiente: %llu:%02u (sin esperas termicas)",
-            (long)s.program.selected + 1, (unsigned long)s.program.index + 1,
+            (long)s.program.selected + 1, *s.programName ? " " : "", s.programName,
+            (unsigned long)s.program.index + 1,
             (unsigned long)s.program.count, 'A' + (int)s.program.steps[s.program.index].slot,
             s.phase == Phase::Preheat ? "Esperando temperatura" : "Tiempo del paso indicado arriba",
             (unsigned long long)(minutes / 60), (unsigned)(minutes % 60));
         result += b;
     }
+    if (s.phase == Phase::SensorFault)
+    {
+        if (s.sensorObserving)
+            result += "\nREVISANDO SENSOR: salida OFF. Hasta 5 s para recuperar y retomar "
+                      "automaticamente tiempo y paso. /detener cancela la reanudacion.";
+        else if (s.sensorRestartReady)
+            result += "\nSensor recuperado. /reanudar conserva tiempo y paso del ciclo interrumpido. "
+                      "/reset_sensor descarta esa reanudacion y deja PARADO.";
+        else if (s.sensorRecovered)
+            result += "\nSensor recuperado, sin ciclo guardado para retomar. /reset_sensor deja "
+                      "PARADO; despues /iniciar empieza un ciclo NUEVO desde cero. Envia Ayuda.";
+        else
+            result += "\nRESET SENSOR: salida OFF; sigue monitoreando. Se requieren 3 lecturas "
+                      "frescas <83 C durante 2 s. Al recuperarse, avisa y espera una orden.";
+    }
+    else if (s.phase == Phase::Overheat)
+        result += "\nSobretemperatura enclavada: RESET exclusivamente local.";
     return result;
 }
 
@@ -409,7 +464,10 @@ void task(void*)
     // con las de getUpdates, ahora consultadas directamente por HTTPS.
     // wait=true solicita una respuesta HTTP de Telegram, no solo el envio TCP.
     // Se usa tambien para los avisos: no reintentar indefinidamente.
-    auto sendReply = [&](const char* message, bool withKeyboard = true) -> bool
+    TelegramPrograms programDialog;
+    RecipeKeys programKeys = RecipeKeys::Main;
+    auto sendReply = [&](const char* message, bool withKeyboard = true,
+                         const char* customKeyboard = nullptr) -> bool
     {
         WiFiClientSecure txClient;
         txClient.setCACert(telegram_cert);
@@ -420,17 +478,33 @@ void task(void*)
         tx.setFormattingStyle(0);
         TBMessage recipient{};
         recipient.chatId = owner;
-        char keys[sizeof(keyboard)];
-        memcpy(keys, keyboard, sizeof(keyboard));
+        char keys[512];
+        snprintf(keys, sizeof(keys), "%s", customKeyboard ? customKeyboard : keyboard);
         bool ok = tx.sendMessage(recipient, message, withKeyboard ? keys : nullptr, true);
         txClient.stop();
         Serial.printf("[TG TX] %s (respuesta HTTP)\n", ok ? "OK" : "ERROR");
         return ok;
     };
+    // Espera acotada solo en red; las colas transportan datos, nunca referencias a control.
+    auto requestControl = [&](Command& c, Reply& r) -> bool
+    {
+        c.issued = millis();
+        c.edit.action = c.action;
+        c.edit.value = c.value;
+        if (xQueueSend(commands, &c, 0) != pdTRUE)
+            return false;
+        const uint32_t started = millis();
+        while (millis() - started < 2000)
+            if (xQueueReceive(replies, &r, pdMS_TO_TICKS(50)) == pdTRUE && r.id == c.id)
+                return true;
+        return false;
+    };
     // Destruir instancia anterior antes de reconectar o cambiar credenciales.
     auto disconnectBot = [&]()
     {
         botReady.store(false);
+        programDialog.reset();
+        programKeys = RecipeKeys::Main;
         if (bot)
         {
             delete bot;
@@ -609,6 +683,11 @@ void task(void*)
                                 c.action = Action::Start;
                             else if (text == "Detener" || text == "/detener")
                                 c.action = Action::Stop;
+                            else if (telegramSensorReset(text.c_str()))
+                                c.action = Action::ResetSensorFault;
+                            else if (telegramSensorRestart(text.c_str()) &&
+                                     (text == "/reanudar" || text == "/reiniciar" || !programDialog.active()))
+                                c.action = Action::RestartSensorCycle;
                             else if (text == "Temp +1" || text == "Temp -1")
                             {
                                 c.action = Action::TempDelta;
@@ -631,47 +710,101 @@ void task(void*)
                             }
                             else if (text != "Estado" && text != "/estado" && text != "/start")
                                 known = false;
-                            if (!known)
+                            // En un borrador, el texto Iniciar puede ser un nombre. El
+                            // comando explicito /iniciar sigue disponible y Detener siempre manda.
+                            if (text == "Iniciar" && programDialog.active())
+                                known = false;
+                            if (text == "Ayuda" || text == "/ayuda" || text == "/help")
+                                sendReply(telegramHelp, true, recipeKeyboard(programKeys));
+                            else if (!known)
                             {
-                                String help = "Comandos: /temp 60 (" + String(cfg::MIN_TEMP) +
-                                              "-80 C), /time 8 (1-99 h), /estado, /iniciar, "
-                                              "/detener. /start muestra el teclado. "
-                                              "Los errores se reconocen localmente.";
-                                sendReply(help.c_str());
+                                Reply& catalog = controlReply;
+                                Command query{Action::Status, 0, ++seq, millis()};
+                                if (!requestControl(query, catalog))
+                                    sendReply(
+                                        "Sin respuesta del controlador. Consultar Estado antes de "
+                                        "repetir.");
+                                else
+                                {
+                                    RecipeOutput& output = recipeOutput;
+                                    if (programDialog.consume(text.c_str(), catalog.library,
+                                                              millis(), output))
+                                    {
+                                        programKeys = output.keys;
+                                        if (!output.emit)
+                                            sendReply(output.text, true,
+                                                      recipeKeyboard(programKeys));
+                                        else
+                                        {
+                                            Command change{output.command.action,
+                                                           output.command.value, ++seq, millis()};
+                                            change.edit = output.command;
+                                            Reply& result = controlReply;
+                                            if (!requestControl(change, result))
+                                                sendReply(
+                                                    "Sin respuesta del controlador. Consultar "
+                                                    "Programas o Subprogramas antes de repetir.");
+                                            else if (!result.ok)
+                                            {
+                                                String error = String("Operacion rechazada: ") +
+                                                               rejectText(result.reason) +
+                                                               ". Volve a consultar la biblioteca.";
+                                                sendReply(error.c_str());
+                                            }
+                                            else
+                                            {
+                                                String response = String(output.text) + "\n" +
+                                                                  report(result.state);
+                                                sendReply(response.c_str());
+                                            }
+                                        }
+                                    }
+                                    else
+                                        sendReply(telegramHelp);
+                                }
                             }
                             // Esperar respuesta correlacionada por id hasta 2 s; no reenviar
                             // automaticamente.
-                            else if (xQueueSend(commands, &c, 0) == pdTRUE)
+                            else
                             {
-                                Reply r;
-                                bool got = false;
-                                uint32_t started = millis();
-                                while (millis() - started < 2000)
-                                {
-                                    if (xQueueReceive(replies, &r, pdMS_TO_TICKS(50)) == pdTRUE &&
-                                        r.id == c.id)
-                                    {
-                                        got = true;
-                                        break;
-                                    }
-                                }
-                                if (got)
+                                Reply& r = controlReply;
+                                if (requestControl(c, r))
                                 {
                                     String out = r.ok ? String("")
                                                       : String("Operacion rechazada: ") +
                                                             rejectText(r.reason) + ".\n";
                                     out += report(r.state);
+                                    if (c.action == Action::RestartSensorCycle && r.ok)
+                                    {
+                                        programDialog.reset();
+                                        programKeys = RecipeKeys::Main;
+                                        out = "Ciclo reanudado: conserva tiempo y paso.\n" + out;
+                                    }
+                                    if (c.action == Action::Stop && r.ok &&
+                                        r.state.phase == Phase::SensorFault)
+                                        out = "Ciclo cancelado. Sigue bloqueado por sensor y no "
+                                              "se reanudara solo.\n" + out;
+                                    if (c.action == Action::ResetSensorFault && r.ok)
+                                    {
+                                        programDialog.reset();
+                                        programKeys = RecipeKeys::Main;
+                                        out = "Sensor reconocido: queda PARADO. /iniciar comienza un "
+                                              "ciclo NUEVO desde cero.\n" + out;
+                                    }
                                     Serial.printf("[TG CMD] accion=%d aceptada=%d\n", (int)c.action,
                                                   r.ok);
-                                    sendReply(out.c_str());
+                                    if (text == "/start")
+                                    {
+                                        programDialog.reset();
+                                        programKeys = RecipeKeys::Main;
+                                    }
+                                    sendReply(out.c_str(), true, recipeKeyboard(programKeys));
                                 }
                                 else
                                     sendReply(
-                                        "Sin respuesta del controlador. Consultar Estado "
-                                        "antes de repetir.");
+                                        "Sin respuesta del controlador. Consultar Estado antes de "
+                                        "repetir.");
                             }
-                            else
-                                sendReply("Controlador ocupado. Consultar Estado.");
                         }
                         else
                         {

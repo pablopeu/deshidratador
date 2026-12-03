@@ -6,6 +6,8 @@
     <meta name="theme-color" content="#10171b">
     <title>Horno · Prueba de interfaz</title>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="site-nav.css">
+    <script defer src="large-temperature.js"></script>
     <script defer src="ui.js"></script>
     <script defer src="help-editor.js"></script>
     <script defer src="app.js"></script>
@@ -14,8 +16,12 @@
 <body>
     <main>
         <header class="topbar">
-            <a class="brand" href="./" aria-label="Horno, inicio"><span class="brand-mark">h.</span> HORNO <span class="separator">/</span> <span class="muted">Interfaz de programas</span></a>
-            <span class="prototype-label">PROTOTIPO LOCAL</span>
+            <nav class="site-nav" aria-label="Navegación principal">
+                <a class="site-home" href="flujo.html">HORNO</a>
+                <span class="site-section"><span class="site-divider" aria-hidden="true">/</span><a href="flujo.html">MAPA DE FUNCIONAMIENTO</a></span>
+                <span class="site-section"><span class="site-divider" aria-hidden="true">/</span><a data-site-simulator href="./" aria-current="page">SIMULADOR</a></span>
+                <span class="site-section"><span class="site-divider" aria-hidden="true">/</span><a href="https://github.com/pablopeu/deshidratador">GITHUB</a></span>
+            </nav>
         </header>
         <div class="intro">
             <div><p class="eyebrow">ENCODER + LCD 20 × 4</p><h1>Probá el próximo ciclo.</h1><p class="lede">Armá subprogramas, combiná sus letras y recorré la interfaz como en el controlador.</p></div>
@@ -25,6 +31,8 @@
             <button id="tab-simulator" role="tab" aria-selected="true" aria-controls="simulator-panel" tabindex="0">Simulador</button>
             <button id="tab-help" role="tab" aria-selected="false" aria-controls="help-panel" tabindex="-1">Editor de ayudas</button>
         </nav>
+        <p class="small reading-link"><a href="lectura.html">Ver mockups de temperatura grande y probar los 30 segundos</a></p>
+        <p class="small reading-link"><a href="flujo.html">Ver el diagrama completo: estados, configuración y recuperaciones del horno</a></p>
         <div id="simulator-panel" role="tabpanel" aria-labelledby="tab-simulator">
         <div class="workspace">
             <section class="device-column" aria-label="Simulador del controlador">
@@ -54,12 +62,22 @@
                     <div class="temperature-heading"><label for="temperature">Lectura del sensor</label><output id="temperature-value" for="temperature">25.0 °C</output></div>
                     <input id="temperature" type="range" min="15" max="90" step="0.5" value="25" aria-label="Temperatura simulada del sensor">
                     <div class="simulation-actions"><button id="target">Alcanzar objetivo</button><button id="hour">Avanzar 1 hora</button><button id="reboot">Simular reinicio</button></div>
+                    <div class="simulation-actions"><button id="reading-preview">Simular 30 s sin actividad</button></div>
                     <div class="settings-row"><label for="speed">Velocidad del contador</label><select id="speed"><option value="1">Tiempo real</option><option value="60">1 minuto por segundo</option><option value="600">10 minutos por segundo</option><option value="3600">1 hora por segundo</option></select></div>
                     <label class="check-row"><input id="pause-timeout" type="checkbox"> Pausar timeout para explorar los menús</label>
                     <p class="small">El sensor se mueve con el deslizador. Al bajar de 80 a 50 °C, el ciclo espera: usá «Alcanzar objetivo» para continuar. A 85 °C se simula la falla térmica.</p>
+                    <p class="small"><a href="flujo.html#fallas">Ver protecciones y recuperaciones en el diagrama</a></p>
                 </section>
             </section>
             <aside class="inspector">
+                <section class="context-panel name-config" aria-labelledby="name-title">
+                    <h2 id="name-title">Nombre desde Telegram · simulado</h2>
+                    <p class="small">Probá cómo queda en el selector y la entrada del programa. No envía mensajes al bot.</p>
+                    <label for="name-program">Programa</label><select id="name-program" aria-label="Programa para nombrar"></select>
+                    <label for="program-name">Nombre</label><input id="program-name" type="text" maxlength="128" placeholder="Ej. Piñas secas" autocomplete="off">
+                    <p class="small">Se guardará: <strong id="name-preview">(sin nombre)</strong> · hasta 8 caracteres ASCII.</p>
+                    <button id="name-save">Simular nombre recibido</button>
+                </section>
                 <section class="context-panel">
                     <div class="section-heading"><h2>Estás en</h2><span id="page-number">PRINCIPAL</span></div>
                     <h3 id="context-title">Pantalla principal</h3>
@@ -73,10 +91,11 @@
                     <div id="slots" class="slot-grid"></div>
                     <div class="library-subtitle program-heading">PROGRAMAS P01–P10</div>
                     <div id="programs" class="program-list"></div>
+                    <p class="small"><a href="flujo.html#programas">Entender cómo crear y elegir programas</a></p>
                     <div class="library-actions"><button id="example" class="primary">Cargar ejemplo A-B-A-C</button><button id="clear" class="quiet">Empezar de cero</button></div>
                     <p class="small">Se conserva al recargar este navegador. Representa el guardado propuesto; no escribe la NVS del controlador.</p>
                 </section>
-                <section class="run-panel"><div class="section-heading"><h2>Ejecución</h2><span id="run-mode">MANUAL</span></div><p id="run-summary">Sin ciclo activo.</p><div id="run-steps"></div></section>
+                <section class="run-panel"><p class="small"><a href="flujo.html#ciclo">Ver cómo ejecuta y cuenta el ciclo</a></p><div class="section-heading"><h2>Ejecución</h2><span id="run-mode">MANUAL</span></div><p id="run-summary">Sin ciclo activo.</p><div id="run-steps"></div></section>
             </aside>
         </div>
         </div>
@@ -85,7 +104,7 @@
                 <section class="help-writing-panel">
                     <div class="section-heading"><h2>Escribí tu ayuda</h2><span>20 COLUMNAS</span></div>
                     <label class="help-topic-label" for="help-topic">Ayuda que querés editar</label>
-                    <select id="help-topic"><option value="programs">Ayuda Programas · MAN</option><option value="config">Ayuda de CFG</option></select>
+                    <select id="help-topic"><option value="programs">Ayuda Programas · PRG</option><option value="config">Ayuda de CFG</option></select>
                     <div class="help-toolbar" role="toolbar" aria-label="Formato del texto">
                         <button id="help-inverse" class="format-inverse" aria-pressed="false">Texto invertido</button>
                         <button id="help-normal" aria-pressed="false">Texto normal</button>
@@ -123,7 +142,7 @@
                 </aside>
             </div>
         </section>
-        <footer><span>Interfaz 1.6.1 · rama main</span><span>Girás para elegir. Pulsás para confirmar.</span></footer>
+        <footer><span>Interfaz 1.7.8 · rama main</span><span>Girás para elegir. Pulsás para confirmar.</span></footer>
     </main>
 </body>
 </html>

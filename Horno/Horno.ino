@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v1.6.1
+// Horno de deshidratacion ESP32 - v1.7.8
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -14,10 +14,12 @@
 #include "Config.h"
 #include "Version.h"
 #include "RunStorage.h"
+#include "ProgramEdits.h"
 #include "RtcClock.h"
 #include "Oven.h"
 #include "Display.h"
 #include "Input.h"
+#include "SensorRestart.h"
 #include "OvenNetwork.h"
 
 // Instancias de hardware y controlador. Solo setup()/loop() modifican Oven.
@@ -39,6 +41,7 @@ uint32_t conversionStart = 0, lastRequest = 0, lastSave = 0, lastRTC = 0, lastSt
          outageApprox = 0;
 Phase announced = Phase::Idle;
 uint32_t announcedStep = 0, announcedSerial = 0;
+SensorRecoveryNotice sensorRecoveryNotice;
 bool physicalRelay = false;
 
 // Diagnostico de la tarea de entradas: la cola publica una copia de sus contadores.
@@ -91,9 +94,17 @@ Snapshot snapshot()
                                 : systemStamp >= CLOCK_MIN_STAMP && systemStamp < CLOCK_MAX_STAMP
                                     ? (uint32_t)systemStamp
                                     : 0;
-    return {oven.temp,     oven.hours,    oven.actual, oven.elapsedMs, oven.phase,
-            physicalRelay, oven.sensorOK, rtcOK,       outageApprox,   clockStamp,
-            rtcPresent,    timeView,      oven.program};
+    Snapshot state{oven.temp,     oven.hours,    oven.actual, oven.elapsedMs, oven.phase,
+                   physicalRelay, oven.sensorOK, rtcOK,       outageApprox,   clockStamp,
+                   rtcPresent,    timeView,      oven.program};
+    if (oven.program.combined())
+        memcpy(state.programName, library.programs[oven.program.selected].name,
+               sizeof(state.programName));
+    const uint32_t now = millis();
+    state.sensorObserving = oven.sensorObserving(now);
+    state.sensorRecovered = oven.sensorRestartReady(now);
+    state.sensorRestartReady = state.sensorRecovered && active(oven.suspendedPhase);
+    return state;
 }
 
 // Consultar el RTC una vez por segundo. Sincronizar con la hora del sistema cuando es valida; el
@@ -181,13 +192,26 @@ void reconcile(uint32_t now)
         applyRelay();
     if (oven.dirty || (active(oven.phase) && now - lastSave >= cfg::SAVE_MS))
         persist(now);
+    if (!networkOTAUpdating() && oven.sensorObserving(now))
+    {
+        const auto result = recoverSensorAutomatically(
+            oven, now, storageOK && watchdogOK,
+            []() { return networkReserveStart(); }, [now]() { return persist(now); });
+        if (result == SensorRestartResult::Started)
+        {
+            const char* b = "Sensor recuperado automaticamente. Ciclo retomado con tiempo y paso guardados.";
+            networkNotice(b);
+            Serial.println(b);
+        }
+    }
     applyRelay();
     if (!active(oven.phase) && !physicalRelay)
         networkReleaseStart();
     // Notificar solo transiciones, no en cada vuelta del loop.
-    if (announced != oven.phase ||
-        (oven.program.combined() &&
-         (announcedStep != oven.program.index || announcedSerial != oven.program.serial)))
+    if (!oven.sensorObserving(now) &&
+        (announced != oven.phase ||
+         (oven.program.combined() &&
+          (announcedStep != oven.program.index || announcedSerial != oven.program.serial))))
     {
         announced = oven.phase;
         announcedStep = oven.program.index;
@@ -200,6 +224,14 @@ void reconcile(uint32_t now)
                      oven.phase == Phase::Preheat ? "ESPERA TEMPERATURA" : phaseName(announced));
         else
             snprintf(b, sizeof(b), "Horno: %s", phaseName(announced));
+        networkNotice(b);
+        Serial.println(b);
+    }
+    if (sensorRecoveryNotice.poll(oven, now))
+    {
+        const char* b = active(oven.suspendedPhase)
+                            ? "Sensor recuperado. /reanudar retoma tiempo y paso guardados. No arranca solo."
+                            : "Sensor recuperado sin ciclo a retomar. /reset_sensor deja parado; /iniciar empieza nuevo.";
         networkNotice(b);
         Serial.println(b);
     }
@@ -240,45 +272,9 @@ bool modifyLibrary(const LocalCommand& c, uint32_t now)
     commandReject = RejectReason::Invalid;
     if (!storageOK)
         return false;
-    if (c.revision != library.revision)
-    {
-        commandReject = RejectReason::Changed;
+    ProgramLibrary candidate;
+    if (!prepareLibraryEdit(c, library, oven.program.selected, candidate, commandReject))
         return false;
-    }
-    ProgramLibrary candidate = library;
-    if (c.action == Action::SaveSlot || c.action == Action::DeleteSlot)
-    {
-        if (c.value < 0 || c.value >= (int)SLOT_COUNT)
-            return false;
-        if (c.action == Action::DeleteSlot && slotUsed(library, c.value))
-        {
-            commandReject = RejectReason::Used;
-            return false;
-        }
-        if (c.action == Action::SaveSlot && !validSlot(c.slot, false))
-            return false;
-        candidate.slots[c.value] = c.action == Action::SaveSlot ? c.slot : ProgramSlot{};
-    }
-    else
-    {
-        if (c.value < 0 || c.value >= (int)PROGRAM_COUNT)
-            return false;
-        if (c.action == Action::DeleteProgram && oven.program.selected == c.value)
-        {
-            commandReject = RejectReason::Used;
-            return false;
-        }
-        if (c.action == Action::SaveProgram && !c.program.count)
-        {
-            commandReject = RejectReason::EmptyProgram;
-            return false;
-        }
-        if (c.action == Action::SaveProgram && !validDefinition(c.program, library))
-            return false;
-        candidate.programs[c.value] =
-            c.action == Action::SaveProgram ? c.program : ProgramDefinition{};
-    }
-    ++candidate.revision;
     if (!writeLibrary(programStorage, candidate))
     {
         storageOK = false;
@@ -329,6 +325,23 @@ bool execute(Action a, int v, const LocalCommand* local = nullptr)
                 Serial.printf("[RESET] aceptado=%d sensorFresco=%d temp=%.2f C\n", ok,
                               oven.fresh(now), oven.actual);
             break;
+        case Action::RestartSensorCycle:
+        case Action::ResetSensorFault:
+        {
+            const auto reserve = []() { return networkReserveStart(); };
+            const auto save = [now]() { return persist(now); };
+            const auto result = a == Action::ResetSensorFault
+                ? resetSensorFault(oven, now, storageOK && watchdogOK, reserve, save)
+                : restartSensorCycle(oven, now, storageOK && watchdogOK, reserve, save);
+            ok = result == SensorRestartResult::Started || result == SensorRestartResult::Reset;
+            commandReject = result == SensorRestartResult::NoSuspendedCycle ? RejectReason::NoSuspendedCycle
+                            : result == SensorRestartResult::StorageFailed ? RejectReason::Storage
+                            : result == SensorRestartResult::Interlocked ? RejectReason::Unavailable
+                                                                       : RejectReason::SensorNotReady;
+            Serial.printf("[SENSOR %s] resultado=%d aceptado=%d\n",
+                          a == Action::ResetSensorFault ? "RESET" : "REANUDAR", (int)result, ok);
+            break;
+        }
         case Action::Temp:
             commandReject =
                 oven.program.combined() ? RejectReason::ProgramMode : RejectReason::Invalid;
@@ -381,6 +394,7 @@ bool execute(Action a, int v, const LocalCommand* local = nullptr)
         case Action::DeleteSlot:
         case Action::SaveProgram:
         case Action::DeleteProgram:
+        case Action::RenameProgram:
             ok = local && modifyLibrary(*local, now);
             break;
     }
@@ -607,14 +621,15 @@ void loop()
     }
 
     Command c;
-    // Consumir ordenes remotas con antiguedad inferior a 3 s en la cola. RESET, reloj y portal
-    // son solo locales.
+    // Consumir ordenes remotas con antiguedad inferior a 3 s en la cola. Reconocimiento
+    // general, reloj y portal son locales; reanudar/reset_sensor solo admiten SensorFault estable.
     while (networkRead(c))
     {
         commandReject = RejectReason::Unavailable;
         bool allowed = remoteActionAllowed(c.action);
-        bool ok = allowed && millis() - c.issued < 3000 && execute(c.action, c.value);
-        networkReply({c.id, ok, snapshot(), commandReject});
+        bool ok = allowed && c.edit.action == c.action && c.edit.value == c.value &&
+                  millis() - c.issued < 3000 && execute(c.action, c.value, &c.edit);
+        networkReply({c.id, ok, snapshot(), commandReject, library});
     }
 
     // Actualizar perifericos despues de resolver el control y las ordenes.

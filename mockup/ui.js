@@ -1,12 +1,13 @@
 /* Modelo de interfaz del mockup. No contiene comunicacion con el ESP32. */
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory();
-    else root.HornoMock = factory();
-}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('./large-temperature.js'));
+    else root.HornoMock = factory(root.HornoLargeTemperature);
+}(typeof globalThis !== 'undefined' ? globalThis : this, function (largeTemperature) {
     'use strict';
     const letters = 'ABCDEFGHIJ';
     const pad = n => String(n).padStart(2, '0');
     const pname = n => `P${pad(n + 1)}`;
+    const sanitizeProgramName = text => String(text).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9 \t\r\n_-]/g,'').toUpperCase().replace(/[ \t\r\n]+/g,' ').trim().slice(0,8).trimEnd();
     const clone = value => JSON.parse(JSON.stringify(value));
     const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
     const duration = (seconds, ceil = false) => {
@@ -26,6 +27,8 @@
             "Permiten crear ",
             "ciclos de ",
             "temperatura/tiempo",
+            "PRG, BIBLIOTECA para",
+            "crear o editar.",
             "1. SUBPROGRAMAS:",
             "elija una letra A-J.",
             "Edite Temperatura(C)",
@@ -39,9 +42,12 @@
             "AGREGAR PASO: elija",
             "letras, ej. A-B-A-C.",
             "GUARDAR. ",
-            "SELECCIONARy APLICAR",
-            " lo eligen.",
+            "PRG lista guardados.",
+            "PRG: elija programa.",
+            "Revise y pulse",
+            "ELEGIR Pxx.",
             "INICIO comienza.",
+            "BIBLIOTECA no inicia",
             "Cada paso espera su",
             "temperatura (C) para",
             " comenzar.",
@@ -49,7 +55,7 @@
             "VOLVER o 20s timeout",
             "cancela los cambios.",
             "Para usar manual:",
-            "PROGRAMAS, VOLVER A",
+            "PRG, VOLVER A",
             "MANUAL."
         ],
         "config": [
@@ -81,7 +87,7 @@
             "a principal."
         ]
     };
-    const helpTerms = ['Subprogramas','Programas','Reloj RTC','WiFi','Tiempo','Pas','Res','Fin','Config.','Guardar','Volver a manual','Volver','Agregar paso','Seleccionar','Aplicar','INICIO','Crear'];
+    const helpTerms = ['Subprogramas','Programas','Reloj RTC','WiFi','Tiempo','Pas','Res','Fin','Config.','Guardar','Volver a manual','Volver','Agregar paso','Seleccionar','Elegir','PRG','Biblioteca','INICIO','Crear'];
     // El firmware usa mayusculas; el mockup agrega el resaltado sin ocupar columnas.
     const helpLines = Object.fromEntries(Object.entries(helpArticles).map(([topic, lines]) => [topic, lines.map(text => {
         const inverse = Array(text.length).fill(false), normalized = text.toLowerCase();
@@ -94,12 +100,13 @@
         return {text,inverse};
     })]));
     function defaults() {
-        return { schema:1, slots:Array(10).fill(null), programs:Array(10).fill(null), manual:{ temp:60, hours:8 }, selected:null, timeView:0, clockOffset:0, rtcManual:false, rtcValid:true, wifi:false, run:{ phase:'Idle', kind:'manual', temp:60, hours:8, elapsed:0, steps:[], index:0, source:null, wait:null } };
+        return { schema:1, slots:Array(10).fill(null), programs:Array(10).fill(null), names:Array(10).fill(''), manual:{ temp:60, hours:8 }, selected:null, timeView:0, clockOffset:0, rtcManual:false, rtcValid:true, wifi:false, run:{ phase:'Idle', kind:'manual', temp:60, hours:8, elapsed:0, steps:[], index:0, source:null, wait:null } };
     }
     function validState(s) {
         const settings = v => v && Number.isInteger(v.temp) && v.temp >= 20 && v.temp <= 80 && Number.isInteger(v.hours) && v.hours >= 1 && v.hours <= 99;
         return s && s.schema === 1 && Array.isArray(s.slots) && s.slots.length === 10 && s.slots.every(v => v === null || settings(v)) &&
             Array.isArray(s.programs) && s.programs.length === 10 && s.programs.every(p => p === null || (Array.isArray(p) && p.length >= 1 && p.length <= 20 && p.every(id => Number.isInteger(id) && id >= 0 && id < 10 && s.slots[id]))) &&
+            (s.names === undefined || (Array.isArray(s.names) && s.names.length === 10 && s.names.every(name => typeof name === 'string' && name === sanitizeProgramName(name)))) &&
             settings(s.manual) && (s.selected === null || (Number.isInteger(s.selected) && s.selected >= 0 && s.selected < 10 && s.programs[s.selected])) &&
             [0,1,2].includes(s.timeView) && Number.isFinite(s.clockOffset) && typeof s.rtcValid === 'boolean' && s.run && settings(s.run) &&
             Object.hasOwn(phases, s.run.phase) && ['manual','program'].includes(s.run.kind) && Number.isFinite(s.run.elapsed) && s.run.elapsed >= 0 && s.run.elapsed <= s.run.hours * 3600 &&
@@ -108,14 +115,16 @@
     class Model {
         constructor(saved, save = () => {}) {
             this.state = saved && validState(saved) ? clone(saved) : defaults();
+            if(!this.state.names) this.state.names=Array(10).fill('');
             this.save = save;
             this.page = 'main'; this.focus = 0; this.context = {}; this.stack = [];
             this.wall = 0; this.interacted = 0; this.sim = 0; this.lastOff = 0;
+            this.reading=false; this.readingSince=0; this.observedActive=false;
             this.actual = 25; this.relay = false; this.demand = false;
             this.editing = null; this.slotDraft = null; this.programDraft = null;
             this.pauseTimeout = false; this.apUntil = 0; this.messageId = 0;
             this.helpOverrides = {};
-            this.feedback = 'Listo para probar. Girá hasta [MAN] para abrir los programas.';
+            this.feedback = 'Listo para probar. PRG permite elegir un programa; Biblioteca permite crear o editar.';
             this.error = false;
             this.recovering = active(this.state.run.phase);
             if (saved && !validState(saved)) {
@@ -133,7 +142,24 @@
             }
         }
         output(on) { if (this.relay && !on) this.lastOff = this.sim; this.relay = on; }
+        programLabel(id,width=19) {
+            const name=this.state.names[id], count=this.state.programs[id]?.length || 0;
+            const base=pname(id)+(name?' '+name:'');
+            const text=base+(count?' '+pad(count)+' pasos':' vacio');
+            return text.length>width?base+' '+pad(count)+' p.':text;
+        }
+        setProgramName(id,text) {
+            if(!Number.isInteger(id) || id<0 || id>=10) return false;
+            this.state.names[id]=sanitizeProgramName(text);
+            if(this.persist()) { this.note(`${pname(id)}: nombre simulado ${this.state.names[id] || '(sin nombre)'}. No inicia el ciclo.`); return true; }
+            return false;
+        }
         selectedSteps() { return this.state.selected === null ? [] : this.resolve(this.state.selected); }
+        pickerPrograms() { return active(this.state.run.phase) || fault(this.state.run.phase) ? [] : this.state.programs.flatMap((p,id)=>p?[id]:[]); }
+        openPicker() {
+            const selected=this.pickerPrograms().indexOf(this.state.selected);
+            this.open('picker',{},Math.max(0,selected));
+        }
         resolve(id) { return (this.state.programs[id] || []).map(slot => ({ id:slot, ...clone(this.state.slots[slot]) })); }
         isCombined() { return this.state.selected !== null; }
         settings() {
@@ -177,6 +203,11 @@
             const s = this.state;
             switch (this.page) {
                 case 'main': return this.mainItems().map(key => item(key, () => this.mainPress(key)));
+                case 'picker': return [
+                    ...this.pickerPrograms().map(id=>item(`${pname(id)} ${this.state.names[id].padEnd(8)} ${String(this.resolve(id).reduce((n,v)=>n+v.hours,0)).padStart(4)}h`,()=>this.open('review',{id,fingerprint:JSON.stringify(this.resolve(id))}))),
+                    ...(this.isCombined() && !fault(s.run.phase) ? [active(s.run.phase) ? item('Ejecucion',()=>this.open('execution')) : item('Volver a manual',()=>this.selectManual())] : []),
+                    item('[Biblioteca]',()=>this.open('mode')), item('[Volver]',back)
+                ];
                 case 'mode': return [item('Subprogramas', () => this.open('slots')), item('Programas', () => this.open('programs')), item('[Ayuda Programas]', () => this.open('help',{ topic:'programs',offset:0 })), item('[Volver]', back)];
                 case 'slots': return [...s.slots.map((slot, id) => item(slot ? `${letters[id]} ${slot.temp}C ${pad(slot.hours)}h` : `${letters[id]} vacio`, () => {
                     this.slotDraft = { id, ...(slot ? clone(slot) : clone(s.manual)), original:slot ? clone(slot) : null };
@@ -188,7 +219,7 @@
                 }
                 case 'programs': return [
                     ...(active(s.run.phase) && s.run.kind === 'program' ? [item('Ejecucion', () => this.open('execution'))] : []),
-                    ...s.programs.map((p, id) => item(p ? `${pname(id)} ${pad(p.length)} pasos` : `${pname(id)} vacio`, () => this.open('programDetail',{ id }))),
+                    ...s.programs.map((p, id) => item(this.programLabel(id), () => this.open('programDetail',{ id }))),
                     ...(this.isCombined() && !active(s.run.phase) && !fault(s.run.phase) ? [item('Volver a manual', () => this.selectManual())] : []),
                     item('[Volver]', back)
                 ];
@@ -207,12 +238,12 @@
                 case 'letters': return [...s.slots.flatMap((slot,id) => slot ? [item(`${letters[id]} ${slot.temp}C ${pad(slot.hours)}h`, () => this.chooseLetter(id))] : []), item('[Volver]',back)];
                 case 'review': {
                     const steps = this.resolve(this.context.id);
-                    return [item(`Aplicar ${pname(this.context.id)}`, () => this.selectProgram()), ...steps.map((v,i) => item(`${pad(i+1)} ${letters[v.id]} ${v.temp}C ${pad(v.hours)}h`, () => {})), item(`Total: ${steps.reduce((n,v) => n+v.hours,0)}h`, () => {}), item('[Volver]',back)];
+                    return [item(`Elegir ${pname(this.context.id)}`, () => this.selectProgram()), item(`Total: ${steps.reduce((n,v) => n+v.hours,0)}h`, () => {}), ...steps.map((v,i) => item(`${pad(i+1)} ${letters[v.id]} ${v.temp}C ${pad(v.hours)}h`, () => {})), item('[Volver]',back)];
                 }
                 case 'execution': {
                     const r = s.run, passed = r.steps.slice(0,r.index).reduce((n,v) => n+v.hours*3600,0)+r.elapsed;
                     const total = r.steps.reduce((n,v) => n+v.hours*3600,0);
-                    return [item(`${pname(r.source)} ${pad(r.index+1)}/${pad(r.steps.length)} ${letters[r.steps[r.index].id]}`, () => {}), item(`Paso: ${duration(r.elapsed)}`, () => {}), item(`Pas: ${duration(passed)}`, () => {}), item(`Res: ${duration(total-passed,true)}`, () => {}), item('Sin contar esperas', () => {}), ...r.steps.map((v,i) => item(`${pad(i+1)} ${letters[v.id]} ${v.temp}C ${pad(v.hours)}h`, () => {})), item('[Volver]',back)];
+                    return [item(this.state.names[r.source]?`${pname(r.source)} ${this.state.names[r.source]} ${pad(r.index+1)}/${pad(r.steps.length)}`:`${pname(r.source)} ${pad(r.index+1)}/${pad(r.steps.length)} ${letters[r.steps[r.index].id]}`, () => {}), item(`Paso: ${duration(r.elapsed)}`, () => {}), item(`Pas: ${duration(passed)}`, () => {}), item(`Res: ${duration(total-passed,true)}`, () => {}), item('Sin contar esperas', () => {}), ...r.steps.map((v,i) => item(`${pad(i+1)} ${letters[v.id]} ${v.temp}C ${pad(v.hours)}h`, () => {})), item('[Volver]',back)];
                 }
                 case 'config': return [item('Reloj RTC', () => this.openClock()), item('WiFi', () => this.open('wifi',{},1)), item('Tiempo', () => this.open('timeMode',{},s.timeView)), item('[Ayuda]', () => this.open('help',{ topic:'config',offset:0 })), item('[Volver]',back)];
                 case 'help': return [item('[Volver]',back)];
@@ -228,14 +259,18 @@
         }
         edit(kind,value,low,high) { this.editing = { kind,value,low,high }; }
         rotate(delta) {
-            this.interacted = this.wall;
+            const waking=this.reading;
+            this.reading=false; this.interacted=this.readingSince=this.wall;
+            if(waking) return;
             if(this.page === 'help') { this.context.offset = clamp(this.context.offset + delta,0,Math.max(0,this.helpContent(this.context.topic).length-4)); return; }
             if(this.editing) { this.editing.value = clamp(this.editing.value+delta,this.editing.low,this.editing.high); return; }
             const length = this.items().length;
             this.focus = (this.focus + delta % length + length) % length;
         }
         press() {
-            this.interacted = this.wall;
+            const waking=this.reading;
+            this.reading=false; this.interacted=this.readingSince=this.wall;
+            if(waking) return;
             if(this.editing) return this.commitEdit();
             const selected = this.items()[this.focus];
             if(selected) selected.action();
@@ -259,7 +294,7 @@
             if(key === 'temp') this.edit('temp',this.state.manual.temp,20,80);
             if(key === 'hours') this.edit('hours',this.state.manual.hours,1,99);
             if(key === 'config') this.open('config');
-            if(key === 'mode') this.open('mode');
+            if(key === 'mode') this.openPicker();
             if(key === 'start') {
                 if(active(this.state.run.phase)) this.confirm('DETENER EL HORNO?','Se cancela el ciclo',() => this.stop());
                 else if(fault(this.state.run.phase)) this.confirm('RECONOCER ERROR?','Sensor fresco y <83C',() => this.acknowledge());
@@ -303,6 +338,7 @@
         deleteProgram(id) {
             if(this.state.selected === id || (active(this.state.run.phase) && this.state.run.source === id)) { this.back(); this.note('Programa seleccionado o activo. Volvé a manual antes de borrarlo.',true); return; }
             this.state.programs[id]=null;
+            this.state.names[id]='';
             if(this.persist()) { this.returnTo('programs'); this.note(`${pname(id)} borrado de la memoria simulada.`); }
         }
         selectManual() {
@@ -325,6 +361,7 @@
                 const steps=this.selectedSteps();
                 this.state.run={phase:'Preheat',kind:'program',temp:steps[0].temp,hours:steps[0].hours,elapsed:0,steps:clone(steps),index:0,source:this.state.selected,wait:null};
             } else this.state.run={phase:'Preheat',kind:'manual',...clone(this.state.manual),elapsed:0,steps:[],index:0,source:null,wait:'up'};
+            this.readingSince=this.wall; this.reading=false; this.observedActive=true;
             this.recovering=false; this.waitDirection();
             if(this.persist()) {
                 this.control(0);
@@ -385,6 +422,14 @@
                 } else this.editing=null;
                 this.note('Timeout: se descartó el borrador sin guardar ni detener el ciclo.');
             }
+            this.syncReading();
+        }
+        syncReading() {
+            const running=active(this.state.run.phase);
+            if(!running || !this.observedActive) this.readingSince=this.wall;
+            this.observedActive=running;
+            this.reading=running && this.page==='main' && !this.editing && Number.isFinite(this.actual) &&
+                this.actual>=-55 && this.actual<85 && this.wall-this.readingSince>=30;
         }
         timeout() {
             if(this.page==='main') return this.editing?30:0;
@@ -410,9 +455,9 @@
             this.state=defaults();
             this.state.slots[0]={temp:80,hours:2}; this.state.slots[1]={temp:50,hours:3}; this.state.slots[2]={temp:60,hours:4}; this.state.programs[0]=[0,1,0,2];
             this.recovering=false; this.demand=false; this.output(false); this.home();
-            if(this.persist()) this.note('Ejemplo guardado: A 2h/80°C, B 3h/50°C, C 4h/60°C; P01 A-B-A-C. Seleccionalo desde [MAN].');
+            if(this.persist()) this.note('Ejemplo guardado: A 2h/80°C, B 3h/50°C, C 4h/60°C; P01 A-B-A-C. Seleccionalo desde PRG.');
         }
-        clear() { this.state=defaults(); this.actual=25; this.recovering=false; this.demand=false; this.output(false); this.home('temp'); if(this.persist()) this.note('Memoria simulada vacía. Creá A, B y C desde [MAN] > Subprogramas.'); }
+        clear() { this.state=defaults(); this.actual=25; this.recovering=false; this.demand=false; this.output(false); this.home('temp'); if(this.persist()) this.note('Memoria simulada vacía. Creá A, B y C desde PRG > Biblioteca > Subprogramas.'); }
         timeText(settings) {
             const r=this.state.run, elapsed=(active(r.phase) || r.phase==='Done') ? r.elapsed : 0;
             const left=Math.max(0,settings.hours*3600-elapsed);
@@ -424,33 +469,44 @@
             return `${days ? `F+${Math.min(9,days)}:` : 'Fin:'}${end.getUTCHours()}:${pad(end.getUTCMinutes())}`;
         }
         view() {
+            this.syncReading();
             const rows=Array.from({length:4},()=>Array(20).fill(' '));
             const inverse=Array(80).fill(false);
             const put=(row,col,text,width=20-col) => { for(let i=0;i<width && col+i<20;i++) rows[row][col+i]=text[i] || ' '; };
             let cursor=null, selected=null;
             const items=this.items(); this.focus=Math.max(0,Math.min(this.focus,items.length-1));
             const s=this.state;
-            if(this.page==='main') {
+            if(this.reading) {
+                const r=s.run, config=this.settings(), time=this.timeText(config);
+                largeTemperature.draw(this.actual,rows);
+                put(2,0,this.isCombined()?`${pname(s.selected)} ${letters[r.steps[r.index].id]}${pad(r.index+1)}/${pad(r.steps.length)} ${pad(config.temp)}C ${pad(config.hours)}h`:`MAN Obj${pad(config.temp)}C ${pad(config.hours)}h`,19);
+                put(2,19,this.apUntil>this.wall?'A':s.wifi?'▥':'-');
+                put(3,0,time.slice(0,3),3); put(3,4,time.slice(4),5);
+                put(3,10,r.phase==='Running'?'MANT':!this.isCombined()?'CAL':r.wait==='down'?'BAJA':'SUBE',4);
+                const clock=this.clock(); put(3,20-clock.length,clock);
+            } else if(this.page==='main') {
                 const config=this.settings(), combined=this.isCombined();
                 const r=s.run;
                 const temp=this.editing?.kind==='temp' ? this.editing.value : config.temp;
                 const hours=this.editing?.kind==='hours' ? this.editing.value : config.hours;
+                const actual=(this.actual < -9.9 || this.actual >= 99.95 ? this.actual.toFixed(0) : this.actual.toFixed(1)).padStart(4);
                 if(combined) {
                     const steps=active(r.phase) || r.phase==='Done' || fault(r.phase) ? r.steps : this.selectedSteps();
                     const index=active(r.phase) || r.phase==='Done' || fault(r.phase) ? r.index : 0;
-                    put(0,0,`${letters[steps[index]?.id || 0]}${pad(index+1)}/${pad(steps.length)} ${pad(temp)}C R:${this.actual.toFixed(1).padStart(4)}C`);
-                } else put(0,0,`T.Set:${pad(temp)}C Real:${this.actual.toFixed(1).padStart(4)}C`);
-                put(1,0,`H.Set:${pad(hours)}h`);
-                put(1,10,this.timeText(config),9);
+                    put(0,0,`Real${actual}C ${letters[steps[index]?.id || 0]}${pad(index+1)}/${pad(steps.length)} ${pad(temp)}C`);
+                } else { put(0,0,`Real ${actual}C`); put(0,12,`Obj ${pad(temp)}C`); }
+                put(1,12,`Dur ${pad(hours)}h`);
+                const time=this.timeText(config);
+                put(1,0,time.slice(0,3),3); put(1,5,time.slice(4),5);
                 put(2,0,active(r.phase) ? '[PARAR ]' : fault(r.phase) ? '[RESET ]' : '[INICIO]',8);
-                put(2,8,'[CFG]',5); put(2,13,`[${combined ? pname(s.selected) : 'MAN'}]`,5);
+                put(2,8,'[CFG]',5); put(2,13,`[${combined && active(r.phase) ? pname(s.selected) : 'PRG'}]`,5);
                 put(2,19,this.apUntil>this.wall ? 'A' : s.wifi ? '▥' : '-');
                 const state=r.phase==='Preheat' && r.kind==='program' ? 'ESPERA TEMP' : phases[r.phase];
-                if(state.length>10) put(3,1,state,13); else { put(3,0,'Est:',4); put(3,4,state,10); }
+                put(3,0,combined && !active(r.phase) && !fault(r.phase) ? `${pname(s.selected)} ${state}` : state,14);
                 const clock=this.clock(); put(3,20-clock.length,clock);
-                const fields={temp:[0,5],hours:[1,5],start:[2,0],config:[2,8],mode:[2,13]};
+                const fields={temp:[0,15],hours:[1,15],start:[2,0],config:[2,8],mode:[2,13]};
                 selected=fields[this.mainItems()[this.focus]];
-                if(this.editing) cursor={row:this.editing.kind==='temp'?0:1,col:6,blink:true};
+                if(this.editing) cursor={row:this.editing.kind==='temp'?0:1,col:16,blink:true};
             } else if(this.page==='slotEdit' && this.focus<4) {
                 const d=this.slotDraft;
                 put(0,0,`SUBPROGRAMA ${letters[d.id]}`);
@@ -460,7 +516,7 @@
                 selected=[[1,0],[2,0],[3,0],[3,12]][this.focus];
                 if(this.editing) cursor={row:this.focus+1,col:14,blink:true};
             } else if(this.page==='config') {
-                put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'Tiempo'); put(2,14,'v1.6.1'); put(3,0,'[Ayuda]'); put(3,12,'[Volver]');
+                put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'Tiempo'); put(2,14,'v1.7.8'); put(3,0,'[Ayuda]'); put(3,12,'[Volver]');
                 selected=[[0,0],[1,0],[2,0],[3,0],[3,12]][this.focus];
             } else if(this.page==='help') {
                 const lines=this.helpContent(this.context.topic);
@@ -486,7 +542,7 @@
                 selected=[f[0],f[1]-(this.focus<5?1:0)];
                 if(this.editing) cursor={row:f[0],col:f[1],blink:true};
             } else {
-                const title=this.page==='programDetail' ? `${pname(this.context.id)} ${s.programs[this.context.id] ? pad(s.programs[this.context.id].length)+' pasos' : 'vacio'}` : null;
+                const title=this.page==='programDetail' || this.page==='review' ? this.programLabel(this.context.id,20) : this.page==='picker' ? active(s.run.phase)?'CICLO EN MARCHA':fault(s.run.phase)?'HORNO BLOQUEADO':this.pickerPrograms().length?'ELEGIR PROGRAMA':'SIN PROGRAMAS' : null;
                 const available=title?3:4, first=Math.max(0,this.focus-available+1);
                 if(title) put(0,0,title);
                 for(let i=0;i<available;i++) if(items[first+i]) put(i+(title?1:0),1,items[first+i].label,19);
@@ -494,23 +550,25 @@
             }
             if(selected) rows[selected[0]][selected[1]]='>';
             const timeout=this.timeout();
-            return { rows:rows.map(row=>row.join('')),inverse,cursor,timeout,remaining:timeout?Math.max(0,timeout-(this.wall-this.interacted)):0,...this.help() };
+            return { rows:rows.map(row=>row.join('')),inverse,cursor,reading:this.reading,timeout,remaining:timeout?Math.max(0,timeout-(this.wall-this.interacted)):0,...this.help() };
         }
         help() {
+            if(this.reading) return {title:'Temperatura a distancia',description:'Tras 30 segundos sin actividad, la temperatura real ocupa dos filas. El primer giro o pulsación vuelve a la principal sin ejecutar una acción. CAL: calentando; SUBE/BAJA: espera de programa; MANT: mantenimiento.'};
             const pages={
-                main:['Pantalla principal','La tercera fila reúne INICIO, CFG y MAN/P01. CFG abre la configuración; MAN/P01 permite crear o elegir programas. Temperatura y horas quedan arriba.'],
+                main:['Pantalla principal','A la izquierda, lectura real y tiempo; a la derecha, objetivo y duración. PRG abre los programas guardados; Pxx identifica el programa en marcha. El pie indica el programa preparado antes de INICIO.'],
+                picker:['Elegir qué programa usar','Elegí un programa guardado por nombre y horas de mantenimiento. Revisá los pasos y pulsá Elegir Pxx; INICIO comienza desde la principal. Biblioteca conserva la creación y edición. Durante un ciclo se permite consultar Ejecución y editar Biblioteca.'],
                 mode:['Subprogramas y programas','Primero definí las letras en Subprogramas; después combinalas en Programas. Ayuda Programas explica el recorrido con el encoder.'],
                 slots:['Subprogramas A–J','Girá para recorrer las diez letras. Pulsá una posición para crearla o editarla. Los cambios se conservan únicamente al elegir Guardar.'],
                 slotEdit:[`Editar ${this.slotDraft?letters[this.slotDraft.id]:''}`,'Pulsá temperatura u horas, girá y pulsá para confirmar el campo. Después elegí Guardar. Volver o 20 segundos sin interacción descartan el borrador.'],
                 programs:['Programas P01–P10','Cada programa puede tener hasta veinte pasos y repetir letras. Con uno seleccionado e inactivo aparece Volver a manual; durante la marcha, Ejecución permite consultar la copia activa.'],
-                programDetail:[this.context.id!==undefined?pname(this.context.id):'Programa','Seleccionar permite revisar y aplicar; Editar pasos modifica la secuencia. Guardar o seleccionar nunca inicia calor.'],
+                programDetail:[this.context.id!==undefined?pname(this.context.id):'Programa','Seleccionar permite revisar y elegir; Editar pasos modifica la secuencia. Guardar o elegir nunca inicia calor.'],
                 programEdit:['Armar la secuencia','Agregar paso permite elegir una letra. Pulsá una fila para cambiarla, insertar antes o quitarla. Al terminar recorré la lista hasta Guardar.'],
                 stepActions:['Modificar un paso','Cambiar letra conserva la posición. Insertar antes agrega un paso. Quitar solo cambia el borrador hasta que guardes el programa.'],
                 letters:['Elegir subprograma','Se muestran únicamente las letras ya definidas. Girá para elegir y pulsá para agregar al borrador.'],
-                review:['Revisar y seleccionar','Recorré los pasos y el total de mantenimiento. Aplicar selecciona este programa; luego INICIO en la principal comienza el ciclo.'],
+                review:['Revisar y elegir','Nombre, total de mantenimiento y pasos del programa. Elegir Pxx lo deja preparado; luego INICIO en la principal comienza el ciclo. Volver o timeout no cambian la selección.'],
                 execution:['Copia en ejecución','Estos valores se congelaron al iniciar. Editar la biblioteca no modifica esta secuencia. Los totales excluyen las esperas térmicas.'],
                 config:['Configuración','Reloj RTC, WiFi y Tiempo conservan sus funciones. Abajo, Ayuda explica cada opción y Volver regresa a CFG en la principal.'],
-                help:['Ayuda del controlador','Girá para desplazar el texto una línea por paso. Pulsá para volver al menú. Cada giro renueva el timeout: 20 segundos en MAN y 5 en CFG.'],
+                help:['Ayuda del controlador','Girá para desplazar el texto una línea por paso. Pulsá para volver al menú. Cada giro renueva el timeout: 20 segundos en PRG y 5 en CFG.'],
                 timeMode:['Presentación del tiempo','En combinado, Pas y Res corresponden al paso actual. Fin solo aparece durante el mantenimiento del último paso. Pulsar guarda la preferencia.'],
                 wifi:['WiFi simulado','Este menú reproduce el portal manual y su plazo independiente de cinco minutos. No configura WiFi real.'],
                 clock:['Reloj simulado','Hora, minuto, día, mes y año se editan con el encoder. Guardar aplica el conjunto. No modifica el contador del ciclo.'],
@@ -520,5 +578,5 @@
             return { title,description };
         }
     }
-    return {Model,defaults,validState,letters,pname,duration,active,fault};
+    return {Model,defaults,validState,letters,pname,duration,active,fault,sanitizeProgramName};
 }));

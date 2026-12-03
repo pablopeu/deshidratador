@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#15252c">
+    <title>Horno · Mapa de funcionamiento</title>
+    <link rel="stylesheet" href="flujo.css">
+    <link rel="stylesheet" href="site-nav.css">
+    <script defer src="flujo.js"></script>
+</head>
+<body data-simulator="./" data-reading="lectura.html">
+    <main>
+        <header class="topbar">
+            <nav class="site-nav" aria-label="Navegación principal">
+                <a class="site-home" href="flujo.html">HORNO</a>
+                <span class="site-section"><span class="site-divider" aria-hidden="true">/</span><a href="flujo.html" aria-current="page">MAPA DE FUNCIONAMIENTO</a></span>
+                <span class="site-section"><span class="site-divider" aria-hidden="true">/</span><a data-site-simulator href="./">SIMULADOR</a></span>
+                <span class="site-section"><span class="site-divider" aria-hidden="true">/</span><a href="https://github.com/pablopeu/deshidratador">GITHUB</a></span>
+            </nav>
+        </header>
+        <div class="intro"><div><p class="eyebrow">FIRMWARE 1.7.8</p><h1>Del encendido a la recuperación.</h1><p>Estados, configuración y decisiones del controlador. Elegí un tema y pulsá un nodo para ver sus condiciones y salidas.</p></div><span class="document-label">Documento del firmware<br>Sin conexión con el ESP32</span></div>
+        <nav id="topics" aria-label="Temas del diagrama" role="tablist"></nav>
+        <section id="diagram-panel" role="tabpanel" aria-labelledby="topic-general">
+            <div class="section-heading"><div><p id="topic-number" class="eyebrow"></p><h2 id="diagram-title"></h2><p id="diagram-summary"></p></div><div class="tools" aria-label="Vista del diagrama"><button id="zoom-out" aria-label="Reducir diagrama">−</button><output id="zoom-value" aria-live="polite">100%</output><button id="zoom-in" aria-label="Ampliar diagrama">+</button><button id="fit">Ajustar</button><button id="download">Guardar SVG</button></div></div>
+            <div class="legend" aria-label="Referencias"><span class="normal">Proceso / decisión</span><span class="active">Ciclo activo / recuperación</span><span class="config">Configuración / consulta</span><span class="wait">Espera / intervención</span><span class="blocked">Bloqueo sin RESET de usuario</span></div>
+            <div class="workspace"><div><div id="viewport" class="viewport" tabindex="0" aria-label="Diagrama desplazable; los nodos se pueden seleccionar con teclado"><div id="drawing"></div></div><p class="gesture">Desplazá el área para recorrer el diagrama. Las flechas indican el sentido del flujo. Los nodos con ↗ abren otro tema.</p></div><aside id="node-details" aria-live="polite" aria-atomic="true"><p id="detail-kind" class="eyebrow"></p><h3 id="detail-title"></h3><p id="detail-body"></p><ul id="detail-facts"></ul><div id="detail-links"></div><p id="detail-source" class="source"></p></aside></div>
+            <section id="state-table" hidden aria-labelledby="states-heading"><h3 id="states-heading">Qué permite salir de cada estado</h3><div class="table-scroll"><table><thead><tr><th>Estado</th><th>Salida / contador</th><th>Cómo sale</th><th>Qué no lo recupera</th></tr></thead><tbody id="states-body"></tbody></table></div></section>
+            <details class="text-version"><summary>Leer el flujo en texto</summary><ol id="text-flow"></ol></details>
+        </section>
+        <footer><p>Basado en las fuentes de v1.7.8 y sus pruebas de PC. Las pruebas físicas siguen pendientes. “Sin RESET de usuario” significa que los menús y Telegram no tienen una acción para reconocer ese bloqueo; requiere diagnóstico y corrección.</p><p><a href="lectura.html">Temperatura grande</a><a href="./">Simulador y ayudas LCD</a><a href="https://github.com/pablopeu/deshidratador/releases/tag/v1.7.8" target="_blank" rel="noopener">Fuentes v1.7.8 ↗</a></p></footer>
+    </main>
+</body>
+</html>

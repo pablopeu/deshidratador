@@ -108,6 +108,12 @@ class Oven
     bool recovering = false;
     ProgramRun program;
     bool stepPending = false;
+    Phase suspendedPhase = Phase::Idle;
+    bool sensorAutoPending = false;
+    uint32_t sensorFaultSince = 0, lastGoodSample = 0;
+    float lastGoodActual = NAN;
+    unsigned sensorStableReadings = 0;
+    uint32_t sensorStableSince = 0, sensorStableLast = 0;
     void begin(uint32_t now)
     {
         lastTick = lastOff = now;
@@ -129,6 +135,10 @@ class Oven
         temp = r.temp;
         hours = r.hours;
         phase = (Phase)r.phase;
+        suspendedPhase = Phase::Idle;
+        sensorAutoPending = false; // Una falla restaurada siempre requiere orden explicita.
+        lastGoodActual = NAN;
+        sensorStableReadings = 0;
         elapsedMs = r.elapsedMs;
         recovering = active(phase);
         begin(now);
@@ -161,6 +171,11 @@ class Oven
             phase = p;
             dirty = true;
         }
+        if (p != Phase::SensorFault)
+        {
+            suspendedPhase = Phase::Idle;
+            sensorAutoPending = false;
+        }
         if (!active(p))
         {
             demand = false;
@@ -171,8 +186,19 @@ class Oven
     // Enclavar falla; las fallas de memoria/sistema tienen prioridad sobre las termicas.
     void fail(Phase p, uint32_t now)
     {
-        if (!fault(phase) || p == Phase::StorageFault || p == Phase::SystemFault)
+        if (!fault(phase) || p == Phase::StorageFault || p == Phase::SystemFault ||
+            (p == Phase::Overheat && phase == Phase::SensorFault))
+        {
+            if (p == Phase::SensorFault && active(phase))
+            {
+                suspendedPhase = phase;
+                sensorFaultSince = now;
+                sensorAutoPending = isfinite(lastGoodActual) &&
+                                    lastGoodActual < cfg::HIGH_LIMIT - 2 &&
+                                    now - lastGoodSample <= cfg::SENSOR_LAST_GOOD_MS;
+            }
             change(p, now);
+        }
     }
 
     // Una lectura antigua no habilita calor aunque el ultimo valor numerico sea plausible.
@@ -184,10 +210,32 @@ class Oven
     // Validar lectura DS18B20 (incluye rechazo de -127 C) y corte absoluto de sobretemperatura.
     void sample(float t, uint32_t now)
     {
+        const bool continuous = sampled && fresh(now);
         lastSample = now;
         sampled = true;
         sensorOK = isfinite(t) && t >= -30.0f && t <= 125.0f;
         actual = sensorOK ? t : NAN;
+        if (sensorOK)
+        {
+            lastGoodActual = t;
+            lastGoodSample = now;
+        }
+        if (!continuous || !sensorOK || t >= cfg::HIGH_LIMIT - 2)
+            sensorStableReadings = 0;
+        if (sensorOK && t < cfg::HIGH_LIMIT - 2)
+        {
+            if (!sensorStableReadings)
+            {
+                sensorStableReadings = 1;
+                sensorStableSince = sensorStableLast = now;
+            }
+            else if (now - sensorStableLast >= cfg::SENSOR_CONVERSION_MS)
+            {
+                if (sensorStableReadings < cfg::SENSOR_RECOVERY_READINGS)
+                    ++sensorStableReadings;
+                sensorStableLast = now;
+            }
+        }
         if (!sensorOK)
         {
             fail(Phase::SensorFault, now);
@@ -204,10 +252,13 @@ class Oven
     {
         uint32_t dt = now - lastTick;
         lastTick = now;
+        if (sensorAutoPending && now - sensorFaultSince >= cfg::SENSOR_AUTO_WINDOW_MS)
+            sensorAutoPending = false;
         if (sampled && !fresh(now))
         {
             sensorOK = false;
             actual = NAN;
+            sensorStableReadings = 0;
             fail(Phase::SensorFault, now);
         }
         if (!fresh(now))
@@ -367,6 +418,14 @@ class Oven
 
     bool stop(uint32_t now)
     {
+        if (phase == Phase::SensorFault && active(suspendedPhase))
+        {
+            // Detener durante la espera cancela tambien la futura reanudacion.
+            suspendedPhase = Phase::Idle;
+            sensorAutoPending = false;
+            dirty = true;
+            return true;
+        }
         if (!active(phase))
             return false;
         change(Phase::Idle, now);
@@ -381,6 +440,35 @@ class Oven
             actual >= cfg::HIGH_LIMIT - 2)
             return false;
         change(Phase::Idle, now);
+        return true;
+    }
+
+    bool sensorObserving(uint32_t now) const
+    {
+        return phase == Phase::SensorFault && sensorAutoPending &&
+               now - sensorFaultSince < cfg::SENSOR_AUTO_WINDOW_MS;
+    }
+
+    // El reconocimiento remoto solo permite SensorFault tras recuperacion estable.
+    bool sensorRestartReady(uint32_t now) const
+    {
+        return phase == Phase::SensorFault && fresh(now) && actual < cfg::HIGH_LIMIT - 2 &&
+               sensorStableReadings >= cfg::SENSOR_RECOVERY_READINGS &&
+               now - sensorStableSince >= cfg::SENSOR_RECOVERY_MS;
+    }
+
+    // Retomar un ciclo interrumpido; no es un nuevo Start y no reinicia pasos ni contador.
+    bool resumeSensorCycle(uint32_t now)
+    {
+        if (!sensorRestartReady(now) || !active(suspendedPhase))
+            return false;
+        const Phase previous = suspendedPhase;
+        lastTick = now;
+        recovering = false;
+        demand = actual < temp;
+        output(false, now);
+        change(previous, now);
+        tick(now);  // dt=0: no contar espera, fallo ni arranque.
         return true;
     }
 

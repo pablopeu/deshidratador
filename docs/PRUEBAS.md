@@ -374,3 +374,550 @@ monitor serie ni prueba fisica.
 Se conservan NVS, biblioteca, registros, control, protecciones, GPIO y credenciales.
 Siguen pendientes las comprobaciones fisicas de la seccion 1.6.0; la carga desde el
 otro equipo debera usar ahora el tag v1.6.1 completo y Secrets.h privado vigente.
+
+## Version 1.7.0 — 2026-11-30 — Telegram y nombres de programas
+
+Etapa aislada en `feature/programas-telegram`, desde main 1.6.1, por orden del
+usuario. Main conserva 1.6.1. El ESP32 no esta conectado a este Debian: no hubo
+carga, reset, monitor serie ni mensajes de prueba al bot real.
+
+- [x] Antes de modificar: 76 grupos C++ y 17 pruebas JavaScript de 1.6.1 aprobados.
+- [x] `make test`: once ejecutables y **85 grupos PASS**. La nueva suite comprueba
+      asistentes/atajos, guardado explicito, seleccion sin inicio, cancelacion y
+      timeout 5 min, rollover, orden Detener prioritaria y nombre Iniciar sin arranque.
+- [x] Nombres ASCII 0-8, tildes/eñes, UTF-8 incompleto, simbolos y controles, NUL y
+      relleno invalidos; guardas de buffer intactas. Secuencias de 20 pasos aceptadas
+      y 21 rechazadas, sin modificar parcialmente el borrador.
+- [x] Validacion comun de encoder/Telegram: revision obsoleta rechazada, letras en uso
+      y programa seleccionado protegidos, edicion activa conserva pasos congelados,
+      nombre conservado al editar secuencia local y lista positiva remota explicita.
+- [x] Migracion library-v1 (940 bytes) a library-v2 (1020), misma revision/letras/pasos
+      y nombres vacios; guardado/relectura, idempotencia y prioridad por existencia.
+      Corrupcion, escritura parcial/fallida y falsa confirmacion no habilitan fallback.
+      Un fallo no expone la candidata parcialmente decodificada al LCD/red.
+      run-v2 sigue en 320 bytes y conserva sus pruebas anteriores.
+- [x] LCD nativo: nombre de ocho letras y veinte pasos en lista, entrada, revision y
+      ejecucion; todas las longitudes 0-8 con 0/1/20 pasos entran en ancho 19/20.
+      Se conserva el nombre y se abrevia pasos a p. solo cuando hace falta.
+- [x] AddressSanitizer y UndefinedBehaviorSanitizer en test_telegram_programs y
+      test_program_display, sin hallazgos.
+- [x] JSON de los ocho teclados del asistente validado; cada uno entra en su buffer
+      y conserva Detener. Mensajes y payloads acotados; espera de red solo en su tarea.
+- [x] `node --test tests/mockup.test.cjs tests/help-editor.test.cjs`: **18 pruebas**.
+      Compatibilidad con memorias de navegador anteriores sin nombres, normalizacion,
+      persistencia y pantallas de veinte columnas.
+- [x] Chrome aislado: panel de nombre, vista previa de saneado, botones, nombre completo
+      en lista/entrada con veinte pasos, recarga conserva nombre/secuencia, Enter en
+      entrada de texto no pulsa el encoder, movil 390 px sin desborde y editor de
+      ayudas operativo, sin errores JavaScript. No se modifica el navegador del usuario.
+- [x] `make build`, toolchain/FQBN/particiones del lock: aplicacion OTA
+      **1297824 / 1966080 bytes (66,01%)**; RAM estatica **60880 bytes**, quedan
+      **266800 bytes** antes de asignaciones dinamicas. Ambos slots OTA verificados.
+      Version.h, encabezado del INO y version del mockup sincronizados a 1.7.0.
+- [x] `make secrets`: archivos, indice y valores de claves locales conocidos, mas
+      historial completo con gitleaks; sin hallazgos antes de publicar.
+- [x] Buffers grandes de red fuera del stack. El objeto compilado fija 2144 bytes
+      de marco para la tarea de red (entry 0x860), con stack reservado de 12288.
+      Esto no mide el maximo anidado de TLS ni reemplaza su comprobacion fisica.
+
+Pendiente en el equipo, bajo orden de carga/prueba:
+
+- [ ] Cargar v1.7.0 completo con Secrets.h vigente, conservando NVS y fase/contador.
+- [ ] Telegram real: asistentes, teclados, confirmaciones, nombres de ocho letras,
+      rechazos de chat/fecha y reconexion; confirmar entrega de respuestas.
+- [ ] Migracion NVS real, corte/reset autorizado y recuperacion de la biblioteca
+      y ciclo activo; sin borrar v1 ni credenciales.
+- [ ] Edicion simultanea por encoder/bot y edicion durante ciclo; bloqueo de inicio
+      ante OTA y conservacion de los pasos congelados.
+- [ ] LCD/encoder fisicos: nombre completo, abreviatura y cuatro filas sin desborde.
+- [ ] Heap/stack maximos durante TLS, watchdog y latencia NVS, junto a las pruebas
+      termicas y de rele pendientes anteriores.
+
+Firmware <=1.6.1 desconoce library-v2; una degradacion requiere preparar datos
+compatibles explicitamente. Las pruebas de PC no autorizan una carga ni sustituyen
+las comprobaciones fisicas pendientes.
+
+## Version 1.7.1 — 2026-12-01 — Principal clara y selector PRG
+
+Se mantiene aislada en `feature/programas-telegram`; main conserva 1.6.1.
+Se adopta por orden del usuario la principal de dos columnas y PRG en lugar
+de MAN. El ESP32 no esta conectado a este Debian: verificaciones de PC.
+
+- [x] Antes de modificar: `make test` completo y 18 pruebas JavaScript de 1.7.0.
+- [x] `make test`: once ejecutables C++ aprobados, incluidas migracion,
+      corrupcion/prioridades, control termico, autorizacion Telegram y carreras OTA.
+- [x] UI nativa: edicion Obj/Dur en columnas 16–17 sin cambiar limites ni contador,
+      LCD diferencial, WiFi/CGRAM, RTC, Pas/Res/Fin y fallas completas conservados.
+- [x] PRG enumera solo programas guardados, incluye posiciones no consecutivas,
+      nombre de ocho caracteres y total de 1980 h; revision con titulo/total/pasos.
+      Elegir deja Idle sin arrancar; INICIO explicito cambia PRG a Pxx en marcha.
+- [x] Revisión/Volver y timeout de 20 s no seleccionan ni escriben. El foco vuelve
+      a PRG y al reabrir se enfoca el seleccionado. Volver a manual recupera ajustes.
+      Durante marcha solo se ofrece Ejecucion/Biblioteca/Volver en el acceso directo.
+- [x] Revision de biblioteca capturada al revisar y conservada en SelectProgram;
+      rechazo Changed muestra Revisar programa. La validacion de control no cambia.
+- [x] Creacion A/B/C y A-B-A-C, insercion/quita sin guardar, rechazo de guardado,
+      borrado con revision actual, veinte pasos y lectura -55 C sin truncar el objetivo.
+- [x] AddressSanitizer y UndefinedBehaviorSanitizer sobre test_program_display,
+      sin hallazgos.
+- [x] `node --test tests/mockup.test.cjs tests/help-editor.test.cjs`: 21 pruebas.
+- [x] Chrome headless contra URL LAN: crear A/B/C y A-B-A-C con controles visibles,
+      nombrar FRUTAS, elegir desde PRG, revision/cancelacion sin escritura,
+      seleccion Idle, inicio P01, Ejecucion y lectura de la ayuda actualizada.
+      Vista movil 390 px sin desborde y sin errores JavaScript.
+- [x] HelpText.h y ayuda predeterminada del mockup: filas identicas, ASCII y ancho
+      maximo 20. Los borradores de ayuda del navegador siguen teniendo prioridad.
+- [x] `make build` con toolchain/FQBN del lock y dos slots de 1966080 bytes:
+      aplicacion OTA **1298672 / 1966080 bytes (66,05%)**;
+      RAM estatica **60888 bytes**, quedan **266792 bytes** antes de asignaciones
+      dinamicas. Version.h, encabezado del INO y mockup sincronizados a 1.7.1.
+- [x] `make secrets`: archivos/indice, valores de claves locales conocidos e
+      historial completo con gitleaks, sin hallazgos antes de publicar.
+
+Mockup de revision servido en `http://192.168.68.117:8136/`, exclusivamente la
+carpeta mockup. HTTP 200 verificado; rutas privadas fuera de esa carpeta no se
+sirven. La ayuda se lee desde PRG > Biblioteca > Ayuda Programas o en la pestana
+Editor de ayudas > Ayuda Programas · PRG. No se modifican esquemas NVS ni control.
+
+Pendiente en el equipo, bajo orden de carga/prueba:
+
+- [ ] Cargar 1.7.1 conservando memoria y fase/contador.
+- [ ] Comprobar LCD/encoder fisicos: legibilidad de columnas, selector con varios
+      programas, revision desplazable, PRG/Pxx, regreso a manual y timeouts.
+- [ ] Repetir las comprobaciones fisicas de control, NVS, red, Telegram y OTA que
+      siguen pendientes en las versiones anteriores.
+
+## Version 1.7.2 — 2026-12-02 — Temperatura grande por inactividad
+
+Etapa aislada en `feature/programas-telegram`; main conserva 1.6.1. El usuario
+solicita lectura real con dos filas de altura tras 30 s sin actividad del encoder,
+y regreso a la principal actual con cualquier giro o pulsacion.
+
+- [x] Antes de modificar: once ejecutables C++ y 21 pruebas JavaScript de 1.7.1.
+- [x] `make test`: trece ejecutables aprobados, incluidos control, recuperacion,
+      migracion/corrupcion NVS, autorizacion Telegram y carreras OTA anteriores.
+- [x] LargeTemperature.h puro: todos los digitos, decimal y signo, limites -55/125 C,
+      NaN/infinito rechazados sin escrituras, filas inferiores y terminadores intactos.
+      Ningun segmento usa NUL ni CGRAM 1. Seis patrones 2–7 y WiFi 1 creados una vez.
+- [x] UI nativa: 29999 ms no activa; 30000 ms activa respetando refresco. Temperatura
+      actual cambia diferencialmente; contador/ajustes no cambian por esta vista.
+      Primer evento completo de giro/pulsacion solo vuelve con foco conservado;
+      el segundo puede editar o abrir confirmacion de parada. Ningun despertar
+      emite comandos. La resta unsigned soporta rollover de millis.
+- [x] Nuevo ciclo dispone de 30 s completos; los menus conservan su timeout y
+      foco. No se tapa un borrador ni una respuesta pendiente. Stop/Done y todas
+      las fallas recuperan principal; lectura invalida y OTA tienen prioridad.
+- [x] Combinado: paso 20/20, BAJA durante enfriamiento pasivo, objetivo/horas,
+      Pas/Res/Fin, RTC invalido y WiFi conectado/desconectado/AP. Fin conserva
+      la restriccion de Running del ultimo paso y RTC valido.
+- [x] AddressSanitizer y UndefinedBehaviorSanitizer en test_reading_display,
+      sin hallazgos.
+- [x] `node --test tests/mockup.test.cjs tests/help-editor.test.cjs tests/reading-view.test.cjs`:
+      26 pruebas aprobadas. Patrones y tabla de digitos del mockup y C++ identicos.
+- [x] Chrome headless, URL LAN: avance de reloj del navegador comprueba entrada
+      automatica a 30 s; botones de giro/pulsacion despiertan sin accion. Cuatro
+      casos de galeria con 80 celdas, vista movil 390 px sin desborde. Simulador
+      completo: elegir/iniciar P01, entrar a lectura, despertar sin parar/abrir menu,
+      sobretemperatura simulada recupera principal y salida simulada OFF.
+      Sin errores JavaScript y sin modificar memoria del navegador del usuario.
+- [x] `make build`, toolchain y dos slots de 1966080 bytes del lock: aplicacion OTA
+      **1299856 / 1966080 bytes (66,11%)**; RAM estatica **60888 bytes**, quedan
+      **266792 bytes** antes de asignaciones dinamicas. Version runtime, encabezado
+      y mockup sincronizados a 1.7.2.
+- [x] `make secrets`: archivos/indice, claves locales conocidas e historial completo
+      con gitleaks sin hallazgos antes de publicar.
+
+Galeria servida en `http://192.168.68.117:8136/lectura.html`; simulador completo
+en la raiz del mismo servidor, exclusivamente carpeta mockup. HTTP 200 comprobado.
+Mockups SVG en docs/imagenes/lectura-manual.svg, lectura-programa.svg y
+lectura-bajada.svg. Son segmentos dibujables por el LCD, no fotografias ni pruebas
+fisicas. El texto y formato de las ayudas se mantienen como en 1.7.1.
+
+Pendiente en el equipo, bajo orden explicita:
+
+- [ ] Cargar 1.7.2 preservando registros, ajustes y fase/contador.
+- [ ] Confirmar legibilidad real de los segmentos, decimal/signo y salto entre
+      filas, junto al icono WiFi; comprobar el despertar con el encoder fisico.
+- [ ] Repetir las pruebas fisicas de control, NVS, Telegram, red y OTA pendientes.
+
+## Version 1.7.3 — 2026-12-02 — Unidad C grande
+
+Por pedido del usuario, la C de la vista de lectura ocupa dos filas y el mismo
+ancho de tres columnas que un digito. Se retiran circulo de grados y C pequena.
+El decimal se aproxima a sus digitos para centrar el conjunto y conservar el
+rango completo dentro de veinte columnas. Etapa aislada en feature/programas-telegram.
+
+- [x] Antes de modificar: trece ejecutables C++ y 26 pruebas JavaScript de 1.7.2.
+- [x] `make test` completo: trece ejecutables aprobados; `node --test
+      tests/mockup.test.cjs tests/help-editor.test.cjs tests/reading-view.test.cjs`:
+      26 pruebas aprobadas. La C coincide en ambas filas, sin caracter C normal
+      ni patron de grados; -55.0 y 125.0 entran sin truncar y filas inferiores intactas.
+- [x] Cinco patrones CGRAM 2–6; la C reutiliza tres de ellos. WiFi sigue en 1,
+      solo inicializado una vez; no se carga CGRAM 7. Tabla C y segmentos iguales
+      en mockup y firmware.
+- [x] AddressSanitizer/UndefinedBehaviorSanitizer en test_large_temperature,
+      sin hallazgos.
+- [x] Chrome headless contra la galeria LAN: C de dos filas y ausencia de circulo
+      y C pequena; despertar conserva principal. Los cuatro ejemplos entran a
+      320 px sin desborde ni errores JavaScript. Mockups SVG actualizados.
+- [x] `make build` con lock/particiones: aplicacion OTA
+      **1299888 / 1966080 bytes (66,12%)**; RAM estatica **60888 bytes**, quedan
+      **266792 bytes** antes de asignaciones dinamicas. Versiones sincronizadas a 1.7.3.
+- [x] `make secrets`: archivos/indice, claves locales conocidas e historial completo
+      con gitleaks sin hallazgos antes de publicar.
+
+Galeria levantada en `http://192.168.68.117:8136/lectura.html`. No cambia el texto
+de ayuda, control, contador, timeout/despertar ni NVS. Pruebas de PC, sin carga
+al ESP32. Pendiente, bajo orden explicita: legibilidad del conjunto y C en LCD fisico.
+
+## Version 1.7.4 — 2026-12-02 — c minuscula de segmentos
+
+La unidad de lectura pasa a c minuscula: barra superior a altura de x, mas baja
+que la de los digitos, y base alineada. Reutiliza los mismos cinco patrones y
+conserva espacio, centrado, decimal, WiFi y datos inferiores.
+
+- [x] Baseline 1.7.3: trece ejecutables C++ y 26 pruebas JavaScript aprobados.
+- [x] `make test` completo y las 26 pruebas JavaScript aprobados. El dibujo de c
+      minuscula se verifica expresamente en C++/JavaScript y coincide entre ambos.
+- [x] Chrome headless, galeria LAN: forma minuscula comprobada en ambas filas,
+      despertar normal y cuatro casos a 320 px sin desborde ni errores JavaScript.
+- [x] `make build`: aplicacion OTA **1299888 / 1966080 bytes (66,12%)**;
+      RAM estatica **60888 bytes**, quedan **266792 bytes** antes de asignaciones
+      dinamicas. Toolchain, dos slots y versiones 1.7.4 verificados.
+- [x] `make secrets` e historial completo con gitleaks sin hallazgos antes de publicar.
+
+Galeria y tres SVG actualizados. Se mantiene feature/programas-telegram, sin
+fusion a main. Sin cambios de control, NVS, ayuda ni comportamiento de la vista.
+Pruebas de PC; sin carga al ESP32. Legibilidad fisica pendiente bajo orden explicita.
+
+## Version 1.7.5 — 2026-12-02 — Reiniciar desde Telegram tras fallo de sensor
+
+Esta version interpreto incorrectamente reiniciar como comenzar un ciclo nuevo.
+El usuario corrigio esa interpretacion: ver 1.7.6 abajo. En 1.7.5 /reiniciar reconoce
+SensorFault recuperado estable y comienza de cero, sin retomar contador ni paso.
+Mantiene el enclavamiento inmediato; la propuesta de filtrar fallos durante 5 s
+no se implementa en esta entrega. Etapa aislada en feature/programas-telegram.
+
+- [x] Baseline 1.7.4: trece ejecutables C++ y 26 pruebas JavaScript aprobados.
+- [x] `make test`: catorce ejecutables C++ aprobados; las 26 pruebas JavaScript
+      anteriores siguen pasando. Se mantienen migracion/corrupcion/prioridad,
+      control termico, recuperacion, UI y carreras de reserva OTA anteriores.
+- [x] Sensor monitoreado mientras esta enclavado: tres conversiones validas <83 C,
+      separadas al menos 800 ms y durante 2 s, confirman recuperacion. Invalida,
+      vencida o >=83 C reinician la confirmacion. Conversiones rapidas duplicadas
+      no habilitan reinicio. Rollover probado. Tras reboot se requieren muestras nuevas.
+- [x] Aviso de recuperacion una vez por enclavamiento/arranque, sin auto-start,
+      sin repetir por tick ni por cada buena lectura. Perdida/recuperacion posterior
+      dentro del mismo enclavamiento no genera tormenta de avisos.
+- [x] Reinicio manual/programado: conserva ajustes y pasos, contador cero e indice
+      cero; escribe/relee Idle y luego nuevo activo bajo reserva OTA, antes de ON.
+      Se conserva el bloqueo OFF->ON de 10 s y el rechazo de ordenes repetidas.
+- [x] Ambas escrituras verificadas: fallo, parcial, falsa confirmacion con dato
+      anterior y lectura corrupta mantienen OFF con StorageFault. Biblioteca
+      modificada, NVS/watchdog no sanos y OTA rechazan antes de reconocer la falla.
+- [x] >=85 C promueve SensorFault a Overheat, que sigue exigiendo RESET local.
+      Ninguna otra fase/falla admite /reiniciar. Acknowledge y portal siguen fuera
+      de la lista positiva remota; solo se agrega RestartSensorCycle.
+- [x] Parser exacto /reiniciar o Reiniciar ciclo; se conserva autorizacion por
+      chat/remitente int64_t, fecha valida/ventana de 90 s y vencimiento en cola.
+      Texto suelto no se ejecuta dentro de un borrador; /reiniciar explicito si.
+- [x] AddressSanitizer y UndefinedBehaviorSanitizer en test_sensor_restart,
+      sin hallazgos.
+- [x] `make build`: aplicacion OTA **1301312 / 1966080 bytes (66,19%)**;
+      RAM estatica **60888 bytes**, quedan **266792 bytes** antes de asignaciones
+      dinamicas. Toolchain, dos slots y versiones 1.7.5 verificados.
+- [x] Aviso de 93 bytes cabe en Notice de 100. Enum/layout de fases, run-v2 y
+      biblioteca no cambian. Logs de reinicio y recuperacion no dependen de verbose.
+- [x] `make secrets`: archivos/indice, claves locales e historial completo con
+      gitleaks sin hallazgos antes de publicar.
+
+Sin carga al ESP32 ni mensajes de prueba al bot real. El mockup no reproduce
+el nuevo protocolo remoto ni la doble transaccion NVS: se verifican en C++.
+Como en las versiones anteriores, si falla guardar un enclavamiento no se puede
+garantizar conservarlo tras otro reset; no se promete recuperacion de esa falla.
+
+Pendiente bajo orden explicita:
+
+- [ ] Sensor fisico desconectado/recuperado, latencia y aviso Telegram real.
+- [ ] /reiniciar real con usuario autorizado, rechazo de mensajes viejos/ajenos,
+      nueva falla antes de procesar y confirmacion de envio de respuestas.
+- [ ] Reinicio manual/programado en equipo, corte en cada escritura verificada,
+      interaccion con OTA y comprobaciones fisicas anteriores.
+
+## Version 1.7.6 — 2026-12-02 — Reanudar conserva el trabajo cumplido
+
+Corrige la interpretacion de 1.7.5: el usuario pide continuar el ciclo interrumpido,
+no comenzar uno nuevo. /reanudar y el alias /reiniciar conservan fase, contador,
+indice, serial y pasos congelados; siete horas de ocho dejan una pendiente.
+No se suma falla/apagon/arranque. /iniciar sigue siendo un ciclo nuevo; RESET local
+sigue reconociendo y dejando Idle. Enclavamiento inmediato sin filtro de 5 s.
+
+- [x] Baseline 1.7.5: catorce ejecutables C++ y 26 pruebas JavaScript aprobados.
+- [x] `make test`: quince ejecutables C++; `node --test tests/*.test.cjs`:
+      26 pruebas aprobadas. Control termico, UI, prioridad/corrupcion de registros,
+      autorizacion Telegram y exclusion OTA conservan las verificaciones anteriores.
+- [x] Reanudacion manual/programada: contador de siete horas sobre ocho, mismo
+      paso y copia congelada incluso tras editar biblioteca. Preheat conserva
+      espera y direccion de subida/bajada; Running no vuelve a esperar objetivo.
+      Primera evaluacion dt=0, siguiente segundo suma solo ese segundo. Acortar
+      duracion por debajo del contador termina sin comenzar un ciclo nuevo.
+- [x] Tres lecturas frescas <83 C durante >=2 s, aviso unico sin auto-start,
+      lecturas invalidas/stale, rollover, >=85 C y fallas ajenas siguen protegidas.
+      Reinicio del ESP32 exige muestras nuevas. Orden repetida no borra contador.
+- [x] Reserva OTA y NVS/watchdog antes de reanudar; una escritura/relectura del
+      ciclo retomado antes de permitir GPIO. Fallo, escritura parcial, confirmacion
+      falsa con bytes anteriores y lectura corrupta dejan StorageFault/OFF.
+- [x] Contenedor `horno/run-v2` formato 3, misma clave/magic y 320 bytes. Record
+      de 28 bytes y enum intactos. Palabra antes reservada guarda origen suspendido
+      (0 ninguno, 1 Preheat, 2 Running). Se restaura SensorFault y su ciclo tras
+      reinicio normal; watchdog/panic con ciclo suspendido bloquea SystemFault.
+- [x] Migracion formato 2 -> 3 verificada, idempotente y conservando fases,
+      ajustes, contador y pasos congelados. Fallos/interrupciones de migracion,
+      corrupcion byte a byte, longitud invalida y metadatos incompatibles bloquean;
+      no rescatan `cycle` historico. Fallas antiguas sin origen no se adivinan.
+- [x] AddressSanitizer/UndefinedBehaviorSanitizer en test_sensor_restart y
+      test_sensor_resume_storage, sin hallazgos.
+- [x] `make build`: aplicacion OTA **1301712 / 1966080 bytes (66,21%)**;
+      RAM estatica **60904 bytes**, quedan **266776 bytes** antes de asignaciones
+      dinamicas. Toolchain, dos slots y version 1.7.6 verificados.
+- [x] README, ayuda Telegram, documentacion tecnica y version visible del mockup
+      actualizados. El mockup no emula el transporte Telegram ni la migracion NVS.
+
+Compatibilidad: firmware <=1.7.5 rechaza el contenedor formato 3. No degradar sin
+preparar datos compatibles. No se recupera un contador ya borrado al comenzar de
+cero en 1.7.5. Las fallas antiguas no contienen la fase interrumpida: no admiten
+reanudacion por suposicion. Activos anteriores se migran completos.
+
+Sin carga fisica ni mensajes al bot real. Pendiente bajo orden explicita:
+
+- [ ] Sensor fisico y entrega real del aviso de recuperacion por Telegram.
+- [ ] /reanudar real, reinicio/corte durante la falla y verificacion de la hora
+      restante en LCD/Telegram, tanto en manual como en un paso combinado.
+- [ ] Interrupcion fisica de escritura, OTA y pruebas de hardware anteriores.
+
+- [x] `make secrets`: archivos, indice y gitleaks sobre historial completo sin
+      hallazgos antes de publicar. Mockup LAN responde HTTP en :8136.
+
+## Version 1.7.7 — 2026-12-02 — Ayuda Telegram para RESET SENSOR
+
+Tras el reporte Sin ciclo a retomar, el usuario solicita actualizar la ayuda.
+Se aclara el comportamiento entregado; no se modifica control, persistencia,
+protecciones ni acciones remotas. La causa del registro particular del usuario
+no se puede confirmar sin conocer si la falla existia al actualizar o nacio
+estando parado/activo. La ventana de recuperacion automatica sigue pendiente.
+
+- [x] Baseline 1.7.6: quince ejecutables C++ y 26 pruebas JavaScript aprobados.
+- [x] `make test`: quince ejecutables aprobados. `node --test tests/*.test.cjs`:
+      26 pruebas aprobadas. Se reproducen verificaciones existentes de control,
+      recuperacion/migracion, autorizacion Telegram, LCD y exclusion OTA.
+- [x] Revision de flujo de Ayuda, /ayuda y /help: autorizacion/frescura previas,
+      respuesta directa sin consulta a control, sin consumir/modificar borradores
+      ni cambiar el teclado del asistente.
+      Texto compartido con la respuesta de comandos desconocidos fuera del asistente.
+      Limite de 4096 bytes comprobado en compilacion.
+- [x] Ayuda distingue inicio nuevo, reanudacion con tiempo/paso, falta de fase
+      guardada y RESET local. No deduce ciclo activo de 00:00, no inventa /reset
+      remoto ni promete recuperacion automatica. La respuesta de estado sin ciclo
+      indica RESET local confirmado, despues /iniciar como ciclo nuevo y Ayuda.
+- [x] `make build`: aplicacion OTA **1302976 / 1966080 bytes (66,27%)**;
+      RAM estatica **60904 bytes**, quedan **266776 bytes** antes de asignaciones
+      dinamicas. Toolchain, dos slots y version 1.7.7 verificados.
+- [x] README y documentacion Telegram actualizados; mockup conserva sus
+      simulaciones, con version visible sincronizada. La ayuda del bot no se
+      emula en el mockup. Ayuda LCD sin cambios.
+
+Sin carga al ESP32 ni mensajes de prueba al bot real.
+
+- [ ] Verificar Ayuda, /ayuda y /help con el bot real, tambien durante un borrador.
+- [ ] Confirmar origen del estado reportado, pruebas fisicas y de Telegram previas.
+- [x] `make secrets`: archivos, indice e historial completo con gitleaks sin
+      hallazgos antes de publicar. Mockup LAN responde en :8136.
+
+## Version 1.7.8 — 2026-12-02 — Recuperacion automatica y RESET remoto de sensor
+
+Por orden del usuario se completa la recuperacion automatica breve y la
+reactivacion remota cuando falta un ciclo identificado. Las pruebas fisicas
+quedan para despues; se implementa, prueba en PC y compila sin cargar el ESP32.
+
+- [x] Baseline 1.7.7: quince ejecutables C++ y 26 pruebas JavaScript aprobados.
+- [x] `make test`: dieciseis ejecutables C++ aprobados. Se mantienen pruebas de
+      control termico, migraciones/corrupcion/prioridad, UI, Telegram y carreras OTA.
+- [x] `node --test tests/*.test.cjs`: 26 pruebas aprobadas. Version visible del
+      mockup sincronizada; no se afirma que emule el protocolo nuevo del sensor.
+- [x] Falla invalida/stale: OFF y persistencia inmediata de SensorFault con origen,
+      contador y paso. Ultima lectura buena solo habilita la ventana de observacion,
+      nunca el GPIO. Requiere ciclo activo, lectura previa <83 C y antiguedad <=5 s.
+- [x] Ventana fija de 5 s desde el primer fallo. Tres conversiones frescas <83 C,
+      separadas >=800 ms y durante >=2 s, deben confirmarse antes del vencimiento.
+      Pruebas a 4999, 5000 y 5001 ms; lecturas intermitentes no extienden el plazo.
+      Rollover de millis probado; muestra anterior vieja/ausente/83 C no autoriza auto.
+- [x] Recuperacion automatica conserva siete horas de ocho, paso/serial y copia
+      congelada. No suma espera; siguiente segundo agrega solo ese segundo. Preheat
+      conserva direccion de subida/bajada; Running no vuelve a esperar objetivo.
+      Reserva OTA y guarda/relee el activo antes de GPIO; conserva OFF->ON de 10 s.
+- [x] Falla prolongada/restaurada: no se reanuda sola, mantiene lectura y avisa una
+      vez al recuperar estabilidad. Registro guardado se decodifica/restaura sin
+      reabrir observacion RAM, conservando fase suspendida/contador/indice.
+- [x] /reset_sensor exacto entra en lista positiva remota; requiere SensorFault
+      fresco y estable, NVS/watchdog y reserva OTA. Guarda/relee Idle, no inicia
+      ni borra contador; descarta origen. Posterior Start manual/programado vuelve
+      a cero y primer paso. Funciona sin origen; /reanudar sigue rechazando sin
+      inventar estado. Acknowledge general y portal permanecen fuera de la lista.
+- [x] /detener cancela tambien fase suspendida y autoobservacion; conserva falla
+      y OFF hasta reconocer. Una recuperacion posterior no inicia ese ciclo cancelado.
+- [x] OTA, hardware no sano, invalida/stale/83 C, >=85 C y otras fases/fallas no
+      habilitan acciones automaticas/remotas indebidas. >=85 C promueve Overheat;
+      el reconocimiento de sobretemperatura sigue siendo local.
+- [x] Guardados de auto-reanudacion y RESET remoto: fallo, parcial, falsa confirmacion
+      con dato anterior y relectura corrupta terminan StorageFault/OFF. Se conservan
+      pruebas previas de migracion e interrupciones; formato run-v2 3/320 bytes,
+      Record v1, enum y biblioteca no cambian.
+- [x] LCD nativo: REVISANDO/ESPERE durante observacion, lectura ERR sin inventar
+      temperatura, sin confirmacion de RESET hasta que requiera intervencion. Luego
+      RESET SENSOR y confirmacion local original. No afecta contador ni reloj.
+- [x] Revision de mensajes: se omite aviso de RESET transitorio durante observacion;
+      se informa recuperacion automatica o fallo vencido. /estado y Ayuda distinguen
+      observacion, sensor recuperado y ausencia de ciclo; /reset_sensor deja PARADO,
+      /iniciar nuevo requiere seleccion vigente. Autorizacion/frescura se conservan.
+- [x] AddressSanitizer/UndefinedBehaviorSanitizer en test_sensor_auto y
+      test_sensor_restart, sin hallazgos.
+- [x] `make build`: aplicacion OTA **1304912 / 1966080 bytes (66,37%)**;
+      RAM estatica **60920 bytes**, quedan **266760 bytes** antes de asignaciones
+      dinamicas. Toolchain, dos slots y version 1.7.8 verificados.
+- [x] README, reglas y documentacion Telegram actualizados. Ayuda del bot accesible
+      por Ayuda, /ayuda y /help, sin modificar borrador/teclado. Ayuda LCD sin cambios.
+
+- [x] `make secrets`: archivos, indice e historial completo con gitleaks sin
+      hallazgos antes de publicar. Mockup LAN responde HTTP en :8136.
+
+No se cargaron firmwares ni se enviaron mensajes al bot real. El mockup sigue
+sirviendo en LAN y conserva su simulacion anterior de fallas; REVISANDO/ESPERE se
+verifican con Display.cpp nativo, no con una supuesta prueba fisica del navegador.
+
+Pendiente fisico, a pedido del usuario:
+
+- [ ] Falla breve real del DS18B20, recuperacion dentro de ventana, LCD y conservacion
+      de contador/paso; comprobar OFF inmediato y lockout antes del nuevo ON.
+- [ ] Falla prolongada, aviso real de recuperacion y /reanudar autorizado en Telegram,
+      sin comenzar desde cero; repetir en precalentamiento y paso combinado.
+- [ ] Caso Sin ciclo a retomar: /reset_sensor deja PARADO y posterior /iniciar inicia
+      nuevo; rechazo de usuarios/mensajes viejos y sensor que vuelve a fallar.
+- [ ] Reinicio/corte durante la falla, exclusion OTA real y verificaciones fisicas
+      anteriores de LCD, entradas, guardado y protecciones.
+
+## Mapa documental HTML — 2026-12-02 — Firmware de referencia 1.7.8
+
+Se agrega mockup/flujo.html al servidor LAN existente, con enlace desde la portada.
+Documenta el firmware actual; no modifica control, configuracion ni version del ESP32.
+
+- [x] Nueve diagramas y 106 nodos: estados, arranque/migracion, ciclo/regulacion,
+      sensor automatico, sensor por operador, CFG/LCD, biblioteca, red/OTA y bloqueos.
+- [x] Condiciones contrastadas con Oven.h, Horno.ino, SensorRestart.h, almacenamientos,
+      Display.cpp y contratos de Telegram/OTA. Tabla de los ocho estados persistidos.
+      Diferencia bloqueos sin RESET de usuario de hardware necesariamente irreparable.
+- [x] Chromium headless real: nueve temas, seleccion de todos los nodos y panel de
+      detalles, enlaces entre temas, fragmento a nodo, navegacion por teclado,
+      zoom/ajuste, descarga y apertura independiente de SVG con estilos incluidos.
+      Sin errores JavaScript; recursos estaticos locales, sin CDN ni conexion al ESP32.
+- [x] Vista 1660 px y movil 390 px, temas claro/oscuro. Capturas revisadas; sin desborde
+      de pagina movil. Recorrido desplazable; control geometrico sin flechas que
+      atraviesen nodos ajenos ni rotulos de conectores superpuestos sobre nodos.
+- [x] `node --check mockup/flujo.js` y las 26 pruebas JavaScript existentes aprobados.
+      HTTP LAN responde en :8136. No corresponde nueva compilacion/tag de firmware.
+- [x] `make secrets`: archivos, indice e historial completo con gitleaks sin hallazgos
+      antes de publicar los cambios de documentacion.
+
+Las pruebas fisicas del firmware 1.7.8 siguen pendientes, como solicito el usuario.
+El mapa no representa una ejecucion ni una lectura del dispositivo.
+
+## GitHub Pages — 2026-12-02 — Documentacion y LCD publicos
+
+Por orden del usuario se publica tambien el mockup LCD existente, con enlaces de
+consulta entre diagramas, simulador y temperatura grande. Sin cambios de firmware.
+
+- [x] Exportacion local con lista explicita de recursos, .nojekyll y rutas bajo
+      /deshidratador/. Portada: diagrama; simulador y editor en /simulador/;
+      lectura grande en /simulador/lectura.html. El acceso LAN sigue independiente.
+- [x] Preview Chromium con prefijo realista: nueve temas, LCD de 80 celdas, encoder,
+      inicio simulado, cruce al objetivo, editor de ayudas, lectura grande y enlaces
+      de ida/vuelta. Sin recursos faltantes ni errores JavaScript. 26 pruebas JS pasan.
+- [x] Sitio PUBLICO HTTPS verificado con Chromium real: respuestas correctas, nueve
+      diagramas, LCD 80 celdas, inicio a Preheat y objetivo a Running simulados,
+      editor de ayudas, lectura grande y enlaces contextuales. Sin errores HTTP/JS.
+- [x] GitHub Pages built, gh-pages/(root), commit publico b2bb399; HTTPS obligatorio.
+      Campo homepage de About apunta a https://pablopeu.github.io/deshidratador/.
+      No workflows propios ni CI remoto de firmware; copia publica solo HTML/CSS/JS.
+- [x] `make secrets` sobre fuentes/indice e historial completo, incluida gh-pages,
+      sin hallazgos antes de publicar. main no se fusiona ni se modifica.
+
+Estas pruebas son de la web y simulaciones del navegador, no del ESP32, sensor,
+LCD real, rele ni Telegram. Las pruebas fisicas pendientes anteriores se mantienen.
+
+## Navegacion comun y enlace README — 2026-12-02
+
+- [x] Encabezado HORNO / MAPA DE FUNCIONAMIENTO / SIMULADOR en mapa, mockup y
+      galeria, con enlaces y pagina activa indicada; sustituye el acceso superior
+      Probar el simulador. Fuente CSS comun y rutas locales/publicas exportadas.
+- [x] Chromium escritorio 1440 px y movil 390 px: encabezados completos, sin
+      desborde horizontal. Preview con prefijo /deshidratador/ sin recursos ausentes.
+- [x] Comprobacion del reloj del navegador: Idle durante 31 s no entra en lectura
+      grande; ciclo iniciado, a 29,9 s conserva principal y a 30,1 s muestra grande.
+      Primera pulsacion solo despierta, conserva Preheat y no abre PARAR.
+      No cambia la condicion existente ni inicia automaticamente el mockup.
+- [x] Las 26 pruebas JavaScript existentes siguen pasando. Solo HTML/CSS y exportacion,
+      sin cambios de firmware. Enlace publico al principio de README en main y en
+      feature/programas-telegram; el cambio de main solo agrega ese enlace.
+
+## Runbook de entregas — 2026-12-02
+
+- [x] docs/RUNBOOK_ENTREGAS.md enlazado como obligatorio desde AGENTS.md y README,
+      tanto en main como en feature/programas-telegram, sin fusionar firmware.
+- [x] Define ayudas/README/mapa antes del tag, commit/push/release cuando corresponde,
+      exportacion y despliegue de Pages despues, validacion del commit built y
+      comprobacion de web real, README predeterminado y About → Website.
+- [x] Distingue ayuda compilada de ayuda instalada; carga/pruebas fisicas requieren
+      autorizacion y no forman parte automatica de publicar. Incluye cierre,
+      bloqueos y reversion normal del sitio, sin forzar historial ni mover tags.
+- [x] Sintaxis de ocho bloques Bash y las dos lecturas de version verificadas.
+      Sincronizacion exacta del bloque documentado en repositorio/worktree temporal:
+      conserva .git, elimina recurso obsoleto, copia exportacion y deja commit limpio.
+      Guardia de igualdad de firmware con tag comprobada, sin publicar una prueba.
+- [x] Cambios solo documentales. Sitio, firmware, ayudas y README de producto
+      revisados sin modificaciones de comportamiento; no corresponde nueva release.
+
+## Acceso GitHub en el encabezado — 2026-12-02
+
+- [x] GITHUB apunta al repositorio desde el mapa, simulador y galeria, tanto en LAN
+      como en la exportacion de Pages. Conserva las otras opciones del encabezado.
+- [x] Chromium: los tres headers, escritorio 1440 px y moviles 390/320 px;
+      encabezados sin desborde, enlace y texto correctos. El cuerpo del simulador
+      conserva un desborde previo a 320 px; no se modifica en este cambio de navegacion.
+      No cambia logica del mockup.
+- [x] Ayudas, version de firmware y enlace superior del README revisados sin cambios
+      necesarios. Runbook y README del mockup reflejan la nueva opcion de navegacion.
+      Solo web/documentacion: no corresponde tag/release ni carga del ESP32.
+
+## Integracion de ramas en main — 2026-12-02
+
+Por orden explicita del usuario se integra programas-telegram en main y se retiran
+las ramas de desarrollo antiguas despues de verificar su ascendencia y publicar
+main. programas-combinados ya estaba integrado desde 1.6.1. gh-pages se mantiene
+como rama de publicacion activa del sitio, sin fusionar sus archivos generados.
+
+- [x] Baseline de programas-telegram antes de fusionar: dieciseis ejecutables C++
+      y 26 pruebas JavaScript aprobados.
+- [x] Tras resolver la fusion: dieciseis ejecutables C++ y 26 pruebas JavaScript
+      aprobados. Los conflictos se limitaban a AGENTS.md y README.md; se conservan
+      el runbook, enlaces y documentacion actual, actualizando la fuente a main.
+- [x] `git diff v1.7.8 -- Horno` sin cambios: el firmware integrado es exactamente
+      el ya publicado en v1.7.8. No se crea otro tag/release ni se modifica el INO.
+- [x] `make build` real en main integrado: OTA **1304912 / 1966080 bytes (66,37%)**;
+      RAM estatica **60920 bytes**, quedan **266760 bytes**. Dos slots y toolchain
+      verificados, sin cargar ni reiniciar el ESP32.
+- [x] README, AGENTS, runbook, guias y exportacion actualizados a main como fuente;
+      enlaces activos dejan de depender de las ramas que se retiran. Las referencias
+      historicas y tags publicados se conservan.
+
+La limpieza exige que cada rama sea ancestro de main local y remoto; se usa borrado
+normal, sin force, manteniendo historia y tags. Las ayudas y la logica de firmware
+no cambian respecto a la release ya probada; las pruebas fisicas siguen pendientes.

@@ -10,6 +10,14 @@
         if(text) saved=JSON.parse(text);
     } catch { saved={schema:-1}; }
     const model=new Model(saved,state=>localStorage.setItem(storageKey,JSON.stringify(state)));
+    for(let id=0;id<10;id++) {
+        const option=document.createElement('option'); option.value=id; option.textContent=pname(id); $('name-program').append(option);
+    }
+    const namePreview=()=>$('name-preview').textContent=window.HornoMock.sanitizeProgramName($('program-name').value) || '(sin nombre)';
+    $('program-name').addEventListener('input',namePreview);
+    $('name-program').addEventListener('change',()=>{ $('program-name').value=model.state.names[Number($('name-program').value)]; namePreview(); });
+    $('program-name').value=model.state.names[0]; namePreview();
+    $('name-save').addEventListener('click',()=>{ model.setProgramName(Number($('name-program').value),$('program-name').value); render(); });
     let rotation=0, speed=1, lastMessage=-1;
     const lcd=$('lcd');
     const cells=Array.from({length:80},()=>{
@@ -50,6 +58,14 @@
     $('speed').addEventListener('change',event=>{ speed=Number(event.target.value); });
     $('pause-timeout').addEventListener('change',event=>{ model.pauseTimeout=event.target.checked; render(); });
     $('reboot').addEventListener('click',()=>{ if(model.persist()) location.reload(); });
+    $('reading-preview').addEventListener('click',()=>{
+        model.view();
+        if(active(model.state.run.phase) && model.page==='main' && !model.editing) {
+            model.readingSince=model.wall-30;
+            model.note('Inactividad simulada: el primer giro o pulsación solo vuelve a la principal.');
+        } else model.note('Iniciá un ciclo y volvé a la principal para probar la vista de lectura.');
+        render();
+    });
     $('example').addEventListener('click',()=>{
         if(window.confirm('¿Reemplazar la memoria de este mockup por el ejemplo A-B-A-C? Solo afecta este navegador.')) { model.loadExample(); render(); }
     });
@@ -58,7 +74,7 @@
     });
     let lastLibrary='', lastRun='';
     function renderLibrary() {
-        const serial=JSON.stringify([model.state.slots,model.state.programs]);
+        const serial=JSON.stringify([model.state.slots,model.state.programs,model.state.names]);
         if(serial===lastLibrary) return;
         lastLibrary=serial;
         $('slots').replaceChildren(...model.state.slots.map((slot,id)=>{
@@ -70,7 +86,7 @@
         const programs=model.state.programs.flatMap((p,id)=>{
             if(!p) return [];
             const row=document.createElement('div'); row.className='program-row';
-            const label=document.createElement('b'); label.textContent=pname(id);
+            const label=document.createElement('b'); label.textContent=pname(id)+(model.state.names[id]?' '+model.state.names[id]:'');
             const value=document.createElement('span'); value.textContent=`${p.map(i=>letters[i]).join('-')} · ${p.reduce((n,i)=>n+model.state.slots[i].hours,0)} h`;
             row.append(label,value); return [row];
         });
@@ -99,15 +115,15 @@
     function render() {
         const v=model.view();
         v.rows.join('').split('').forEach((char,index)=>{
-            cells[index].textContent=char;
+            window.HornoLargeTemperature.paint(cells[index],char);
             cells[index].className='cell';
             if(v.inverse[index]) cells[index].classList.add('inverse');
             if(v.cursor && index===v.cursor.row*20+v.cursor.col) cells[index].classList.add(v.cursor.blink?'blink':'underline');
         });
-        lcd.setAttribute('aria-label',v.rows.join('. '));
+        lcd.setAttribute('aria-label',v.reading?`Temperatura real ${model.actual.toFixed(1)} grados Celsius. ${v.rows.slice(2).join('. ')}`:v.rows.join('. '));
         $('context-title').textContent=v.title;
         $('context-help').textContent=v.description;
-        $('page-number').textContent=model.page==='main'?'PRINCIPAL':'MENÚ';
+        $('page-number').textContent=v.reading?'LECTURA':model.page==='main'?'PRINCIPAL':'MENÚ';
         $('timeout-label').textContent=model.pauseTimeout?'Timeout pausado':v.timeout?`Vuelve en ${v.remaining.toFixed(1)} s`:'Sin timeout';
         $('timeout-bar').style.width=`${v.timeout?100*v.remaining/v.timeout:0}%`;
         $('draft-state').textContent=model.slotDraft || model.programDraft?'Sin guardar':'';

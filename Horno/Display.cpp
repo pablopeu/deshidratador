@@ -1,6 +1,7 @@
 #include "Display.h"
 #include "Version.h"
 #include "HelpText.h"
+#include "LargeTemperature.h"
 #include <stdio.h>  // C/C++ standard library (no Arduino library to install)
 #include <string.h>  // C/C++ standard library (no Arduino library to install)
 
@@ -19,11 +20,11 @@ struct Field
 // Orden de navegacion: temperatura, horas, inicio/parada y CONFIG. Mantener este orden si
 // se cambia el layout.
 constexpr Field mainFields[] = {
-    {0, 6, 2},  // Temperatura objetivo
-    {1, 6, 2},  // Horas objetivo
+    {0, 16, 2},  // Temperatura objetivo
+    {1, 16, 2},  // Horas objetivo
     {2, 0, 8},  // Inicio / parar / reset
     {2, 8, 5},  // CFG
-    {2, 13, 5}  // MAN / P01
+    {2, 13, 5}  // PRG / P01 en marcha
 };
 constexpr Field wifiFields[] = {{3, 0, 11}, {3, 12, 8}};
 constexpr Field configFields[] = {{0, 0, 20}, {1, 0, 20}, {2, 0, 11}, {3, 0, 7}, {3, 12, 8}};
@@ -35,8 +36,8 @@ constexpr Field clockFields[] = {{2, 5, 2},  {2, 8, 2}, {1, 6, 2}, {1, 9, 2},
 constexpr Field confirmFields[] = {{2, 0, 4}, {2, 14, 4}};
 // Plantillas de 20 caracteres. Al mover un campo, actualizar tambien sus coordenadas de
 // renderizado.
-constexpr const char* mainTemplate[] = {"T.Set:00C Real:    C", "H.Set:00h Pas:00:00 ",
-                                        "[INICIO][CFG][MAN]  ", "Est:                "};
+constexpr const char* mainTemplate[] = {"Real     C  Obj 00C ", "Pas  00:00  Dur 00h ",
+                                        "[INICIO][CFG][PRG]  ", "                    "};
 // Limpiar el campo antes de escribir; recortar al borde de 20 columnas.
 void put(char* row, int pos, int width, const char* text)
 {
@@ -72,6 +73,8 @@ int& clockField(ClockFields& fields, int index)
 
 const char* mainState(const Snapshot& s)
 {
+    if (s.sensorObserving)
+        return "REVISANDO";
     if (s.phase == Phase::SensorFault && s.sensorOK)
         return "RESET SENSOR";
     if (s.phase == Phase::Overheat)
@@ -92,10 +95,17 @@ void Display::begin()
 {
     lcd.init();
     lcd.createChar(WIFI_CONNECTED_CHAR, wifiConnectedGlyph);
+    for (unsigned i = 0; i < sizeof(largeTemperature::GLYPHS) / sizeof(*largeTemperature::GLYPHS); ++i)
+    {
+        uint8_t bitmap[8];
+        memcpy(bitmap, largeTemperature::GLYPHS[i], sizeof(bitmap));
+        lcd.createChar(largeTemperature::FIRST_GLYPH + i, bitmap);
+    }
     lcd.backlight();
     lcd.clear();
     lcd.noCursor();
     lcd.noBlink();
+    interacted = readingSince = millis();
 }
 
 int Display::letterAt(int index, const ProgramLibrary& library) const
@@ -104,6 +114,34 @@ int Display::letterAt(int index, const ProgramLibrary& library) const
         if (library.slots[i].defined() && index-- == 0)
             return (int)i;
     return -1;
+}
+
+int Display::programAt(int index, const ProgramLibrary& library) const
+{
+    for (unsigned i = 0; i < PROGRAM_COUNT; ++i)
+        if (library.programs[i].count && index-- == 0)
+            return (int)i;
+    return -1;
+}
+
+int Display::pickerPrograms(const Snapshot& s, const ProgramLibrary& library) const
+{
+    if (active(s.phase) || fault(s.phase))
+        return 0;
+    int n = 0;
+    for (const auto& p : library.programs)
+        if (p.count)
+            ++n;
+    return n;
+}
+
+void Display::openProgramPicker(const Snapshot& s, const ProgramLibrary& library)
+{
+    int selected = 0;
+    for (int i = 0; i < pickerPrograms(s, library); ++i)
+        if (programAt(i, library) == s.program.selected)
+            selected = i;
+    navigate(ProgramPicker, selected);
 }
 
 int Display::count(const Snapshot& s, const ProgramLibrary& library) const
@@ -126,6 +164,9 @@ int Display::count(const Snapshot& s, const ProgramLibrary& library) const
             return slotExisted ? 5 : 4;
         case Programs:
             return PROGRAM_COUNT + 1 + (s.program.combined() && !fault(s.phase) ? 1 : 0);
+        case ProgramPicker:
+            return pickerPrograms(s, library) + 2 +
+                   (s.program.combined() && !fault(s.phase) ? 1 : 0);
         case ProgramDetail:
             return library.programs[programId].count ? 4 : 2;
         case ProgramEdit:
@@ -207,8 +248,14 @@ bool Display::read(LocalCommand& command)
 void Display::rotate(int d, const Snapshot& s, const ProgramLibrary* library)
 {
     const ProgramLibrary& lib = library ? *library : emptyLibrary;
-    interacted = millis();
+    interacted = readingSince = millis();
     force = true;
+    if (readingView)
+    {
+        readingView = false;
+        navigate(Main, focus);
+        return;
+    }
     if (page == HelpPrograms || page == HelpConfig)
     {
         const int lines = page == HelpPrograms ? (int)(sizeof(PROGRAM_HELP) / sizeof(*PROGRAM_HELP))
@@ -242,8 +289,14 @@ void Display::rotate(int d, const Snapshot& s, const ProgramLibrary* library)
 void Display::press(const Snapshot& s, const ProgramLibrary* library)
 {
     const ProgramLibrary& lib = library ? *library : emptyLibrary;
-    interacted = millis();
+    interacted = readingSince = millis();
     force = true;
+    if (readingView)
+    {
+        readingView = false;
+        navigate(Main, focus);
+        return;
+    }
     if (awaiting)
         return;
     if (page == Main)
@@ -265,6 +318,8 @@ void Display::press(const Snapshot& s, const ProgramLibrary* library)
             origin = focus;
             if (focus == 2)
             {
+                if (s.sensorObserving)
+                    return;
                 if (active(s.phase))
                     navigate(StopConfirm);
                 else if (fault(s.phase))
@@ -272,8 +327,10 @@ void Display::press(const Snapshot& s, const ProgramLibrary* library)
                 else
                     emit(Action::Start);
             }
+            else if (focus == 3)
+                navigate(Config);
             else
-                navigate(focus == 3 ? Config : Mode);
+                openProgramPicker(s, lib);
         }
     }
     else if (page == Config)
@@ -346,6 +403,32 @@ void Display::press(const Snapshot& s, const ProgramLibrary* library)
             navigate(HelpPrograms);
         }
         else
+            openProgramPicker(s, lib);
+    }
+    else if (page == ProgramPicker)
+    {
+        const int n = pickerPrograms(s, lib);
+        const bool combined = s.program.combined() && !fault(s.phase);
+        if (focus < n)
+        {
+            programId = programAt(focus, lib);
+            draftRevision = lib.revision;
+            reviewBack = ProgramPicker;
+            navigate(ProgramReview);
+        }
+        else if (combined && focus == n)
+        {
+            if (active(s.phase))
+                navigate(Execution);
+            else
+            {
+                draftRevision = lib.revision;
+                queueLocal(Action::SelectManual, 0, Main, 4);
+            }
+        }
+        else if (focus == n + (combined ? 1 : 0))
+            navigate(Mode);
+        else
             navigate(Main, 4);
     }
     else if (page == Slots)
@@ -413,6 +496,7 @@ void Display::press(const Snapshot& s, const ProgramLibrary* library)
         if (focus == 0 && exists)
         {
             draftRevision = lib.revision;
+            reviewBack = ProgramDetail;
             navigate(ProgramReview);
         }
         else if ((focus == 0 && !exists) || (focus == 1 && exists))
@@ -498,12 +582,17 @@ void Display::press(const Snapshot& s, const ProgramLibrary* library)
         if (focus == 0)
             queueLocal(Action::SelectProgram, programId, Main, 2);
         else if (focus == count(s, lib) - 1)
-            navigate(ProgramDetail);
+        {
+            if (reviewBack == ProgramPicker)
+                openProgramPicker(s, lib);
+            else
+                navigate(ProgramDetail);
+        }
     }
     else if (page == Execution)
     {
         if (focus == count(s, lib) - 1)
-            navigate(Programs, PROGRAM_COUNT);
+            openProgramPicker(s, lib);
     }
     else if (page == HelpPrograms)
         navigate(Mode, 2);
@@ -542,6 +631,25 @@ void Display::itemText(int index, const Snapshot& s, const ProgramLibrary& lib,
             label = labels[index];
             break;
         }
+        case ProgramPicker:
+        {
+            const int n = pickerPrograms(s, lib);
+            const bool combined = s.program.combined() && !fault(s.phase);
+            if (index < n)
+            {
+                const int id = programAt(index, lib);
+                const auto& p = lib.programs[id];
+                unsigned total = 0;
+                for (unsigned i = 0; i < p.count; ++i)
+                    total += lib.slots[p.slots[i]].hours;
+                snprintf(out, sizeof(out), "P%02d %-8.8s %4uh", id + 1, p.name, total);
+            }
+            else if (combined && index == n)
+                label = active(s.phase) ? "Ejecucion" : "Volver a manual";
+            else
+                label = index == n + (combined ? 1 : 0) ? "[Biblioteca]" : "[Volver]";
+            break;
+        }
         case Slots:
         {
             if (index == (int)SLOT_COUNT)
@@ -557,11 +665,8 @@ void Display::itemText(int index, const Snapshot& s, const ProgramLibrary& lib,
         case Programs:
             if (index < (int)PROGRAM_COUNT)
             {
-                if (lib.programs[index].count)
-                    snprintf(out, sizeof(out), "P%02d %02lu pasos", index + 1,
-                             (unsigned long)lib.programs[index].count);
-                else
-                    snprintf(out, sizeof(out), "P%02d vacio", index + 1);
+                const auto& p = lib.programs[index];
+                formatProgramLabel(out, sizeof(out), index, p.name, p.count);
             }
             else
                 label = index == (int)PROGRAM_COUNT && s.program.combined() && !fault(s.phase)
@@ -581,21 +686,21 @@ void Display::itemText(int index, const Snapshot& s, const ProgramLibrary& lib,
         case ProgramReview:
         {
             const auto& p = page == ProgramEdit ? programDraft : lib.programs[programId];
-            const int row = page == ProgramReview ? index - 1 : index;
+            const int row = page == ProgramReview ? index - 2 : index;
             if (page == ProgramReview && index == 0)
-                snprintf(out, sizeof(out), "Aplicar P%02u", programId + 1);
-            else if (row >= 0 && row < (int)p.count)
-            {
-                const auto id = p.slots[row];
-                snprintf(out, sizeof(out), "%02d %c %02luC %02luh", row + 1, 'A' + (int)id,
-                         (unsigned long)lib.slots[id].temp, (unsigned long)lib.slots[id].hours);
-            }
-            else if (page == ProgramReview && row == (int)p.count)
+                snprintf(out, sizeof(out), "Elegir P%02u", programId + 1);
+            else if (page == ProgramReview && index == 1)
             {
                 unsigned total = 0;
                 for (unsigned i = 0; i < p.count; ++i)
                     total += lib.slots[p.slots[i]].hours;
                 snprintf(out, sizeof(out), "Total: %uh", total);
+            }
+            else if (row >= 0 && row < (int)p.count)
+            {
+                const auto id = p.slots[row];
+                snprintf(out, sizeof(out), "%02d %c %02luC %02luh", row + 1, 'A' + (int)id,
+                         (unsigned long)lib.slots[id].temp, (unsigned long)lib.slots[id].hours);
             }
             else if (page == ProgramEdit && row == (int)p.count)
                 label = "Agregar paso";
@@ -623,7 +728,12 @@ void Display::itemText(int index, const Snapshot& s, const ProgramLibrary& lib,
         }
         case Execution:
         {
-            if (index == 0)
+            if (index == 0 && *s.programName)
+                snprintf(out, sizeof(out), "P%02u %.8s %02u/%02u",
+                         (unsigned)(uint8_t)(s.program.selected + 1), s.programName,
+                         (unsigned)(uint8_t)(s.program.index + 1),
+                         (unsigned)(uint8_t)s.program.count);
+            else if (index == 0)
                 snprintf(out, sizeof(out), "P%02ld %02lu/%02lu %c", (long)s.program.selected + 1,
                          (unsigned long)s.program.index + 1, (unsigned long)s.program.count,
                          'A' + (int)s.program.steps[s.program.index].slot);
@@ -728,7 +838,7 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
 {
     const ProgramLibrary& lib = library ? *library : emptyLibrary;
     uint32_t now = millis();
-    // Toda pantalla secundaria vuelve a la principal tras 5 s sin interaccion.
+    // Las secundarias vuelven a principal: 20 s en PRG, 5 s en CFG.
     // Descartar borradores, sin guardar ni cerrar el portal AP ya abierto.
     if (page != Main &&
         now - interacted >= (origin == 4 ? cfg::PROGRAM_MENU_TIMEOUT_MS : cfg::MENU_TIMEOUT_MS))
@@ -742,8 +852,23 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
         editing = false;
         force = true;
     }
+    const bool cycleActive = active(s.phase);
+    if (!cycleActive || !observedActive)
+        readingSince = now;
+    observedActive = cycleActive;
+    const bool ota = networkOTAUpdating();
+    if (ota)
+        readingSince = now;
+    const bool showReading = cycleActive && page == Main && !editing && !awaiting && !ota &&
+                             s.sensorOK && std::isfinite(s.actual) && s.actual >= -55 &&
+                             s.actual < cfg::HIGH_LIMIT &&
+                             now - readingSince >= cfg::READING_VIEW_MS;
+    if (showReading != readingView)
+        force = true;
     if (now - lastDraw < (force ? 50u : 200u))
         return;
+    // Cambiar modo cuando se puede dibujar: el despertar corresponde a la vista visible.
+    readingView = showReading;
     force = false;
     lastDraw = now;
     char rows[4][21];
@@ -756,13 +881,44 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
     Field selected{};
     // OTA tiene prioridad visual sobre cualquier pagina. Ocultar cursor mientras dure la
     // transferencia.
-    if (networkOTAUpdating())
+    if (ota)
     {
         put(rows[0], 0, 20, "ACTUALIZANDO FW");
         snprintf(b, sizeof(b), "OTA: %u%%", networkOTAProgress());
         put(rows[1], 0, 20, b);
         put(rows[2], 0, 20, "HORNO BLOQUEADO");
         put(rows[3], 0, 20, "NO DESCONECTAR");
+        writeChanges(rows);
+        updateCursor(false, false, 0, 0);
+        return;
+    }
+
+    if (readingView)
+    {
+        largeTemperature::draw(s.actual, rows);
+        if (s.program.combined())
+            snprintf(b, sizeof(b), "P%02u %c%02u/%02u %02uC %02uh",
+                     (unsigned)(uint8_t)(s.program.selected + 1),
+                     'A' + (int)s.program.steps[s.program.index].slot,
+                     (unsigned)(uint8_t)(s.program.index + 1), (unsigned)(uint8_t)s.program.count,
+                     (unsigned)(uint8_t)s.temp, (unsigned)(uint8_t)s.hours);
+        else
+            snprintf(b, sizeof(b), "MAN Obj%02dC %02dh", s.temp, s.hours);
+        put(rows[2], 0, 19, b);
+        rows[2][19] = networkAP() ? 'A' : networkConnected() ? (char)WIFI_CONNECTED_CHAR : '-';
+        char label[5], time[6], clock[6];
+        formatCycleTime(s.timeView,
+                        s.program.combined() && s.program.index + 1 < s.program.count
+                            ? Phase::Preheat : s.phase,
+                        (uint32_t)s.hours * 3600000u, s.elapsedMs, s.rtcOK, s.rtcStamp, label, time);
+        label[3] = 0;
+        put(rows[3], 0, 3, label);
+        put(rows[3], 4, 5, time);
+        put(rows[3], 10, 4, s.phase == Phase::Running ? "MANT"
+                           : !s.program.combined() ? "CAL"
+                           : s.program.wait == 2 ? "BAJA" : "SUBE");
+        formatClock(s.rtcOK ? s.rtcStamp : 0, clock);
+        put(rows[3], 20 - strlen(clock), strlen(clock), clock);
         writeChanges(rows);
         updateCursor(false, false, 0, 0);
         return;
@@ -782,24 +938,24 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
                      s.actual);
         else
             snprintf(b, sizeof(b), " ERR");
-        put(rows[0], 15, 4, b);
+        put(rows[0], 5, 4, b);
         if (s.program.combined())
         {
             char actual[8];
             if (s.sensorOK)
-                snprintf(actual, sizeof(actual), "%4.1f", s.actual);
+                snprintf(actual, sizeof(actual),
+                         (s.actual < -9.9f || s.actual >= 99.95f) ? "%4.0f" : "%4.1f", s.actual);
             else
                 snprintf(actual, sizeof(actual), " ERR");
-            snprintf(b, sizeof(b), "%c%02lu/%02lu %02dC R:%sC",
+            snprintf(b, sizeof(b), "Real%sC %c%02lu/%02lu %02dC", actual,
                      'A' + (int)s.program.steps[s.program.index].slot,
-                     (unsigned long)s.program.index + 1, (unsigned long)s.program.count, s.temp,
-                     actual);
+                     (unsigned long)s.program.index + 1, (unsigned long)s.program.count, s.temp);
             put(rows[0], 0, 20, b);
         }
-        if (s.program.combined())
+        if (s.program.combined() && active(s.phase))
             snprintf(b, sizeof(b), "[P%02ld]", (long)s.program.selected + 1);
         else
-            snprintf(b, sizeof(b), "[MAN]");
+            snprintf(b, sizeof(b), "[PRG]");
         put(rows[2], 13, 5, b);
         char timeLabel[5], timeValue[6];
         formatCycleTime(
@@ -807,20 +963,22 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
             s.program.combined() && s.program.index + 1 < s.program.count ? Phase::Preheat
                                                                           : s.phase,
             (uint32_t)s.hours * 3600000u, s.elapsedMs, s.rtcOK, s.rtcStamp, timeLabel, timeValue);
-        put(rows[1], 10, 4, timeLabel);
-        put(rows[1], 14, 5, "");
-        put(rows[1], 19 - strlen(timeValue), strlen(timeValue), timeValue);
-        put(rows[2], 0, 8, active(s.phase) ? "[PARAR ]" : fault(s.phase) ? "[RESET ]" : "[INICIO]");
+        timeLabel[3] = 0;  // Sin dos puntos; conservar F+N para dias siguientes.
+        put(rows[1], 0, 3, timeLabel);
+        put(rows[1], 5, 5, timeValue);
+        put(rows[2], 0, 8, s.sensorObserving ? "[ESPERE]"
+                           : active(s.phase) ? "[PARAR ]"
+                           : fault(s.phase) ? "[RESET ]" : "[INICIO]");
         rows[2][19] = networkAP() ? 'A' : networkConnected() ? (char)WIFI_CONNECTED_CHAR : '-';
         // Reservar la esquina para el reloj sin ocultar fallas ni RESET SENSOR.
         const char* state = mainState(s);
-        if (strlen(state) > 10)
+        if (s.program.combined() && !active(s.phase) && !fault(s.phase))
         {
-            put(rows[3], 0, 15, "");
-            put(rows[3], 1, 13, state);
+            snprintf(b, sizeof(b), "P%02ld %s", (long)s.program.selected + 1, state);
+            put(rows[3], 0, 14, b);
         }
         else
-            put(rows[3], 4, 10, state);
+            put(rows[3], 0, 14, state);
         char clock[6];
         formatClock(s.rtcOK ? s.rtcStamp : 0, clock);
         put(rows[3], 20 - strlen(clock), strlen(clock), clock);
@@ -928,13 +1086,21 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
     {
         const int n = count(s, lib);
         focus = constrain(focus, 0, n - 1);
-        const bool title = page == ProgramDetail;
+        const bool title = page == ProgramDetail || page == ProgramReview || page == ProgramPicker;
         const int available = title ? 3 : 4;
         const int first = focus >= available ? focus - available + 1 : 0;
         if (title)
         {
-            snprintf(b, sizeof(b), "P%02u %02lu pasos", programId + 1,
-                     (unsigned long)lib.programs[programId].count);
+            if (page == ProgramPicker)
+                snprintf(b, sizeof(b), "%s",
+                         active(s.phase) ? "CICLO EN MARCHA"
+                         : fault(s.phase) ? "HORNO BLOQUEADO"
+                         : pickerPrograms(s, lib) ? "ELEGIR PROGRAMA" : "SIN PROGRAMAS");
+            else
+            {
+                const auto& p = lib.programs[programId];
+                formatProgramLabel(b, sizeof(b), programId, p.name, p.count, 20);
+            }
             put(rows[0], 0, 20, b);
         }
         for (int i = 0; i < available && first + i < n; ++i)
@@ -964,7 +1130,7 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
     if (page == Main)
     {
         if (focus < 2)
-            markerCol = selected.col - 1;  // T.Set: / H.Set:
+            markerCol = selected.col - 1;  // Obj / Dur.
     }
     else if ((page == Clock && focus < 5) || (page == SlotEdit && focus < 2))
         markerCol = selected.col - 1;

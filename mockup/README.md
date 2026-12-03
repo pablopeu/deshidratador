@@ -31,15 +31,20 @@ Girar: botones a ambos lados del encoder, rueda del mouse sobre el controlador
 o flechas del teclado. Pulsar: centro del encoder o Enter. En celular se usan
 los mismos botones. El foco mantiene `>` y los campos editables parpadean.
 
-La biblioteca empieza vacía. Girar hasta `[MAN]` abre Subprogramas, Programas,
-Ayuda Programas y Volver, en ese orden. La tercera fila reúne
-`[INICIO][CFG][MAN]` y el indicador WiFi;
-`[P01]` reemplaza a `[MAN]` al seleccionar un programa. H.Set queda en la segunda
-fila. Crear A/B/C desde Subprogramas; cada campo se confirma pulsando
-y el conjunto se guarda con Guardar. Después crear P01 desde Programas y añadir
-las letras A, B, A, C. Guardar no inicia: Seleccionar → Aplicar y luego INICIO.
-Con un programa seleccionado e inactivo, Programas ofrece Volver a manual.
-Durante una ejecución combinada, esa lista permite consultar Ejecución.
+La biblioteca empieza vacía. PRG abre el selector de programas guardados con su
+nombre y horas; si no hay ninguno, muestra SIN PROGRAMAS y Biblioteca/Volver.
+Biblioteca conserva Subprogramas, Programas, Ayuda Programas y Volver.
+La principal usa dos columnas: Real y Pas/Res/Fin a la izquierda, Obj/Dur a la
+derecha. La tercera fila reúne `[INICIO][CFG][PRG]` y el indicador WiFi; `[Pxx]`
+reemplaza a `[PRG]` solo durante precalentamiento/marcha de un programa.
+El pie identifica `Pxx PARADO` antes de iniciar.
+
+Creá A/B/C desde PRG > Biblioteca > Subprogramas y confirmá con Guardar. Después
+creá P01 desde Biblioteca > Programas, agregá A-B-A-C y guardá. Para usarlo:
+PRG > P01 > Elegir P01 > INICIO. La revisión muestra nombre, total y pasos;
+Volver o timeout no cambian la selección. PRG conserva el foco del seleccionado.
+Durante marcha ofrece Ejecución, Biblioteca y Volver. Volver a manual aparece
+inactivo tanto en PRG como dentro de Biblioteca > Programas.
 
 Ayuda Programas explica el recorrido dentro del propio LCD. Las cuatro filas
 se usan para texto, sin título ni pie. Girar desplaza una línea; pulsar vuelve
@@ -53,11 +58,11 @@ El botón Cargar ejemplo A-B-A-C prepara A=2 h/80 °C, B=3 h/50 °C y C=4 h/60 �
 con P01 ya guardado. Solicita confirmación porque reemplaza los datos del mockup.
 Empezar de cero borra únicamente esa memoria del navegador.
 
-Todo el arbol MAN, sus editores y ayuda vencen a los veinte segundos sin
+Todo el arbol PRG, sus editores y ayuda vencen a los veinte segundos sin
 interaccion. CFG y sus pantallas conservan cinco segundos. Pausar timeout permite
 explorarlos despacio; al desmarcarlo vuelve el comportamiento propuesto. Al
 vencer, el foco se conserva en el botón de origen de la principal (CFG o
-MAN/P01), también desde las ayudas y subpantallas. El banco virtual ajusta
+PRG/Pxx), también desde las ayudas y subpantallas. El banco virtual ajusta
 el sensor, lleva la lectura al objetivo, acelera el contador
 o suma una hora. Durante espera de temperatura no se suma mantenimiento. No
 se modela automáticamente la evolución térmica: el usuario mueve la lectura.
@@ -73,7 +78,7 @@ El mockup también permite comprobar la falla a 85 °C y su RESET local bajo 83 
 El guardado usa localStorage en este navegador y este origen (IP/puerto), con
 la clave `horno.ui.programas.v1`. Otro navegador o una URL distinta tienen su
 propia memoria. Las pantallas de WiFi y reloj son simuladas; CFG abre el menú
-de configuración con la nueva fila Ayuda/Volver. La version visible 1.6.1 corresponde
+de configuración con la nueva fila Ayuda/Volver. La version visible 1.7.8 corresponde
 a la entrega del firmware.
 
 La UI está escrita en JavaScript para explorar el diseño sin compilar. No ejecuta
@@ -121,7 +126,7 @@ posterior de los textos del firmware.
 Sin compilar firmware, con Node disponible:
 
 ```sh
-node --test tests/mockup.test.cjs tests/help-editor.test.cjs
+node --test tests/mockup.test.cjs tests/help-editor.test.cjs tests/reading-view.test.cjs
 ```
 
 Las once pruebas recorren creación completa, borradores y timeout, inserción/
@@ -160,3 +165,126 @@ El 2026-11-30, para 1.6.1, las ayudas predeterminadas se sincronizaron con
 HelpText.h editado por el usuario, conservando cada salto de fila. Los borradores
 guardados en cada navegador siguen teniendo prioridad; no se reemplazan al
 actualizar los archivos del mockup. Version 1.6.1 visible en CFG.
+
+## Nombres de programas (1.7.0)
+
+El panel Nombre desde Telegram · simulado permite elegir P01-P10, escribir un
+nombre y ver la adaptacion a ocho caracteres ASCII antes de aplicarla. Proba
+con ABCDEFGHIJK: guarda ABCDEFGH. Abri PRG > Biblioteca > Programas y entra a P01 para
+comprobar nombre completo y abreviatura p. cuando pasos no entra. El nombre
+se conserva al recargar y las memorias anteriores del mockup reciben nombres
+vacios sin perder recetas. No envia Telegram ni reproduce el asistente real.
+
+La prueba JavaScript adicional verifica nombres, compatibilidad de la memoria
+simulada y filas de veinte columnas; ahora son 18 pruebas junto al editor.
+
+## Principal y selector directo (1.7.1)
+
+La ayuda actualizada se lee en **PRG > Biblioteca > Ayuda Programas**. En la
+pestaña **Editor de ayudas**, elegir **Ayuda Programas · PRG** permite leer el
+texto completo y editarlo. El código equivalente está en Horno/HelpText.h.
+Los borradores de ayuda de cada navegador siguen teniendo prioridad: para ver
+la nueva ayuda predeterminada si hay un borrador anterior, usar **Restaurar esta
+ayuda**; se conserva Deshacer. No se reemplazan recetas ni borradores propios
+al abrir una nueva versión.
+
+Las 21 pruebas JavaScript incluyen lista de programas guardados, revisión y
+cancelación sin escrituras, selección sin inicio, foco del seleccionado,
+PRG/Pxx, ejecución directa, regreso a manual y distribución de dos columnas.
+
+## Temperatura grande (1.7.2)
+
+Abrir **lectura.html** en el mismo servidor: contiene cuatro mockups con datos
+independientes (manual, precalentamiento, programa y bajada) y una vista
+interactiva que cambia automáticamente a los 30 segundos. Simular 30 s evita
+la espera; Girar/Pulsar demuestran que el primer gesto solo despierta la principal.
+La página no modifica las recetas ni las ayudas guardadas en el navegador.
+
+El simulador completo también aplica la vista tras 30 s durante ciclo activo,
+con el botón de banco **Simular 30 s sin actividad** para adelantar únicamente
+la espera visual. No cambia contador, receta ni fase. Parar, finalizar o simular
+una falla recupera automáticamente la principal; los menús conservan sus timeouts.
+
+large-temperature.js usa exactamente los seis patrones CGRAM 2–7 y la tabla de
+diez dígitos de Horno/LargeTemperature.h; una prueba comprueba esa igualdad.
+Los píxeles de los mockups se dibujan dentro de las ochenta celdas, sin agrandar
+una tipografía del navegador. CGRAM 1 queda reservado al WiFi del usuario.
+
+`node --test tests/mockup.test.cjs tests/help-editor.test.cjs tests/reading-view.test.cjs`
+aprueba 26 pruebas: las 21 anteriores y cinco sobre vista, despertar, prioridades,
+datos visibles y fidelidad de los segmentos. La ayuda de texto no cambia en 1.7.2.
+
+## C grande (1.7.3)
+
+La unidad C ocupa las mismas dos filas que los números. Se retiran el símbolo
+de grados y la C pequeña; el conjunto se centra en las veinte columnas.
+El decimal queda junto a sus dígitos para que también -55.0 C y 125.0 C entren
+completos. Se usan cinco patrones CGRAM 2–6; la C reutiliza los segmentos y
+CGRAM 1 sigue reservado a WiFi. La galería lectura.html y el simulador muestran
+exactamente esta disposición. El texto de ayuda no cambia.
+
+## c minúscula (1.7.4)
+
+La unidad usa una c de segmentos: barra superior más baja que los números y base
+alineada. Conserva las dos filas, sin círculo ni letra normal. Reutiliza los cinco
+patrones existentes. La galería y el simulador muestran la misma forma del firmware.
+
+## Sensor y Telegram (1.7.8)
+
+El firmware recupera automaticamente una falla breve del sensor durante un ciclo
+activo, dentro de una ventana de 5 s y tras confirmar tres conversiones frescas
+<83 C durante >=2 s. Si vence, espera /reanudar para conservar el ciclo o
+/reset_sensor para quedar parado; despues /iniciar comienza un ciclo nuevo.
+No cambia el contador al reanudar ni permite reconocer otras fallas remotamente.
+
+Este mockup conserva las simulaciones anteriores de fallas y RESET local; no
+emula la ventana de cinco segundos, /reset_sensor ni el transporte Telegram.
+Los estados REVISANDO/ESPERE y RESET se comprueban con Display.cpp nativo; la
+recuperacion, persistencia, tiempos y OTA se prueban en C++. La version visible
+esta sincronizada. Las pruebas fisicas quedan pendientes.
+
+## Mapa de funcionamiento del firmware
+
+Abrir **flujo.html** en el mismo servidor del mockup (por ejemplo,
+http://192.168.68.117:8136/flujo.html). El enlace tambien esta en la portada.
+
+Documenta el comportamiento de 1.7.8 en nueve diagramas: vista general, arranque
+y memoria, ciclo/regulacion, recuperacion automatica del sensor, intervencion
+por Telegram/RESET, configuracion/LCD, programas/biblioteca, red/OTA y fallas.
+Cada nodo tiene condiciones, salidas y archivos fuente; los nodos con enlace
+permiten pasar al tema correspondiente. Incluye zoom, desplazamiento, navegacion
+por teclado, enlaces a un nodo mediante fragmento y exportacion del diagrama SVG.
+La seccion de fallas incluye los ocho estados persistidos y sus salidas permitidas.
+
+StorageFault y SystemFault se describen como bloqueos sin reconocimiento desde
+interfaz, no como hardware necesariamente irreparable: requieren diagnostico y
+correccion. No promete que un reinicio o borrar memoria los resuelva.
+
+Es documentacion estatica local, sin dependencias de Internet ni conexion al ESP32.
+No reemplaza ni altera la simulacion de ui.js. Los archivos son flujo.html,
+flujo.css y flujo.js; al cambiar el firmware hay que revisar sus condiciones,
+recorridos y version indicada. No genera una nueva entrega de firmware.
+
+## Sitio publico de GitHub Pages
+
+- [Diagrama de funcionamiento](https://pablopeu.github.io/deshidratador/).
+- [Simulador LCD y editor de ayudas](https://pablopeu.github.io/deshidratador/simulador/).
+- [Temperatura grande](https://pablopeu.github.io/deshidratador/simulador/lectura.html).
+
+La portada publica es el diagrama. Los nodos de ciclo, configuracion y programas
+enlazan al simulador; el nodo de lectura grande abre su galeria. El mockup tiene
+accesos al flujo del ciclo, programas y protecciones, y la galeria vuelve al nodo
+que explica su comportamiento. Los enlaces no envian acciones ni cambian el estado
+del mockup; la memoria de prueba queda en el navegador de cada visitante.
+
+Se prepara con `python3 scripts/export-pages.py`, que copia una lista explicita
+de recursos a build/pages, adapta sus enlaces para el prefijo del repositorio y
+genera .nojekyll. El servidor LAN conserva sus rutas. La rama gh-pages contiene
+solo la copia publica; las fuentes editables siguen en mockup/. Detalles de
+publicacion y actualizacion: [GITHUB_PAGES](../docs/GITHUB_PAGES.md).
+
+Mapa, simulador y galeria comparten el encabezado **HORNO / MAPA DE FUNCIONAMIENTO /
+SIMULADOR / GITHUB**, con la pagina actual indicada y acceso al repositorio. site-nav.css conserva el estilo comun;
+la exportacion adapta sus enlaces y publica esta hoja de estilo en la raiz del sitio.
+La lectura grande sigue requiriendo ciclo activo, principal y 30 s sin actividad;
+cargar un navegador con el mockup parado no inicia un ciclo ni la lectura grande.

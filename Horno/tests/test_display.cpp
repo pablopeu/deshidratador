@@ -50,16 +50,16 @@ int main()
     Snapshot s{60, 8, 22.5f, 0, Phase::Idle, false, true, true, 0};
     d.begin();
     draw(d, s);
-    assert(LiquidCrystal_I2C::cells[0][5] == '>');
+    assert(LiquidCrystal_I2C::cells[0][15] == '>');
     assert(!LiquidCrystal_I2C::visible && !LiquidCrystal_I2C::blinking);
     // Giro antihorario desde el primer foco: debe ir al ultimo y volver.
     d.rotate(-1, s);
     draw(d, s);
     assert(LiquidCrystal_I2C::cells[2][13] == '>');
-    assert(LiquidCrystal_I2C::cells[0][5] == ':');
+    assert(LiquidCrystal_I2C::cells[0][15] == ' ');
     d.rotate(1, s);
     draw(d, s);
-    assert(LiquidCrystal_I2C::cells[0][5] == '>');
+    assert(LiquidCrystal_I2C::cells[0][15] == '>');
     assert(!LiquidCrystal_I2C::visible && !LiquidCrystal_I2C::blinking);
     puts("PASS UI navigation both directions");
 
@@ -67,8 +67,8 @@ int main()
     d.press(s);
     draw(d, s);
     assert(LiquidCrystal_I2C::blinking && !LiquidCrystal_I2C::visible);
-    assert(LiquidCrystal_I2C::row == 0 && LiquidCrystal_I2C::col == 6);
-    assert(LiquidCrystal_I2C::cells[0][5] == '>');
+    assert(LiquidCrystal_I2C::row == 0 && LiquidCrystal_I2C::col == 16);
+    assert(LiquidCrystal_I2C::cells[0][15] == '>');
     d.rotate(-2, s);
     d.rotate(1, s);
     d.press(s);
@@ -95,7 +95,7 @@ int main()
 
     // El LCD no debe escribir texto sin cambios y solo una celda cuando cambia un digito.
     draw(d, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 1, "RESET SENSOR", 12));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3], "RESET SENSOR", 12));
     puts("PASS recovered sensor shows RESET SENSOR while fault remains latched");
     int n = LiquidCrystal_I2C::writes;
     draw(d, s);
@@ -170,7 +170,7 @@ int main()
     fakeMillis += cfg::EDIT_TIMEOUT_MS;
     edit.render(s);
     assert(!LiquidCrystal_I2C::blinking && !edit.read(action, value));
-    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 6, "60", 2));
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 16, "60", 2));
     puts("PASS UI edit timeout cancels unconfirmed changes");
 
     // Confirmacion local: No no emite parada; Si emite exactamente una orden.
@@ -203,12 +203,12 @@ int main()
     assert(!memcmp(LiquidCrystal_I2C::cells[3] + 15, " 0:05", 5));
     s.phase = Phase::SensorFault;
     draw(clockView, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 1, "RESET SENSOR", 12));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3], "RESET SENSOR", 12));
     assert(!memcmp(LiquidCrystal_I2C::cells[3] + 16, "0:05", 4));
     clockView.rotate(-1, s);
     draw(clockView, s);
     assert(LiquidCrystal_I2C::cells[2][13] == '>');
-    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 1, "RESET SENSOR", 12));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3], "RESET SENSOR", 12));
     s.rtcOK = false;
     draw(clockView, s);
     assert(!memcmp(LiquidCrystal_I2C::cells[3] + 15, "--:--", 5));
@@ -336,7 +336,7 @@ int main()
     timeout.render(s);
     fakeMillis += 50;  // Respetar refresco diferencial maximo de 20 Hz.
     timeout.render(s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[0], "T.Set", 5));
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "Real ", 5));
     assert(!timeout.read(action, value));
     puts("PASS CONFIG timeout returns to main at five seconds without commands");
 
@@ -355,7 +355,7 @@ int main()
     activity.render(s);
     fakeMillis += 50;
     activity.render(s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[0], "T.Set", 5));
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "Real ", 5));
     puts("PASS menu inactivity timer resets with encoder activity and handles millis rollover");
 
     // Volver a principal no cierra el portal: queda disponible para el telefono.
@@ -368,7 +368,7 @@ int main()
     fakeAP = true;
     fakeMillis += cfg::MENU_TIMEOUT_MS;
     apTimeout.render(s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[0], "T.Set", 5));
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "Real ", 5));
     assert(LiquidCrystal_I2C::cells[2][19] == 'A');
     assert(!apTimeout.read(action, value));
     fakeAP = false;
@@ -383,7 +383,7 @@ int main()
     fakeMillis += cfg::MENU_TIMEOUT_MS;
     stopTimeout.render(s);
     assert(!stopTimeout.read(action, value));
-    assert(!memcmp(LiquidCrystal_I2C::cells[0], "T.Set", 5));
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "Real ", 5));
     puts("PASS stop confirmation timeout cancels without stopping the active cycle");
     // Selector de tiempo: solo pulsar aplica; Volver y timeout no guardan.
     Display mode;
@@ -416,7 +416,7 @@ int main()
     fakeMillis += cfg::MENU_TIMEOUT_MS;
     mode.render(s);
     assert(!mode.read(action, value) && s.timeView == TimeView::Remaining);
-    assert(!memcmp(LiquidCrystal_I2C::cells[0], "T.Set", 5));
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "Real ", 5));
     assert(!LiquidCrystal_I2C::visible);
     puts("PASS full-width time-mode labels, selection cursor, cancel and five-second timeout");
 
@@ -429,16 +429,39 @@ int main()
     s.rtcStamp = (uint32_t)clockUTCMinutes({2026, 11, 28, 9, 5}) * 60;
     s.timeView = TimeView::Elapsed;
     draw(times, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[1] + 10, "Pas:01:00", 9));
+    assert(!memcmp(LiquidCrystal_I2C::cells[1], "Pas  01:00", 10));
     s.timeView = TimeView::Remaining;
     draw(times, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[1] + 10, "Res:07:00", 9));
+    assert(!memcmp(LiquidCrystal_I2C::cells[1], "Res  07:00", 10));
     s.timeView = TimeView::Finish;
     draw(times, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[1] + 10, "Fin:16:05", 9));
+    assert(!memcmp(LiquidCrystal_I2C::cells[1], "Fin  16:05", 10));
     s.rtcOK = false;
     draw(times, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[1] + 10, "Fin:--:--", 9));
+    assert(!memcmp(LiquidCrystal_I2C::cells[1], "Fin  --:--", 10));
     assert(s.elapsedMs == 3600000 && s.phase == Phase::Running && s.hours == 8);
     puts("PASS main time modes share the same unchanged cycle counter and duration");
+    Display checking;
+    checking.begin();
+    s.phase = Phase::SensorFault;
+    s.sensorOK = false;
+    s.sensorObserving = true;
+    draw(checking, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[2], "[ESPERE]", 8));
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 5, " ERR", 4));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3], "REVISANDO", 9));
+    checking.rotate(2, s);
+    checking.press(s);
+    draw(checking, s);
+    assert(!checking.read(action, value));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3], "REVISANDO", 9));
+    s.sensorObserving = false;
+    s.sensorOK = true;
+    draw(checking, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[3], "RESET SENSOR", 12));
+    checking.press(s);
+    draw(checking, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "RECONOCER ERROR?", 16));
+    puts("PASS sensor observation shows ESPERE/REVISANDO and blocks RESET dialog until manual intervention is required");
+
 }

@@ -45,6 +45,11 @@ constexpr uint32_t SAVE_MS = 30000;
 constexpr uint32_t SENSOR_CONVERSION_MS = 800;
 constexpr uint32_t SENSOR_PERIOD_MS = 1000;
 constexpr uint32_t SENSOR_TIMEOUT_MS = 3000;
+// Recuperacion confirmada para retomar automaticamente o por orden explicita.
+constexpr unsigned SENSOR_RECOVERY_READINGS = 3;
+constexpr uint32_t SENSOR_RECOVERY_MS = 2000;
+constexpr uint32_t SENSOR_AUTO_WINDOW_MS = 5000;
+constexpr uint32_t SENSOR_LAST_GOOD_MS = 5000;
 
 // Reintento explicito de STA si la reconexion automatica no recupera una IP.
 constexpr uint32_t WIFI_RETRY_MS = 30000;
@@ -55,6 +60,8 @@ constexpr uint32_t PORTAL_MS = 300000;
 constexpr uint32_t EDIT_TIMEOUT_MS = 30000;
 constexpr uint32_t MENU_TIMEOUT_MS = 5000;
 constexpr uint32_t PROGRAM_MENU_TIMEOUT_MS = 20000;
+// Vista de lectura durante ciclo activo, sin actividad local del encoder.
+constexpr uint32_t READING_VIEW_MS = 30000;
 
 // El RTC y TLS usan UTC; la interfaz muestra hora local de Buenos Aires (UTC-3).
 constexpr int32_t LOCAL_UTC_OFFSET_SECONDS = -3 * 3600;

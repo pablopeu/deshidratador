@@ -22,14 +22,21 @@ enum class Action : uint8_t
     SaveProgram,
     DeleteProgram,
     SelectProgram,
-    SelectManual
+    SelectManual,
+    RenameProgram,
+    RestartSensorCycle,
+    ResetSensorFault
 };
 
 // Lista positiva: ninguna accion local nueva puede entrar desde Telegram por omision.
 inline bool remoteActionAllowed(Action a)
 {
     return a == Action::Status || a == Action::Start || a == Action::Stop || a == Action::Temp ||
-           a == Action::Hours || a == Action::TempDelta || a == Action::HoursDelta;
+           a == Action::Hours || a == Action::TempDelta || a == Action::HoursDelta ||
+           a == Action::SaveSlot || a == Action::DeleteSlot || a == Action::SaveProgram ||
+           a == Action::DeleteProgram || a == Action::RenameProgram || a == Action::SelectProgram ||
+           a == Action::SelectManual || a == Action::RestartSensorCycle ||
+           a == Action::ResetSensorFault;
 }
 
 struct LocalCommand
@@ -53,7 +60,9 @@ enum class RejectReason : uint8_t
     Active,
     NeedSlot,
     StepLimit,
-    EmptyProgram
+    EmptyProgram,
+    SensorNotReady,
+    NoSuspendedCycle
 };
 inline const char* rejectText(RejectReason reason)
 {
@@ -79,6 +88,10 @@ inline const char* rejectText(RejectReason reason)
             return "Maximo 20 pasos";
         case RejectReason::EmptyProgram:
             return "Agregue un paso";
+        case RejectReason::SensorNotReady:
+            return "Sensor no recuperado";
+        case RejectReason::NoSuspendedCycle:
+            return "Sin ciclo a retomar";
         default:
             return "No disponible";
     }
@@ -90,6 +103,7 @@ struct Command
     int value;
     uint32_t id;
     uint32_t issued;
+    LocalCommand edit{};
 };
 // Copia de estado, sin referencias al controlador. Puede cruzar nucleos por una cola FreeRTOS.
 struct Snapshot
@@ -104,6 +118,10 @@ struct Snapshot
     bool rtcPresent = false;
     TimeView timeView = TimeView::Elapsed;
     ProgramRun program{};
+    char programName[PROGRAM_NAME_LENGTH + 1]{};
+    bool sensorRestartReady = false;
+    bool sensorRecovered = false;
+    bool sensorObserving = false;
 };
 // Respuesta de la tarea de control al bot, con estado actualizado.
 struct Reply
@@ -112,6 +130,7 @@ struct Reply
     bool ok;
     Snapshot state;
     RejectReason reason = RejectReason::None;
+    ProgramLibrary library{};
 };
 struct Notice
 {
