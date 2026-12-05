@@ -284,14 +284,14 @@
                 }
                 case 'config': return [item('Reloj RTC', () => this.openClock()), item('WiFi', () => this.open('wifi',{},1)), item('PID-Autotune',()=>{ this.controlDraft=this.tuner.state==='Ready' && s.control.mode===0?1:s.control.mode; this.tuneTarget=clamp(s.run.temp,30,75); this.open('ssr'); }), item('Tiempo', () => this.open('timeMode',{},s.timeView)), item('Ayuda', () => this.open('help',{ topic:'config',offset:0 })), item('Volver',back)];
                 case 'ssr': return [
-                    item(`Modo: ${ssr.names[this.controlDraft]}${this.controlDraft!==s.control.mode?'*':''}`,()=>this.open('controlModes',{},this.controlDraft)),
+                    item(this.controlLabel(),()=>this.open('controlModes',{},this.controlDraft)),
                     item(`Objetivo tune: ${pad(this.editing?.kind==='tuneTarget'?this.editing.value:this.tuneTarget)}C`,()=>this.edit('tuneTarget',this.tuneTarget,30,75)),
                     item('Iniciar autotune',()=>this.confirm(`AUTOTUNE A ${pad(this.tuneTarget)}C?`,'Sin horas; max 45min',()=>this.startAutotune())),
                     item('[Guardar control]',()=>this.saveControl()),
                     item('Cancelar / parar',()=>{ if(this.tuner.running() || this.cooling) this.stop(); else this.note('No hay autotune ni enfriamiento para cancelar.',true); }),
                     item('Ver parametros',()=>this.open('controlInfo')),item('[Volver]',back)
                 ];
-                case 'controlModes': return ['Histeresis','PI calibrado','PID calibrado','[Volver]'].map((label,id)=>item(label,()=>{ if(id<3) this.controlDraft=id; this.back(); }));
+                case 'controlModes': return ['Histeresis','PI','PID','[Volver]'].map((label,id)=>item(label,()=>{ if(id<3) this.controlDraft=id; this.back(); }));
                 case 'controlInfo': return [item('[Volver]',back)];
                 case 'help': return [item('[Volver]',back)];
                 case 'timeMode': return ['Transcurrido','Cuenta regresiva','Hora de finalizacion','[Volver]'].map((label,id) => item(label, () => { if (id<3) { s.timeView=id; if(this.persist()) this.note('Modo de tiempo guardado en el navegador.'); } this.back(); }));
@@ -436,6 +436,12 @@
             if(this.persist()) { this.home('start'); this.note('Falla reconocida. Queda PARADO; requiere un nuevo INICIO.'); }
         }
         setTemperature(t) { this.actual=t; this.control(0); }
+        controlLabel() {
+            const pending=this.tuner.state==='Ready' || this.controlDraft!==this.state.control.mode;
+            const calibrated=ssr.calibrated(this.tuner.state==='Ready'?this.tuner.result:this.state.control);
+            if(this.controlDraft===0) return pending?'HIST. Sin Guardar':'Histeresis';
+            return `${ssr.names[this.controlDraft]} ${!calibrated?'Sin Calibrar':pending?'Sin Guardar':'Calibrado'}`;
+        }
         startAutotune() {
             if(active(this.state.run.phase) || fault(this.state.run.phase) || this.cooling || !this.tuner.start(Math.round(this.sim*1000),this.actual,this.tuneTarget)) { this.back(); this.note('Autotune rechazado: parado, sensor valido y objetivo al menos 2 C por encima.',true); return; }
             if(this.persist()) { this.home('start'); this.note('Autotune simulado: maximo 45 min; no cuenta horas. PARAR cancela.'); }
@@ -622,7 +628,7 @@
                 if(this.editing) cursor={row:this.focus+1,col:14,blink:true};
             } else if(this.page==='config') {
                 put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'PID-Autotune'); put(3,1,'Tiempo');
-                put(1,14,'v1.9.2'); put(2,15,'Ayuda'); put(3,14,'Volver');
+                put(1,14,'v1.9.3'); put(2,15,'Ayuda'); put(3,14,'Volver');
                 selected=[[0,0],[1,0],[2,0],[3,0],[2,14],[3,13]][this.focus];
             } else if(this.page==='controlInfo') {
                 const calibration=this.tuner.state==='Ready'?this.tuner.result:s.control, preview={...calibration,mode:this.controlDraft};
