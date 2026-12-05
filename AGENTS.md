@@ -19,6 +19,8 @@ contador continuando; conservar esos ajustes. Sin PARAR ni borrado general de NV
 En la continuacion autorizada se cargo 1.9.0 por el mismo puerto y metodo: arranque
 CALENTANDO 28 C/10 h, contador 0 ms como el checkpoint previo, sensor/RTC/NVS/WDT OK,
 HISTERESIS sin sintonizar. No se inicio autotune ni se instalaron ganancias sinteticas.
+Por orden posterior "subila al esp32" se cargo 1.9.1 por USB: mismo estado antes
+y despues, CALENTANDO 28 C/10 h y contador 0 ms; sensor/RTC/NVS/WDT OK. Sin PARAR.
 
 Un solo controlador, un solo firmware. Debian headless, Arduino CLI oficial, Git,
 Makefile, Bash y tests C++ nativos. No PlatformIO, IDE, servidor, nube, CI remoto,

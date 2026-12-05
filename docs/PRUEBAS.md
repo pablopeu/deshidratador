@@ -1188,3 +1188,24 @@ Sin carga, reset ni órdenes al ESP32/bot real en esta entrega: el equipo conser
 1.9.0 instalado y la distribución anterior. 1.9.1 requiere una nueva orden de carga.
 Se publica como pre-release en feature/control-ssr; main conserva firmware 1.7.8.
 README principal y Pages se actualizan según el runbook y se verifica el commit built.
+
+
+## 2026-12-04 — carga USB de 1.9.1 autorizada
+
+Por orden explícita «subila al esp32» se instala la corrección de CFG.
+
+- [x] Puerto CP2102 único por `/dev/serial/by-id/`, acceso `sg dialout`.
+      `make usb PORT=...` terminó con código 0, hashes verificados y reset RTS final.
+      Firmware idéntico al tag v1.9.1; aplicación 1.315.264 bytes, RAM 61.152.
+- [x] Sin PARAR, INICIO, autotune, cambios de ajustes ni borrado de NVS.
+      Lectura serie pasiva antes/después: CALENTANDO, 28 C/10 h, contador 0 ms,
+      restante 36.000.000 ms; sensorOK/RTC/NVS/WDT=1, WiFi=0.
+- [x] Control HISTERESIS, potencia ordenada 100 %, SIN SINTONIZAR; resistencia
+      y ventilador ordenados ON, cooldown=0. No se instalaron ganancias sintéticas.
+- [x] Se comprobó carga y arranque, no navegación física por CFG ni contactos.
+      Logs completos privados en `.local/`, sin secretos publicados.
+
+El párrafo anterior de 1.9.1 sin cargar describe la fase de PC, previa a esta orden.
+La ayuda compilada ya está instalada. Sigue pendiente la integración térmica real.
+README y registro actualizados; publicación documental según runbook, sin cambiar
+firmware, versión ni tag.
