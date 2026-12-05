@@ -291,7 +291,7 @@ int main()
     assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "Reloj RTC", 9));
     assert(!memcmp(LiquidCrystal_I2C::cells[1] + 1, "WiFi", 4));
     assert(!memcmp(LiquidCrystal_I2C::cells[2] + 1, "Tiempo", 6));
-    assert(!memcmp(LiquidCrystal_I2C::cells[3], "[Ayuda]", 7));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3], "[SSR][Ayuda]", 12));
     assert(!memcmp(LiquidCrystal_I2C::cells[3] + 12, "[Volver]", 8));
     char version[32];
     snprintf(version, sizeof(version), "v%s", cfg::VERSION);
@@ -485,5 +485,49 @@ int main()
     draw(cooling, s);
     assert(!memcmp(LiquidCrystal_I2C::cells[3], "FINALIZADO", 10));
     puts("PASS LCD cooldown ENFRIANDO, confirmed Stop, fault priority and completed state without heat");
+
+    // SSR: borradores, confirmacion explicita y timeout sin acciones de control.
+    Display control;
+    control.begin();
+    s.cooling = s.fan = false;
+    s.phase = Phase::Idle;
+    control.rotate(3, s);
+    control.press(s);
+    control.rotate(3, s);
+    control.press(s);
+    draw(control, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "Modo: HISTERESIS", 15));
+    control.press(s);
+    control.rotate(1, s); // PI como borrador, sin escritura.
+    control.press(s);
+    assert(!control.read(action, value));
+    control.rotate(1, s);
+    control.press(s);
+    control.rotate(100, s);
+    draw(control, s);
+    assert(LiquidCrystal_I2C::blinking && LiquidCrystal_I2C::col == 16);
+    control.press(s);
+    control.rotate(1, s);
+    control.press(s);
+    draw(control, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "AUTOTUNE A 75C?", 15));
+    control.press(s); // No: vuelve sin emitir.
+    assert(!control.read(action, value));
+    control.press(s); // Otra vez confirmacion.
+    control.rotate(1, s);
+    control.press(s);
+    assert(control.read(action, value) && action == Action::StartAutotune && value == 75);
+    control.result(true, RejectReason::None);
+    s.tune = TuneState::Running;
+    s.tuneTarget = 75;
+    s.tuneElapsed = 123000;
+    draw(control, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[3], "SINTONIZANDO", 12));
+    assert(!memcmp(LiquidCrystal_I2C::cells[1], "AUTOTUNE 02:03", 14));
+    control.press(s);
+    control.rotate(1, s);
+    control.press(s);
+    assert(control.read(action, value) && action == Action::Stop);
+    puts("PASS SSR LCD draft mode/temperature, 75 C bound, explicit tune confirmation, progress and protected Stop");
 
 }

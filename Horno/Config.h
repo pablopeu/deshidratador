@@ -43,6 +43,10 @@ constexpr float HIGH_LIMIT = 85.0f;
 // Tiempos de control en milisegundos. SAVE_MS fija el intervalo de checkpoint NVS.
 constexpr uint32_t MIN_OFF_MS = 10000;
 constexpr uint32_t SAVE_MS = 30000;
+constexpr uint32_t SSR_WINDOW_MS = 2000;
+constexpr uint32_t TUNE_MAX_MS = 45 * 60000;
+constexpr uint32_t TUNE_LEG_MS = 15 * 60000;
+constexpr uint32_t TUNE_RESPONSE_MS = 3 * 60000;
 // Valores iniciales para simulacion; validar termicamente al integrar el horno.
 constexpr float COOLDOWN_TEMP = 35.0f;
 constexpr uint32_t COOLDOWN_STABLE_MS = 30000;

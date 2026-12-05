@@ -27,7 +27,8 @@ constexpr Field mainFields[] = {
     {2, 13, 5}  // PRG / P01 en marcha
 };
 constexpr Field wifiFields[] = {{3, 0, 11}, {3, 12, 8}};
-constexpr Field configFields[] = {{0, 0, 20}, {1, 0, 20}, {2, 0, 11}, {3, 0, 7}, {3, 12, 8}};
+constexpr Field configFields[] = {{0, 0, 20}, {1, 0, 20}, {2, 0, 11},
+                                  {3, 0, 5}, {3, 5, 7}, {3, 12, 8}};
 constexpr Field timeModeFields[] = {{0, 0, 20}, {1, 0, 20}, {2, 0, 20}, {3, 0, 8}};
 
 // Hora/minuto primero; despues fecha, guardar y volver.
@@ -79,6 +80,8 @@ const char* mainState(const Snapshot& s)
         return "RESET SENSOR";
     if (s.phase == Phase::Overheat)
         return "EXCESO TEMP";
+    if (s.tune == TuneState::Running && !fault(s.phase))
+        return "SINTONIZANDO";
     if (s.cooling && !fault(s.phase))
         return "ENFRIANDO";
     if (s.phase == Phase::Preheat && s.program.combined())
@@ -128,7 +131,7 @@ int Display::programAt(int index, const ProgramLibrary& library) const
 
 int Display::pickerPrograms(const Snapshot& s, const ProgramLibrary& library) const
 {
-    if (active(s.phase) || fault(s.phase))
+    if (active(s.phase) || fault(s.phase) || s.tune == TuneState::Running)
         return 0;
     int n = 0;
     for (const auto& p : library.programs)
@@ -155,7 +158,13 @@ int Display::count(const Snapshot& s, const ProgramLibrary& library) const
         case Clock:
             return 7;
         case Config:
-            return 5;
+            return 6;
+        case ControlMenu:
+            return 7;
+        case ControlModes:
+            return 4;
+        case ControlInfo:
+            return 1;
         case TimeMode:
         case Mode:
         case StepActions:
@@ -267,7 +276,9 @@ void Display::rotate(int d, const Snapshot& s, const ProgramLibrary* library)
     }
     if (editing)
     {
-        if (page == Clock)
+        if (page == ControlMenu)
+            draft = constrain(draft + d, 30, 75);
+        else if (page == Clock)
         {
             const int low[] = {0, 0, 1, 1, 2024};
             const int high[] = {23, 59, clockMonthDays(clockDraft.year, clockDraft.month), 12,
@@ -279,7 +290,7 @@ void Display::rotate(int d, const Snapshot& s, const ProgramLibrary* library)
                               focus == 0 ? cfg::MAX_TEMP : cfg::MAX_HOURS);
         return;
     }
-    if (page == Main && s.program.combined())
+    if (page == Main && (s.program.combined() || s.tune == TuneState::Running))
     {
         focus = ((focus >= 2 ? focus - 2 : 0) + d % 3 + 3) % 3 + 2;
         return;
@@ -303,6 +314,8 @@ void Display::press(const Snapshot& s, const ProgramLibrary* library)
         return;
     if (page == Main)
     {
+        if (s.tune == TuneState::Running && focus < 2)
+            return;
         if (s.program.combined() && focus < 2)
             focus = 2;
         if (editing)
@@ -322,7 +335,7 @@ void Display::press(const Snapshot& s, const ProgramLibrary* library)
             {
                 if (s.sensorObserving)
                     return;
-                if (active(s.phase) || s.cooling)
+                if (active(s.phase) || s.cooling || s.tune == TuneState::Running)
                     navigate(StopConfirm);
                 else if (fault(s.phase))
                     navigate(FaultConfirm);
@@ -351,11 +364,61 @@ void Display::press(const Snapshot& s, const ProgramLibrary* library)
             navigate(TimeMode, validTimeView((int)s.timeView) ? (int)s.timeView : 0);
         else if (focus == 3)
         {
+            controlDraftMode = s.tune == TuneState::Ready && s.control.mode == ControlMode::Hysteresis
+                                   ? ControlMode::Pi : s.control.mode;
+            tuneTarget = constrain(s.temp, 30, 75);
+            navigate(ControlMenu);
+        }
+        else if (focus == 4)
+        {
             helpOffset = 0;
             navigate(HelpConfig);
         }
-        else if (focus == 4)
+        else if (focus == 5)
             navigate(Main, 3);
+    }
+    else if (page == ControlMenu)
+    {
+        if (focus == 0)
+            navigate(ControlModes, (int)controlDraftMode);
+        else if (focus == 1)
+        {
+            if (editing)
+            {
+                tuneTarget = draft;
+                editing = false;
+            }
+            else
+            {
+                draft = tuneTarget;
+                editing = true;
+            }
+        }
+        else if (focus == 2)
+            navigate(TuneConfirm);
+        else if (focus == 3)
+            queueLocal(Action::SaveControl, (int)controlDraftMode, ControlMenu, 3);
+        else if (focus == 4)
+            queueLocal(Action::CancelAutotune, 0, Main, 2);
+        else if (focus == 5)
+            navigate(ControlInfo);
+        else
+            navigate(Config, 3);
+    }
+    else if (page == ControlModes)
+    {
+        if (focus < 3)
+            controlDraftMode = (ControlMode)focus;
+        navigate(ControlMenu);
+    }
+    else if (page == ControlInfo)
+        navigate(ControlMenu, 5);
+    else if (page == TuneConfirm)
+    {
+        if (focus == 1)
+            queueLocal(Action::StartAutotune, tuneTarget, Main, 2);
+        else
+            navigate(ControlMenu, 2);
     }
     else if (page == TimeMode)
     {
@@ -627,6 +690,29 @@ void Display::itemText(int index, const Snapshot& s, const ProgramLibrary& lib,
     const char* label = nullptr;
     switch (page)
     {
+        case ControlMenu:
+            if (index == 0)
+                snprintf(out, sizeof(out), "Modo: %s%s", controlName(controlDraftMode),
+                         controlDraftMode != s.control.mode ? "*" : "");
+            else if (index == 1)
+                snprintf(out, sizeof(out), "Objetivo tune: %02dC", editing ? draft : tuneTarget);
+            else if (index == 2)
+                label = "Iniciar autotune";
+            else if (index == 3)
+                label = "[Guardar control]";
+            else if (index == 4)
+                label = "Cancelar / parar";
+            else if (index == 5)
+                label = "Ver parametros";
+            else
+                label = "[Volver]";
+            break;
+        case ControlModes:
+        {
+            const char* labels[] = {"Histeresis", "PI calibrado", "PID calibrado", "[Volver]"};
+            label = labels[index];
+            break;
+        }
         case Mode:
         {
             const char* labels[] = {"Subprogramas", "Programas", "[Ayuda Programas]", "[Volver]"};
@@ -933,7 +1019,8 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
             focus = 2;
         for (int i = 0; i < 4; i++)
             put(rows[i], 0, 20, mainTemplate[i]);
-        number(rows[0], mainFields[0], editing && focus == 0 ? draft : s.temp);
+        number(rows[0], mainFields[0], s.tune == TuneState::Running ? (int)s.tuneTarget
+                                              : editing && focus == 0 ? draft : s.temp);
         number(rows[1], mainFields[1], editing && focus == 1 ? draft : s.hours);
         if (s.sensorOK)
             snprintf(b, sizeof(b), (s.actual < -9.9f || s.actual >= 99.95f) ? "%4.0f" : "%4.1f",
@@ -941,7 +1028,7 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
         else
             snprintf(b, sizeof(b), " ERR");
         put(rows[0], 5, 4, b);
-        if (s.program.combined())
+        if (s.program.combined() && s.tune != TuneState::Running)
         {
             char actual[8];
             if (s.sensorOK)
@@ -968,13 +1055,20 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
         timeLabel[3] = 0;  // Sin dos puntos; conservar F+N para dias siguientes.
         put(rows[1], 0, 3, timeLabel);
         put(rows[1], 5, 5, timeValue);
+        if (s.tune == TuneState::Running)
+        {
+            snprintf(b, sizeof(b), "AUTOTUNE %02lu:%02lu", (unsigned long)(s.tuneElapsed / 60000),
+                     (unsigned long)(s.tuneElapsed / 1000 % 60));
+            put(rows[1], 0, 20, b);
+        }
         put(rows[2], 0, 8, s.sensorObserving ? "[ESPERE]"
-                           : active(s.phase) || s.cooling ? "[PARAR ]"
+                           : active(s.phase) || s.cooling || s.tune == TuneState::Running ? "[PARAR ]"
                            : fault(s.phase) ? "[RESET ]" : "[INICIO]");
         rows[2][19] = networkAP() ? 'A' : networkConnected() ? (char)WIFI_CONNECTED_CHAR : '-';
         // Reservar la esquina para el reloj sin ocultar fallas ni RESET SENSOR.
         const char* state = mainState(s);
-        if (s.program.combined() && !active(s.phase) && !fault(s.phase))
+        if (s.program.combined() && !active(s.phase) && !fault(s.phase) &&
+            s.tune != TuneState::Running)
         {
             snprintf(b, sizeof(b), "P%02ld %s", (long)s.program.selected + 1, state);
             put(rows[3], 0, 14, b);
@@ -1026,7 +1120,8 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
         put(rows[2], 1, 10, "Tiempo");
         snprintf(b, sizeof(b), "v%s", cfg::VERSION);
         put(rows[2], 20 - strlen(b), strlen(b), b);
-        put(rows[3], 0, 7, "[Ayuda]");
+        put(rows[3], 0, 5, "[SSR]");
+        put(rows[3], 5, 7, "[Ayuda]");
         put(rows[3], 12, 8, "[Volver]");
         selected = configFields[focus];
     }
@@ -1084,6 +1179,35 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
         put(rows[3], 0, 8, "[Volver]");
         selected = {3, 0, 8};
     }
+    else if (page == TuneConfirm)
+    {
+        snprintf(b, sizeof(b), "AUTOTUNE A %02dC?", tuneTarget);
+        put(rows[0], 0, 20, b);
+        put(rows[1], 0, 20, "Sin horas; max 45min");
+        put(rows[2], 0, 20, "Calor y ventilacion");
+        put(rows[3], 0, 4, "[No]");
+        put(rows[3], 14, 4, "[Si]");
+        selected = {3, (uint8_t)(focus ? 14 : 0), 4};
+    }
+    else if (page == ControlInfo)
+    {
+        const auto& calibration = s.tune == TuneState::Ready ? s.tuneResult : s.control;
+        put(rows[0], 0, 20, s.tune == TuneState::None && s.control.calibrated()
+                                ? "CONTROL CALIBRADO" : tuneName(s.tune));
+        if (calibration.calibrated())
+        {
+            auto preview = calibration;
+            preview.mode = controlDraftMode;
+            snprintf(b, sizeof(b), "%s Kp %.2f", controlName(preview.mode), preview.kp());
+            put(rows[1], 0, 20, b);
+            snprintf(b, sizeof(b), "Ti %.0fs Td %.1fs", preview.ti(), preview.td());
+            put(rows[2], 0, 20, b);
+        }
+        else
+            put(rows[1], 0, 20, "SIN CALIBRACION");
+        snprintf(b, sizeof(b), "SSR %.0f%% %luC 2s", s.power, (unsigned long)calibration.temperature);
+        put(rows[3], 0, 20, b);
+    }
     else if (page >= Mode && page != SlotDelete && page != ProgramDelete)
     {
         const int n = count(s, lib);
@@ -1129,6 +1253,11 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
     // Indicador fijo de foco: reemplazar el separador o corchete inicial
     // sin desplazar los valores. En edicion, el bloque parpadea sobre el digito.
     int markerCol = selected.col;
+    if (page == ControlMenu && editing)
+    {
+        markerCol = 0;
+        selected.col = 16;
+    }
     if (page == Main)
     {
         if (focus < 2)
@@ -1136,7 +1265,7 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
     }
     else if ((page == Clock && focus < 5) || (page == SlotEdit && focus < 2))
         markerCol = selected.col - 1;
-    if (page != TimeMode && page != HelpPrograms && page != HelpConfig)
+    if (page != TimeMode && page != HelpPrograms && page != HelpConfig && page != ControlInfo)
         rows[selected.row][markerCol] = '>';
 
     writeChanges(rows);

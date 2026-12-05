@@ -51,6 +51,10 @@ constexpr char telegramHelp[] =
     "ventilador hasta 35 C durante 30 s o maximo 20 min. Con sensor invalido completa el limite. "
     "OTA espera el fin del enfriamiento. /iniciar puede comenzar un ciclo nuevo; "
     "/detener apaga ambas salidas.\n\n"
+    "CFG > SSR (solo local): Histeresis, PI o PID calibrado. Sin calibracion usa histeresis. "
+    "Autotune local confirmado: 30-75 C, hasta 45 min, sin contar horas de secado. "
+    "Al terminar, revisar y Guardar control; no inicia un ciclo. PI/PID usan ventanas SSR de 2 s. "
+    "Durante autotune solo consultas y /detener; no hay orden remota para sintonizar o guardar.\n\n"
     "Sensor y recuperacion:\n"
     "Ante falla, salida OFF inmediata. En un ciclo activo, con una lectura correcta de "
     "hasta 5 s de antiguedad y <83 C, observa hasta 5 s. Si confirma 3 lecturas frescas <83 C durante "
@@ -93,6 +97,24 @@ String report(const Snapshot& s)
              t, s.temp, s.hours, m / 60, m % 60, remaining / 60, remaining % 60,
              s.relay ? "ON" : "OFF", s.fan ? "ON" : "OFF", s.rtcOK ? "OK" : "ERROR");
     String result(b);
+    snprintf(b, sizeof(b), "\nControl: %s; potencia solicitada %.0f%%; calibracion: %s",
+             controlName(s.control.mode), s.power, s.control.calibrated() ? "SI" : "NO");
+    result += b;
+    if (s.tune != TuneState::None)
+    {
+        snprintf(b, sizeof(b), "\nAutotune: %s; objetivo %lu C. %s", tuneName(s.tune),
+                 (unsigned long)s.tuneTarget,
+                 s.tune == TuneState::Ready ? "Revisar y Guardar solo en CFG > SSR."
+                                           : "Inicio y guardado solo locales.");
+        result += b;
+        if (s.tune == TuneState::Running)
+        {
+            snprintf(b, sizeof(b), "\nEnsayo: %lu:%02lu; periodos %u/5, maximo 45 min.",
+                     (unsigned long)(s.tuneElapsed / 60000),
+                     (unsigned long)(s.tuneElapsed / 1000 % 60), s.tuneCycles);
+            result += b;
+        }
+    }
     if (s.cooling)
         result += "\nENFRIANDO: hasta 35 C durante 30 s o maximo 20 min. OTA espera; /iniciar comienza nuevo.";
     if (s.program.combined())

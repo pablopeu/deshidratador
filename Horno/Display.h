@@ -40,11 +40,17 @@ class Display
         HelpPrograms,
         HelpConfig,
         Execution,
-        Outcome
+        Outcome,
+        ControlMenu,
+        ControlModes,
+        TuneConfirm,
+        ControlInfo
     };
     Page page = Main;
     int focus = 0, draft = 0, origin = 3;
     ClockFields clockDraft;
+    ControlMode controlDraftMode = ControlMode::Hysteresis;
+    int tuneTarget = 60;
     bool editing = false, pending = false;
     Action action = Action::Status;
     int value = 0;

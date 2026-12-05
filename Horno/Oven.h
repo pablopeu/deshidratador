@@ -2,6 +2,7 @@
 #include "Config.h"
 #include "ProgramTypes.h"
 #include "Ventilation.h"
+#include "Autotune.h"
 #include <stdint.h>  // C/C++ standard library (no Arduino library to install)
 #include <math.h>  // C/C++ standard library (no Arduino library to install)
 #include <stddef.h>  // C/C++ standard library (no Arduino library to install)
@@ -106,6 +107,9 @@ class Oven
     bool sensorOK = false, relay = false, demand = false, dirty = false;
     // relay conserva su nombre interno: ahora solicita solo la resistencia (SSR).
     Ventilation ventilation;
+    ControlSettings control;
+    SsrControl regulator;
+    Autotune tune;
     uint32_t elapsedMs = 0, lastTick = 0, lastOff = 0, lastSample = 0;
     bool sampled = false;
     bool recovering = false;
@@ -120,6 +124,7 @@ class Oven
     void begin(uint32_t now)
     {
         lastTick = lastOff = now;
+        regulator.reset(now);
     }
 
     uint32_t duration() const
@@ -131,6 +136,8 @@ class Oven
     // sensor valido.
     void restore(const Record& r, uint32_t now)
     {
+        tune = Autotune{};
+        output(false, now);
         program = ProgramRun{};
         program.manualTemp = r.temp;
         program.manualHours = r.hours;
@@ -172,6 +179,10 @@ class Oven
     // Marcar transiciones para persistencia y cancelar demanda cuando se sale de un ciclo activo.
     void change(Phase p, uint32_t now)
     {
+        if (!active(p))
+            regulator.reset(now);
+        if (fault(p))
+            tune.abort(p == Phase::SensorFault ? TuneState::Sensor : TuneState::Cancelled);
         if (p == Phase::Done && active(phase))
             ventilation.start(now);
         if (p == Phase::Overheat || p == Phase::StorageFault || p == Phase::SystemFault)
@@ -260,12 +271,25 @@ class Oven
     // millis().
     void tick(uint32_t now)
     {
+        const bool tuning = tune.running();
         tickControl(now);
+        if (tuning && tune.running() && !fault(phase))
+            output(tune.update(now, lastSample, actual, fresh(now)), now);
+        if (tuning && !tune.running() && !fault(phase))
+        {
+            output(false, now);
+            ventilation.start(now);
+        }
         ventilation.tick(now, actual, fresh(now));
     }
 
     void tickControl(uint32_t now)
     {
+        if (!control.valid())
+        {
+            fail(Phase::StorageFault, now);
+            return;
+        }
         uint32_t dt = now - lastTick;
         lastTick = now;
         if (sensorAutoPending && now - sensorFaultSince >= cfg::SENSOR_AUTO_WINDOW_MS)
@@ -318,6 +342,7 @@ class Oven
                     hours = program.steps[program.index].hours;
                     elapsedMs = 0;
                     waitDirection();
+                    regulator.reset(now);
                     change(Phase::Preheat, now);
                     dirty = stepPending = true;
                     return;
@@ -339,8 +364,14 @@ class Oven
         }
         if (phase == Phase::Preheat && program.combined() && program.wait == 2)
         {
+            regulator.reset(now);
             demand = false;
             output(false, now);
+            return;
+        }
+        if (control.enabled())
+        {
+            output(regulator.update(now, lastSample, actual, temp, control), now);
             return;
         }
         // Histeresis: apagar en limite superior y encender en inferior; en precalentamiento pedir
@@ -358,9 +389,10 @@ class Oven
 
     bool start(uint32_t now)
     {
-        if (active(phase) || fault(phase) || !fresh(now) || actual >= cfg::HIGH_LIMIT)
+        if (active(phase) || fault(phase) || tune.running() || !fresh(now) || actual >= cfg::HIGH_LIMIT)
             return false;
         ventilation.cancel();
+        regulator.reset(now);
         elapsedMs = 0;
         if (program.combined())
         {
@@ -393,7 +425,7 @@ class Oven
 
     bool selectProgram(const ProgramLibrary& lib, int id, uint32_t now)
     {
-        if (active(phase) || fault(phase) || id < 0 || id >= (int)PROGRAM_COUNT ||
+        if (active(phase) || fault(phase) || tune.running() || id < 0 || id >= (int)PROGRAM_COUNT ||
             !validLibrary(lib) || !lib.programs[id].count)
             return false;
         const auto serial = program.serial;
@@ -420,7 +452,7 @@ class Oven
 
     bool selectManual(uint32_t now)
     {
-        if (active(phase) || fault(phase))
+        if (active(phase) || fault(phase) || tune.running())
             return false;
         const auto mt = program.manualTemp, mh = program.manualHours, serial = program.serial;
         program = ProgramRun{};
@@ -435,6 +467,14 @@ class Oven
 
     bool stop(uint32_t now)
     {
+        if (tune.running())
+        {
+            tune.abort();
+            regulator.reset(now);
+            output(false, now);
+            dirty = true;
+            return true;
+        }
         if (ventilation.cooling())
         {
             ventilation.cancel();
@@ -488,6 +528,7 @@ class Oven
         if (!sensorRestartReady(now) || !active(suspendedPhase))
             return false;
         const Phase previous = suspendedPhase;
+        regulator.reset(now);
         lastTick = now;
         recovering = false;
         demand = actual < temp;
@@ -499,11 +540,12 @@ class Oven
 
     bool setTemp(int n, uint32_t now)
     {
-        if (program.combined() || n < cfg::MIN_TEMP || n > cfg::MAX_TEMP)
+        if (program.combined() || tune.running() || n < cfg::MIN_TEMP || n > cfg::MAX_TEMP)
             return false;
         if (temp != n)
         {
             temp = n;
+            regulator.reset(now);
             program.manualTemp = n;
             dirty = true;
         }
@@ -514,7 +556,7 @@ class Oven
     // Reevaluar de inmediato: reducir horas por debajo de lo transcurrido finaliza el ciclo.
     bool setHours(int n, uint32_t now)
     {
-        if (program.combined() || n < cfg::MIN_HOURS || n > cfg::MAX_HOURS)
+        if (program.combined() || tune.running() || n < cfg::MIN_HOURS || n > cfg::MAX_HOURS)
             return false;
         if (hours != n)
         {
@@ -523,6 +565,19 @@ class Oven
             dirty = true;
         }
         tick(now);
+        return true;
+    }
+
+    bool startAutotune(uint32_t now, unsigned target)
+    {
+        if (active(phase) || fault(phase) || ventilation.cooling() || !fresh(now) ||
+            actual >= cfg::HIGH_LIMIT - 2 || sensorStableReadings < cfg::SENSOR_RECOVERY_READINGS ||
+            now - sensorStableSince < cfg::SENSOR_RECOVERY_MS ||
+            !tune.start(now, actual, target))
+            return false;
+        regulator.reset(now);
+        output(false, now);
+        dirty = true;  // Verificar el registro parado antes de permitir excitacion.
         return true;
     }
 };

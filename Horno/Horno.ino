@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v1.8.0
+// Horno de deshidratacion ESP32 - v1.9.0
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -18,6 +18,8 @@
 #include "RtcClock.h"
 #include "Oven.h"
 #include "Outputs.h"
+#include "ControlStorage.h"
+#include "ControlActions.h"
 #include "Display.h"
 #include "Input.h"
 #include "SensorRestart.h"
@@ -45,6 +47,7 @@ uint32_t announcedStep = 0, announcedSerial = 0;
 SensorRecoveryNotice sensorRecoveryNotice;
 Outputs physical;
 bool announcedCooling = false;
+TuneState announcedTune = TuneState::None;
 
 // Diagnostico de la tarea de entradas: la cola publica una copia de sus contadores.
 uint32_t debugLast = 0;
@@ -72,6 +75,10 @@ void debugReport(uint32_t now)
         physical.heater);
     Serial.printf("[VENTILACION] rele=%d cooldown=%d\n", physical.fan,
                   oven.ventilation.cooling());
+    Serial.printf("[CONTROL] %s potencia=%.1f%% tune=%s\n", controlName(oven.control.mode),
+                  oven.control.enabled() && !oven.tune.running()
+                      ? oven.regulator.percent() : oven.relay ? 100.0 : 0.0,
+                  tuneName(oven.tune.state));
 }
 
 // Unico punto de conmutacion durante el funcionamiento. La demanda logica no basta: NVS, watchdog
@@ -113,6 +120,14 @@ Snapshot snapshot()
     state.sensorRestartReady = state.sensorRecovered && active(oven.suspendedPhase);
     state.fan = physical.fan;
     state.cooling = oven.ventilation.cooling();
+    state.control = oven.control;
+    state.tuneResult = oven.tune.result;
+    state.tune = oven.tune.state;
+    state.tuneTarget = oven.tune.target;
+    state.tuneElapsed = oven.tune.elapsed(now);
+    state.tuneCycles = oven.tune.cycles;
+    state.power = oven.control.enabled() && !oven.tune.running()
+                      ? oven.regulator.percent() : physical.heater ? 100 : 0;
     return state;
 }
 
@@ -197,6 +212,8 @@ bool persist(uint32_t now)
 // apagar, luego persistir, luego permitir ON.
 void reconcile(uint32_t now)
 {  // OFF immediately; ON only after durable transition.
+    if (oven.tune.running() && (!storageOK || !watchdogOK || networkOTAUpdating()))
+        oven.fail(!storageOK ? Phase::StorageFault : Phase::SystemFault, now);
     if (!oven.relay)
         applyOutputs();
     if (oven.dirty || (active(oven.phase) && now - lastSave >= cfg::SAVE_MS))
@@ -216,6 +233,16 @@ void reconcile(uint32_t now)
     applyOutputs();
     if (mayReleaseControl(oven, physical))
         networkReleaseStart();
+    if (announcedTune != oven.tune.state)
+    {
+        announcedTune = oven.tune.state;
+        char notice[100];
+        snprintf(notice, sizeof(notice), "Autotune: %s. %s", tuneName(announcedTune),
+                 announcedTune == TuneState::Ready ? "Revise y GUARDE en CFG > SSR; no inicia ciclo."
+                                                   : "Consulte CFG > SSR; /detener cancela.");
+        networkNotice(notice);
+        Serial.println(notice);
+    }
     if (announcedCooling != oven.ventilation.cooling())
     {
         announcedCooling = oven.ventilation.cooling();
@@ -325,6 +352,13 @@ bool execute(Action a, int v, const LocalCommand* local = nullptr)
         reconcile(now);
         return false;
     }
+    if (oven.tune.running() && a != Action::Status && a != Action::Stop &&
+        a != Action::CancelAutotune)
+    {
+        commandReject = RejectReason::Tuning;
+        reconcile(now);
+        return false;
+    }
     switch (a)
     {
         case Action::Status:
@@ -344,6 +378,41 @@ bool execute(Action a, int v, const LocalCommand* local = nullptr)
         case Action::Stop:
             ok = oven.stop(now);
             break;
+        case Action::StartAutotune:
+        {
+            const auto result = local
+                ? startControlTune(oven, now, v, storageOK && watchdogOK,
+                                   []() { return networkReserveStart(); })
+                : ControlResult::Active;
+            ok = result == ControlResult::Started;
+            commandReject = result == ControlResult::SensorNotReady ? RejectReason::SensorNotReady
+                                                                    : RejectReason::Active;
+            break;
+        }
+        case Action::CancelAutotune:
+            ok = local && !active(oven.phase) &&
+                 (oven.tune.running() || oven.ventilation.cooling()) && oven.stop(now);
+            commandReject = RejectReason::Active;
+            break;
+        case Action::SaveControl:
+        {
+            const auto result = local
+                ? saveController(oven, now, v, storageOK && watchdogOK,
+                                 []() { return networkReserveStart(); },
+                                 [](const ControlSettings& value) { return writeControl(storage, value); })
+                : ControlResult::Active;
+            ok = result == ControlResult::Saved;
+            commandReject = result == ControlResult::NoCalibration ? RejectReason::NoCalibration
+                            : result == ControlResult::StorageFailed ? RejectReason::Storage
+                                                                      : RejectReason::Active;
+            if (result == ControlResult::StorageFailed)
+                storageOK = false;
+            if (ok)
+                Serial.printf("[CONTROL] Guardado %s Ku=%lu/1000 Pu=%lu ms T=%lu C\n",
+                              controlName(oven.control.mode), (unsigned long)oven.control.kuMilli,
+                              (unsigned long)oven.control.periodMs, (unsigned long)oven.control.temperature);
+            break;
+        }
         case Action::Acknowledge:
             ok = oven.acknowledge(now);
             if (cfg::SERIAL_VERBOSE)
@@ -480,6 +549,14 @@ void setup()
     // Leer registro persistido. Un registro ausente usa defaults; uno corrupto provoca falla, no
     // inicio automatico.
     storageOK = storage.begin("horno", false);
+    if (storageOK)
+    {
+        StoredControl savedControl;
+        if (loadControl(storage, savedControl))
+            oven.control = savedControl.settings;
+        else
+            storageOK = false;
+    }
     bool resumed = false;
     Phase persistedPhase = Phase::Idle;
     if (storageOK)

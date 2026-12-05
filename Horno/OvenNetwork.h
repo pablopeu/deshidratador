@@ -25,7 +25,10 @@ enum class Action : uint8_t
     SelectManual,
     RenameProgram,
     RestartSensorCycle,
-    ResetSensorFault
+    ResetSensorFault,
+    StartAutotune,  // Solo local; value contiene objetivo 30..75 C.
+    SaveControl,    // Solo local; value contiene ControlMode.
+    CancelAutotune  // Solo local; remoto usa /detener ya autorizado.
 };
 
 // Lista positiva: ninguna accion local nueva puede entrar desde Telegram por omision.
@@ -62,7 +65,9 @@ enum class RejectReason : uint8_t
     StepLimit,
     EmptyProgram,
     SensorNotReady,
-    NoSuspendedCycle
+    NoSuspendedCycle,
+    Tuning,
+    NoCalibration
 };
 inline const char* rejectText(RejectReason reason)
 {
@@ -92,6 +97,10 @@ inline const char* rejectText(RejectReason reason)
             return "Sensor no recuperado";
         case RejectReason::NoSuspendedCycle:
             return "Sin ciclo a retomar";
+        case RejectReason::Tuning:
+            return "Sintonizando SSR";
+        case RejectReason::NoCalibration:
+            return "Falta calibracion";
         default:
             return "No disponible";
     }
@@ -124,6 +133,12 @@ struct Snapshot
     bool sensorObserving = false;
     bool fan = false;
     bool cooling = false;
+    ControlSettings control{};
+    ControlSettings tuneResult{};
+    TuneState tune = TuneState::None;
+    uint32_t tuneTarget = 60, tuneElapsed = 0;
+    unsigned tuneCycles = 0;
+    float power = 0;
 };
 // Respuesta de la tarea de control al bot, con estado actualizado.
 struct Reply

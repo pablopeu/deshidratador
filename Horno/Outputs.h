@@ -9,7 +9,7 @@ struct Outputs
 
 inline bool mayReleaseControl(const Oven& oven, const Outputs& physical)
 {
-    return !active(oven.phase) && !oven.ventilation.cooling() &&
+    return !active(oven.phase) && !oven.tune.running() && !oven.ventilation.cooling() &&
            !physical.heater && !physical.fan;
 }
 
@@ -21,8 +21,9 @@ inline Outputs requestedOutputs(const Oven& oven, uint32_t now, bool storageOK,
     const bool cooling = oven.ventilation.cooling() &&
                          (oven.phase == Phase::Idle || oven.phase == Phase::Done ||
                           oven.phase == Phase::SensorFault);
-    const bool fan = cooling || (active(oven.phase) && oven.fresh(now));
-    const bool heat = fan && active(oven.phase) && oven.relay && oven.fresh(now) &&
+    const bool operating = active(oven.phase) || oven.tune.running();
+    const bool fan = cooling || (operating && oven.fresh(now));
+    const bool heat = fan && operating && oven.relay && oven.fresh(now) &&
                       !oven.dirty && !oven.stepPending;
     return {heat, fan};
 }
