@@ -100,7 +100,7 @@
         $('run-mode').textContent=model.isCombined()?pname(model.state.selected):'MANUAL';
         $('run-summary').textContent=active(r.phase)
             ? r.kind==='program' ? `Paso ${r.index+1} de ${r.steps.length} · ${r.phase==='Preheat'?'esperando temperatura':'mantenimiento'}. Acumulado ${duration(passed)} de ${duration(total)} de mantenimiento.` : `Ciclo manual · ${r.phase==='Preheat'?'precalentando':'en marcha'} · ${duration(r.elapsed)} transcurrido.`
-            : fault(r.phase)?'Falla enclavada. La salida simulada está OFF.':r.phase==='Done'?'Finalizado. Un nuevo inicio vuelve al primer paso.':'Sin ciclo activo.';
+            : fault(r.phase)?`Falla enclavada. Resistencia OFF; ventilador ${model.fan?'ON':'OFF'}.`:model.cooling?'Enfriando: resistencia OFF; ventilador hasta 35 °C durante 30 s o máximo 20 min.':r.phase==='Done'?'Finalizado. Un nuevo inicio vuelve al primer paso.':'Sin ciclo activo.';
         const serial=JSON.stringify([r.steps,r.index,r.phase]);
         if(serial===lastRun) return;
         lastRun=serial;
@@ -134,6 +134,7 @@
         }
         $('save-state').textContent=model.state.run.phase==='StorageFault'?'ERROR':'LOCAL';
         $('relay-state').textContent=model.relay?'ON':'OFF';
+        $('fan-state').textContent=model.fan?'ON':'OFF';
         $('relay-light').classList.toggle('on',model.relay);
         $('temperature-value').textContent=`${model.actual.toFixed(1)} °C`;
         $('temperature').value=model.actual;

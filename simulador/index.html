@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="../site-nav.css">
     <script defer src="large-temperature.js"></script>
+    <script defer src="ssr-control.js"></script>
     <script defer src="ui.js"></script>
     <script defer src="help-editor.js"></script>
     <script defer src="app.js"></script>
@@ -43,7 +44,7 @@
                         <div id="lcd" class="lcd" role="img" aria-label="Pantalla LCD del controlador" tabindex="0"></div>
                     </div>
                     <div class="device-bottom">
-                        <div class="device-status"><span id="relay-light" class="lamp"></span><span>SALIDA <strong id="relay-state">OFF</strong></span><small>Orden simulada</small></div>
+                        <div class="device-status"><span id="relay-light" class="lamp"></span><span>SSR <strong id="relay-state">OFF</strong> · VENT <strong id="fan-state">OFF</strong></span><small>Órdenes simuladas</small></div>
                         <div class="encoder-unit">
                             <span class="encoder-caption">GIRAR · PULSAR</span>
                             <div class="encoder-controls">
@@ -142,7 +143,7 @@
                 </aside>
             </div>
         </section>
-        <footer><span>Interfaz 1.7.8 · rama main</span><span>Girás para elegir. Pulsás para confirmar.</span></footer>
+        <footer><span>Interfaz 1.9.0 · versión en desarrollo</span><span>Girás para elegir. Pulsás para confirmar.</span></footer>
     </main>
 </body>
 </html>
