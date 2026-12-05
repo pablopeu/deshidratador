@@ -6,9 +6,9 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-**Esta guía describe 1.9.0 en desarrollo, rama `feature/control-ssr`.** `main` conserva el firmware estable 1.7.8. El sitio público documenta esta pre-release 1.9.0 por orden del usuario; no instala firmware. Podés ver la versión instalada entrando
-en **CFG**, a la derecha de la tercera fila. Las fuentes están en la
-[release de desarrollo v1.9.0](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.0).
+**Esta guía describe 1.9.1 en desarrollo, rama `feature/control-ssr`.** `main` conserva el firmware estable 1.7.8. El sitio público documenta esta pre-release 1.9.1 por orden del usuario; no instala firmware. Podés ver la versión instalada entrando
+en **CFG**, a la derecha de la segunda fila. Las fuentes están en la
+[release de desarrollo v1.9.1](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.1).
 
 Los mockups de LCD que siguen muestran las mismas cuatro filas y veinte columnas
 que dibuja el firmware. Son ejemplos de interfaz, con datos ilustrativos.
@@ -360,8 +360,9 @@ Entrá a **CFG** desde la principal. El menú no tiene un título que ocupe una 
 
 ![CFG con reloj, WiFi, tiempo, versión, Ayuda y Volver](docs/imagenes/cfg.svg)
 
-**SSR**, **Ayuda** y **Volver** ocupan la fila inferior. Volver conserva su posición
-a la derecha; SSR abre el ajuste del regulador.
+A la izquierda aparecen **Reloj RTC**, **WiFi**, **Tiempo** y **SSR**, una opción
+por fila, sin corchetes. A la derecha se alinean la versión en la segunda fila,
+**Ayuda** en la tercera y **Volver** en la cuarta. SSR abre el ajuste del regulador.
 Recordá que CFG vuelve a la principal tras **5 segundos** sin usar la perilla.
 
 ### Ajustar fecha y hora
@@ -635,7 +636,7 @@ RESET de usuario. Se puede consultar en el [sitio público de GitHub Pages](http
 o en la [red local](http://192.168.68.117:8136/flujo.html), enlazado desde el simulador.
 Elegí un tema y pulsá un nodo para leer sus condiciones y salidas. Tiene zoom,
 descarga SVG y una tabla de recuperación de los ocho estados. Está basado en
-v1.9.0 en esta rama; es documentación, sin conexión con el ESP32. La página pública
+v1.9.1 en esta rama; es documentación, sin conexión con el ESP32. La página pública
 se publica desde esta rama como versión en desarrollo, sin fusionar firmware con main.
 
 ## Probar la interfaz y editar las ayudas en el navegador
@@ -697,7 +698,7 @@ Las instrucciones para iniciarlo están al final, en
 
 | Duda | Explicación |
 | --- | --- |
-| No veo PRG o Biblioteca. | Revisá la versión en CFG. Esta guía describe 1.9.0; el firmware anterior tiene otros menús. |
+| No veo PRG o Biblioteca. | Revisá la versión en CFG. Esta guía describe 1.9.1; el firmware anterior tiene otros menús. |
 | El contador está en cero, aunque ya inicié. | Todavía puede estar esperando alcanzar la temperatura del primer paso. Las horas cuentan después. |
 | El tiempo total no coincide con las 11 h del ejemplo. | Las 11 h son solo mantenimiento; faltan las esperas para subir o bajar la temperatura. |
 | Guardé P01: ¿cómo lo uso? | Entrá a PRG > P01 > Elegir P01. El pie muestra P01 PARADO; INICIO comienza el ciclo. PRG pasa a P01 mientras corre. |
@@ -720,7 +721,7 @@ entrega quedan fijadas en su tag; la integracion conserva el firmware de v1.7.8.
 
 ### Herramienta de práctica local
 
-En una copia de `feature/control-ssr` o del tag `v1.9.0`, con Python 3 disponible:
+En una copia de `feature/control-ssr` o del tag `v1.9.1`, con Python 3 disponible:
 
 ```sh
 make mockup
@@ -765,6 +766,7 @@ no mediciones de giro, corriente o contactos.
 El [plan y contrato de control](docs/PLAN_CONTROL_SSR.md) documenta las etapas.
 1.9.0 agrega PI/PID y autotune y ya fue cargado por USB en el banco autorizado.
 Arrancó en histéresis, sin calibración, conservando 28 °C/10 h y precalentamiento.
+1.9.1 reorganiza únicamente CFG; compilado y publicado, todavía sin cargar al ESP32.
 La integración térmica sigue pendiente; las ganancias de simulación no se instalan.
 
 ### Preparar Debian
@@ -867,8 +869,8 @@ En combinado los campos son de lectura; Volver a manual aparece en PRG y dentro 
 Biblioteca > Programas cuando esta inactivo, recuperando los ajustes manuales anteriores.
 Una edicion de biblioteca exige volver a seleccionar antes del proximo inicio.
 
-CFG conserva Reloj RTC, WiFi, Tiempo/version y usa `[SSR][Ayuda][Volver]`
-en la cuarta fila, con Volver alineado a la derecha. CFG y sus subpantallas
+CFG muestra Reloj RTC, WiFi, Tiempo y SSR a la izquierda, sin corchetes; a la
+derecha, versión en fila 2, Ayuda en fila 3 y Volver en fila 4. CFG y sus subpantallas
 conservan timeout de **5 s**. Cada retorno conserva el foco de origen en la
 principal; los timeouts descartan borradores sin guardar ni ejecutar acciones.
 El AP conserva sus 5 minutos independientes. En el LCD las opciones de ayuda
@@ -961,7 +963,7 @@ recuperación de sensor de 1.7.8; PI/PID y autotune están en esta rama y tag 1.
 ```sh
 git clone https://github.com/pablopeu/deshidratador.git
 cd deshidratador
-git switch --detach v1.9.0
+git switch --detach v1.9.1
 make setup
 # Traer por un canal privado el Horno/Secrets.h vigente; no publicarlo.
 chmod 600 Horno/Secrets.h

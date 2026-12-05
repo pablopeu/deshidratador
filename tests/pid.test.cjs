@@ -9,7 +9,7 @@ function choose(m,label) {
 
 test('CFG SSR mantiene borradores, confirma autotune y el timeout no inicia ni cancela',()=>{
     const writes=[],m=new Model(null,s=>writes.push(s));
-    choose(m,'config'); choose(m,'[SSR]');
+    choose(m,'config'); choose(m,'SSR');
     choose(m,'Modo:'); choose(m,'PI calibrado');
     assert.equal(m.state.control.mode,0); assert.equal(writes.length,0);
     choose(m,'[Guardar control]'); assert.equal(m.error,true); assert.equal(writes.length,0);
@@ -17,7 +17,7 @@ test('CFG SSR mantiene borradores, confirma autotune y el timeout no inicia ni c
     assert.equal(m.tuneTarget,75);
     choose(m,'Iniciar autotune'); choose(m,'[No]'); assert.equal(m.tuner.running(),false);
     choose(m,'Iniciar autotune'); m.tick(5); assert.equal(m.page,'main'); assert.equal(m.tuner.running(),false);
-    choose(m,'config'); choose(m,'[SSR]'); choose(m,'Iniciar autotune'); choose(m,'[Si]');
+    choose(m,'config'); choose(m,'SSR'); choose(m,'Iniciar autotune'); choose(m,'[Si]');
     assert.equal(m.tuner.running(),true); assert.equal(m.state.run.phase,'Idle'); assert.equal(m.state.run.elapsed,0);
     m.tick(10); assert.equal(m.fan,true); assert.equal(m.relay,true);
     choose(m,'config'); m.tick(5);
@@ -79,7 +79,7 @@ test('autotune aborta por sensor, limite, falta de respuesta y no puede iniciar 
 });
 
 test('lectura de parametros mantiene 80 celdas y objetivo editable conserva cursor numerico',()=>{
-    const m=new Model(); choose(m,'config'); choose(m,'[SSR]');
+    const m=new Model(); choose(m,'config'); choose(m,'SSR');
     choose(m,'Objetivo tune:'); assert.deepEqual(m.view().cursor,{row:1,col:16,blink:true}); m.press();
     choose(m,'Ver parametros'); assert.match(m.view().rows[1],/SIN CALIBRACION/);
     assert.equal(m.view().rows.join('').length,80);

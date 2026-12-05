@@ -45,10 +45,10 @@ carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardwa
   Ajustes manuales solo en principal, borrador 30 s. Tercera fila:
   [INICIO][CFG][PRG] o [Pxx] en marcha, inicio/parar/reset cols 0..7, CFG 8..12,
   PRG/Pxx 13..17, WiFi en 19. CFG sin titulo: Reloj RTC fila 1, WiFi fila 2,
-  Tiempo y version corta alineada a la derecha fila 3; Ayuda izquierda y Volver
-  derecha (cols 12..19) en fila 4. Tiempo conserva cursor subrayado y texto completo. Desde 1.9.0 la cuarta fila
-  CFG es [SSR][Ayuda][Volver], cols 0..4 / 5..11 / 12..19; las otras tres
-  filas y la version conservan sus posiciones. SSR tiene timeout 5 s y borradores
+  Tiempo fila 3 y SSR fila 4, todos a la izquierda y sin corchetes. Desde 1.9.1,
+  version corta a la derecha fila 2, Ayuda fila 3 y Volver fila 4, tambien sin
+  corchetes; foco inmediatamente antes del texto. Tiempo conserva cursor subrayado
+  y texto completo en su selector. SSR tiene timeout 5 s y borradores
   que solo aplica Guardar; cerrar el menu no cancela autotune.
   Vista de lectura durante Preheat/Running tras 30 s sin actividad local: temperatura
   real con un decimal y c minuscula de segmentos en dos filas, sin circulo ni unidad

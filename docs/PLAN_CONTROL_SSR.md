@@ -165,7 +165,8 @@ con nota en el README principal; esto no integra ni carga firmware.
   un banco suelto sin marcador es un resultado nunca confirmado y no se usa.
   Corrupción del marcador durante el commit bloquea; no se promete recuperar datos
   corruptos. RunStorage, enum Phase y sus migraciones siguen intactos.
-- CFG conserva Reloj/WiFi/Tiempo/version; fila inferior `[SSR][Ayuda][Volver]`.
+- Desde 1.9.1, CFG: Reloj/WiFi/Tiempo/SSR a la izquierda sin corchetes;
+  versión/Ayuda/Volver a la derecha en filas 2/3/4.
   El menú SSR y sus borradores vencen a los 5 s y vuelven a CFG en principal.
   Guardar control y comenzar el ensayo excluyen OTA también durante sus escrituras.
 

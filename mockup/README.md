@@ -51,7 +51,8 @@ se usan para texto, sin título ni pie. Girar desplaza una línea; pulsar vuelve
 al menú y el timeout regresa a la principal. Los nombres de opciones y comandos
 se muestran en video invertido y sus explicaciones en texto normal; el resaltado
 acompaña al texto al desplazarlo. CFG también
-tiene Ayuda a la izquierda de su cuarta fila y Volver alineado a la derecha.
+muestra Reloj RTC, WiFi, Tiempo y SSR a la izquierda, sin corchetes; versión,
+Ayuda y Volver alineados a la derecha en filas 2, 3 y 4.
 Su ayuda explica Reloj RTC, WiFi y los modos Pas/Res/Fin.
 
 El botón Cargar ejemplo A-B-A-C prepara A=2 h/80 °C, B=3 h/50 °C y C=4 h/60 °C,
@@ -78,8 +79,8 @@ El mockup también permite comprobar la falla a 85 °C y su RESET local bajo 83 
 El guardado usa localStorage en este navegador y este origen (IP/puerto), con
 la clave `horno.ui.programas.v1`. Otro navegador o una URL distinta tienen su
 propia memoria. Las pantallas de WiFi y reloj son simuladas; CFG abre el menú
-de configuración con la nueva fila Ayuda/Volver. La versión visible 1.9.0 corresponde a la rama de desarrollo `feature/control-ssr`;
-main conserva firmware 1.7.8; por orden del usuario se publica el sitio 1.9.0
+de configuración con la nueva fila Ayuda/Volver. La versión visible 1.9.1 corresponde a la rama de desarrollo `feature/control-ssr`;
+main conserva firmware 1.7.8; por orden del usuario se publica el sitio 1.9.1
 como versión en desarrollo sin fusionar firmware.
 
 La UI está escrita en JavaScript para explorar el diseño sin compilar. No ejecuta
@@ -249,7 +250,7 @@ esta sincronizada. Las pruebas fisicas quedan pendientes.
 Abrir **flujo.html** en el mismo servidor del mockup (por ejemplo,
 http://192.168.68.117:8136/flujo.html). El enlace tambien esta en la portada.
 
-Documenta 1.9.0 en once diagramas, incluidos ventilador/cooldown y PI/PID/autotune: vista general, arranque
+Documenta 1.9.1 en once diagramas, incluidos ventilador/cooldown y PI/PID/autotune: vista general, arranque
 y memoria, ciclo/regulacion, recuperacion automatica del sensor, intervencion
 por Telegram/RESET, configuracion/LCD, programas/biblioteca, red/OTA y fallas.
 Cada nodo tiene condiciones, salidas y archivos fuente; los nodos con enlace
@@ -310,7 +311,9 @@ no verifica niveles eléctricos ni las carreras entre tareas. 1.8.0 solo separab
 
 ## PI/PID y autotune (1.9.0)
 
-CFG incluye SSR, Ayuda y Volver en la cuarta fila. SSR permite elegir un modo
+Desde 1.9.1, CFG incluye SSR a la izquierda en la cuarta fila; versión en la
+segunda, Ayuda en la tercera y Volver en la cuarta se alinean a la derecha,
+sin corchetes. SSR permite elegir un modo
 como borrador, ajustar objetivo 30–75 °C, confirmar autotune, revisar parámetros
 y Guardar control sin iniciar. El timeout de 5 s descarta borradores y no cancela
 un ensayo iniciado. PARAR confirmado o Cancelar / parar termina el ensayo.

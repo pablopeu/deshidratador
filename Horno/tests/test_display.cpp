@@ -280,7 +280,7 @@ int main()
     assert(!cancelClock.read(action, value) && !LiquidCrystal_I2C::blinking);
     assert(!memcmp(LiquidCrystal_I2C::cells[2] + 9, "CFG]", 4));
     puts("PASS clock editor cancel and timeout leave RTC unchanged");
-    // CONFIG sin titulo: version corta a la derecha del tercer renglon, Volver debajo.
+    // CONFIG sin titulo: cuatro opciones izquierdas y version/Ayuda/Volver a la derecha.
     Display menu;
     menu.begin();
     menu.rotate(3, s);
@@ -291,15 +291,16 @@ int main()
     assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "Reloj RTC", 9));
     assert(!memcmp(LiquidCrystal_I2C::cells[1] + 1, "WiFi", 4));
     assert(!memcmp(LiquidCrystal_I2C::cells[2] + 1, "Tiempo", 6));
-    assert(!memcmp(LiquidCrystal_I2C::cells[3], "[SSR][Ayuda]", 12));
-    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 12, "[Volver]", 8));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 1, "SSR", 3));
+    assert(!memcmp(LiquidCrystal_I2C::cells[2] + 15, "Ayuda", 5));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 14, "Volver", 6));
     char version[32];
     snprintf(version, sizeof(version), "v%s", cfg::VERSION);
-    assert(!memcmp(LiquidCrystal_I2C::cells[2] + 20 - strlen(version), version, strlen(version)));
+    assert(!memcmp(LiquidCrystal_I2C::cells[1] + 20 - strlen(version), version, strlen(version)));
     assert(!menu.read(action, value));
     menu.rotate(-1, s);
     draw(menu, s);
-    assert(LiquidCrystal_I2C::cells[3][12] == '>');
+    assert(LiquidCrystal_I2C::cells[3][13] == '>');
     menu.rotate(1, s);
     draw(menu, s);
     assert(LiquidCrystal_I2C::cells[0][0] == '>');

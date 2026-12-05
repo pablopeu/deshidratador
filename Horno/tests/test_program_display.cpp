@@ -234,7 +234,7 @@ int main()
     ui.choose("[Volver]");
     ui.choose("[Volver]");
     ui.choose("[CFG]");
-    ui.choose("[Ayuda]");
+    ui.choose("Ayuda");
     assert(!memcmp(LiquidCrystal_I2C::cells[0], "RELOJ RTC:", 10));
     fakeMillis += 5000;
     ui.display.render(ui.snapshot(), &ui.lib);

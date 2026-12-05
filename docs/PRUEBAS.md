@@ -1160,3 +1160,31 @@ por ello en una validación térmica física. No se requiere otra prueba del usu
 para cerrar el desarrollo de software. Quedan para la integración del horno la
 sintonía, respuesta térmica y validación del cooldown. LCD, bot y OTA reales no se
 probaron durante esta carga.
+
+
+## 2026-12-04 — 1.9.1: distribución de CFG
+
+Cambio pedido por el usuario: Reloj RTC, WiFi, Tiempo y SSR a la izquierda, sin
+corchetes; versión a la derecha en fila 2, Ayuda en fila 3 y Volver en fila 4.
+Se trasladan también sus focos del encoder. No cambia el control, NVS ni red.
+
+- [x] Baseline original reproducido: 18 ejecutables nativos / 140 grupos PASS,
+      36 pruebas JS antes de modificar.
+- [x] Misma suite completa aprobada después del cambio. Se adaptan las comprobaciones
+      existentes de distribución, navegación circular, acceso a ayuda y SSR,
+      retorno y timeout, sin agregar pruebas que dupliquen el renderizado.
+- [x] Compilación ESP32: sketch 1.315.119 bytes, aplicación 1.315.264 / 1.966.080
+      (66,90 %), RAM global 61.152 / 327.680. Dos slots OTA verificados.
+- [x] CFG SVG regenerado desde Display.cpp nativo. Simulador y documentación reflejan
+      las cuatro filas, versión 1.9.1 y focos antes del texto sin tapar letras.
+- [x] Chromium sobre exportación /deshidratador/: layout exacto, 80 celdas,
+      entrada SSR, borradores/confirmación/autotune sintético/Guardar sin iniciar,
+      timeout, escritorio/móvil sin desborde, once diagramas y galería 320 celdas;
+      sin errores JavaScript/HTTP. Sintaxis JS, exportador y diff --check aprobados.
+- [x] Ayuda LCD/Telegram y acciones revisadas, sin cambios: sus explicaciones y
+      permisos siguen vigentes. La ayuda contextual web de CFG sí describe el layout.
+
+Sin carga, reset ni órdenes al ESP32/bot real en esta entrega: el equipo conserva
+1.9.0 instalado y la distribución anterior. 1.9.1 requiere una nueva orden de carga.
+Se publica como pre-release en feature/control-ssr; main conserva firmware 1.7.8.
+README principal y Pages se actualizan según el runbook y se verifica el commit built.

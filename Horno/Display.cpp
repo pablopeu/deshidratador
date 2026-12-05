@@ -27,8 +27,8 @@ constexpr Field mainFields[] = {
     {2, 13, 5}  // PRG / P01 en marcha
 };
 constexpr Field wifiFields[] = {{3, 0, 11}, {3, 12, 8}};
-constexpr Field configFields[] = {{0, 0, 20}, {1, 0, 20}, {2, 0, 11},
-                                  {3, 0, 5}, {3, 5, 7}, {3, 12, 8}};
+constexpr Field configFields[] = {{0, 0, 20}, {1, 0, 13}, {2, 0, 13},
+                                  {3, 0, 13}, {2, 14, 6}, {3, 13, 7}};
 constexpr Field timeModeFields[] = {{0, 0, 20}, {1, 0, 20}, {2, 0, 20}, {3, 0, 8}};
 
 // Hora/minuto primero; despues fecha, guardar y volver.
@@ -1116,13 +1116,13 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
     else if (page == Config)
     {
         put(rows[0], 1, 19, s.rtcPresent ? "Reloj RTC" : "Reloj (sin RTC)");
-        put(rows[1], 1, 19, "WiFi");
-        put(rows[2], 1, 10, "Tiempo");
+        put(rows[1], 1, 12, "WiFi");
+        put(rows[2], 1, 12, "Tiempo");
+        put(rows[3], 1, 12, "SSR");
         snprintf(b, sizeof(b), "v%s", cfg::VERSION);
-        put(rows[2], 20 - strlen(b), strlen(b), b);
-        put(rows[3], 0, 5, "[SSR]");
-        put(rows[3], 5, 7, "[Ayuda]");
-        put(rows[3], 12, 8, "[Volver]");
+        put(rows[1], 20 - strlen(b), strlen(b), b);
+        put(rows[2], 15, 5, "Ayuda");
+        put(rows[3], 14, 6, "Volver");
         selected = configFields[focus];
     }
     else if (page == TimeMode)

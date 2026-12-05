@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v1.9.0
+// Horno de deshidratacion ESP32 - v1.9.1
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
