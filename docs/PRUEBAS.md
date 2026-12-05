@@ -1269,3 +1269,38 @@ README principal y gh-pages se actualizan con el runbook y built exacto.
 Arranque y carga comprobados; navegación física de CFG, Telegram y OTA no se
 probaron en esta carga. La integración térmica y sintonía del horno real siguen
 pendientes. No se requiere otra prueba del usuario para cerrar esta entrega.
+
+
+## 2026-12-05 — 1.9.3: estados explícitos del regulador y guía de uso
+
+El usuario pide retirar Modo: PI* y expresar la falta de calibración con palabras;
+también quitar la historia del firmware del README público.
+
+- [x] Baseline antes de modificar: 18 ejecutables / 140 grupos PASS y 36 pruebas JS.
+      Mismas suites completas aprobadas tras los cambios.
+- [x] Primera opción sin prefijo ni asterisco: PI/PID Sin Calibrar si no hay
+      parámetros disponibles; Sin Guardar para modo/resultado pendiente con
+      parámetros disponibles; Calibrado solo confirmado. Un ensayo nuevo exige
+      guardar aunque el modo coincida con el guardado. Histeresis pendiente se
+      abrevia HIST. Sin Guardar para entrar completa en 19 columnas.
+- [x] Selector Histeresis/PI/PID. Se prueban falta de calibración, cambio de modo
+      con calibración, guardado/restauración y resultado nuevo con el mismo modo.
+      Elegir sin guardar no escribe ni aplica; el rechazo sin calibración sigue vigente.
+- [x] Mockup sincronizado. Chromium sobre exportación /deshidratador/ comprueba
+      ambos estados Sin Calibrar/Sin Guardar, guardado sin iniciar, retornos y
+      timeout, escritorio/móvil sin desborde, once grafos y galería sin errores JS/HTTP.
+- [x] 30 SVG actuales desde Display.cpp, incluido ejemplo adicional de Sin Guardar;
+      captura HTML actual del editor. README explica estados actuales, sin narrar
+      entregas/cargas anteriores ni fases de desarrollo de funcionalidades.
+- [x] Notas de compilación, pinout y compatibilidad separadas en REFERENCIA_TECNICA;
+      se conservan límites de downgrade relevantes fuera de la guía de uso.
+      README principal recibe la misma limpieza manteniendo sus instrucciones
+      correspondientes al firmware de main; no se integra firmware nuevo.
+- [x] Build ESP32: sketch 1.315.271 bytes, aplicación 1.315.424 / 1.966.080
+      (66,91 %), RAM global 61.152 / 327.680. Dos slots OTA verificados.
+- [x] Control, autotune, persistencia y GPIO revisados sin cambios de comportamiento.
+      Se modifican presentación y documentación; ayudas/comandos revisados sin cambios.
+
+Sin carga ni órdenes al equipo en esta entrega. El ESP32 conserva 1.9.2 instalado;
+instalar la corrección 1.9.3 requiere nueva orden de carga. Publicación pre-release,
+README y Pages según runbook; no se marca ninguna prueba física por simulación.

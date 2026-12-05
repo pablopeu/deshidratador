@@ -79,8 +79,8 @@ El mockup también permite comprobar la falla a 85 °C y su RESET local bajo 83 
 El guardado usa localStorage en este navegador y este origen (IP/puerto), con
 la clave `horno.ui.programas.v1`. Otro navegador o una URL distinta tienen su
 propia memoria. Las pantallas de WiFi y reloj son simuladas; CFG abre el menú
-de configuración con la nueva fila Ayuda/Volver. La versión visible 1.9.2 corresponde a la rama de desarrollo `feature/control-ssr`;
-main conserva firmware 1.7.8; por orden del usuario se publica el sitio 1.9.2
+de configuración con la nueva fila Ayuda/Volver. La versión visible 1.9.3 corresponde a la rama de desarrollo `feature/control-ssr`;
+main conserva firmware 1.7.8; por orden del usuario se publica el sitio 1.9.3
 como versión en desarrollo sin fusionar firmware.
 
 La UI está escrita en JavaScript para explorar el diseño sin compilar. No ejecuta
@@ -250,7 +250,7 @@ esta sincronizada. Las pruebas fisicas quedan pendientes.
 Abrir **flujo.html** en el mismo servidor del mockup (por ejemplo,
 http://192.168.68.117:8136/flujo.html). El enlace tambien esta en la portada.
 
-Documenta 1.9.2 en once diagramas, incluidos ventilador/cooldown y PI/PID/autotune: vista general, arranque
+Documenta 1.9.3 en once diagramas, incluidos ventilador/cooldown y PI/PID/autotune: vista general, arranque
 y memoria, ciclo/regulacion, recuperacion automatica del sensor, intervencion
 por Telegram/RESET, configuracion/LCD, programas/biblioteca, red/OTA y fallas.
 Cada nodo tiene condiciones, salidas y archivos fuente; los nodos con enlace
@@ -335,3 +335,8 @@ Las ilustraciones LCD del README se regeneran desde Display.cpp mediante
 `python3 scripts/render-readme.py`; las filas, CGRAM, cursor y foco se obtienen
 del firmware actual. No dependen de localStorage ni de un ESP32. El editor de
 ayudas es una captura actual de la interfaz HTML.
+
+La primera opción de PID-Autotune indica Sin Calibrar, Sin Guardar o Calibrado,
+según la disponibilidad de parámetros y la confirmación. No se usa asterisco ni
+prefijo Modo. El selector ofrece Histeresis, PI y PID. Un resultado nuevo del
+ensayo requiere guardar aunque no cambie el modo.

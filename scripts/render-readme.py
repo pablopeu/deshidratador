@@ -16,7 +16,7 @@ screens = [json.loads(line) for line in subprocess.check_output([str(BUILD / 'sc
 for s in screens:
     assert len(s['cells']) == 80 and len(s['glyphs']) == 64
     title = {'control-ssr': 'PID-Autotune', 'cfg': 'Configuracion',
-             'control-modos': 'Modos de control', 'control-borrador': 'PI pendiente de guardar'}.get(
+             'control-modos': 'Modos de control', 'control-borrador': 'PI sin calibrar', 'control-sin-guardar': 'PI pendiente de guardar'}.get(
                  s['name'], s['name'].replace('-', ' ').capitalize())
     rows = [''.join(chr(c) if c >= 32 else '[CGRAM%d]' % c for c in s['cells'][r*20:r*20+20]) for r in range(4)]
     svg = ['<svg xmlns="http://www.w3.org/2000/svg" width="640" height="238" viewBox="0 0 640 238" role="img" aria-labelledby="title desc">',

@@ -692,8 +692,16 @@ void Display::itemText(int index, const Snapshot& s, const ProgramLibrary& lib,
     {
         case ControlMenu:
             if (index == 0)
-                snprintf(out, sizeof(out), "Modo: %s%s", controlName(controlDraftMode),
-                         controlDraftMode != s.control.mode ? "*" : "");
+            {
+                const bool pending = s.tune == TuneState::Ready || controlDraftMode != s.control.mode;
+                const bool calibrated = s.tune == TuneState::Ready ? s.tuneResult.calibrated()
+                                                                   : s.control.calibrated();
+                if (controlDraftMode == ControlMode::Hysteresis)
+                    label = pending ? "HIST. Sin Guardar" : "Histeresis";
+                else
+                    snprintf(out, sizeof(out), "%s %s", controlName(controlDraftMode),
+                             !calibrated ? "Sin Calibrar" : pending ? "Sin Guardar" : "Calibrado");
+            }
             else if (index == 1)
                 snprintf(out, sizeof(out), "Objetivo tune: %02dC", editing ? draft : tuneTarget);
             else if (index == 2)
@@ -709,7 +717,7 @@ void Display::itemText(int index, const Snapshot& s, const ProgramLibrary& lib,
             break;
         case ControlModes:
         {
-            const char* labels[] = {"Histeresis", "PI calibrado", "PID calibrado", "[Volver]"};
+            const char* labels[] = {"Histeresis", "PI", "PID", "[Volver]"};
             label = labels[index];
             break;
         }

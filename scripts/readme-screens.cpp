@@ -252,10 +252,12 @@ int main()
         Screen u;
         u.control();
         u.dump("control-ssr");
-        u.choose("Modo:");
+        u.choose("Histeresis");
         u.dump("control-modos");
-        u.choose("PI calibrado");
+        u.choose("PI");
         u.dump("control-borrador");
+        u.s.control = {ControlMode::Hysteresis, 32000, 60000, 60};
+        u.dump("control-sin-guardar");
         u.choose("Iniciar autotune");
         u.dump("autotune-confirmar");
     }

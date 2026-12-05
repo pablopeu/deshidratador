@@ -497,11 +497,25 @@ int main()
     control.rotate(2, s);
     control.press(s);
     draw(control, s);
-    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "Modo: HISTERESIS", 15));
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "Histeresis", 10));
     control.press(s);
     control.rotate(1, s); // PI como borrador, sin escritura.
     control.press(s);
     assert(!control.read(action, value));
+    draw(control, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "PI Sin Calibrar", 15));
+    s.control = {ControlMode::Hysteresis, 32000, 60000, 60};
+    draw(control, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "PI Sin Guardar", 14));
+    s.control.mode = ControlMode::Pi;
+    draw(control, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "PI Calibrado", 12));
+    s.tune = TuneState::Ready;
+    s.tuneResult = s.control;
+    draw(control, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "PI Sin Guardar", 14));
+    s.tune = TuneState::None;
+    s.control = {};
     control.rotate(1, s);
     control.press(s);
     control.rotate(100, s);

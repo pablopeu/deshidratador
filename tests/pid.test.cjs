@@ -10,7 +10,9 @@ function choose(m,label) {
 test('CFG PID-Autotune mantiene borradores, confirma autotune y el timeout no inicia ni cancela',()=>{
     const writes=[],m=new Model(null,s=>writes.push(s));
     choose(m,'config'); choose(m,'PID-Autotune');
-    choose(m,'Modo:'); choose(m,'PI calibrado');
+    choose(m,'Histeresis'); choose(m,'PI');
+    assert.equal(m.items()[0].label,'PI Sin Calibrar');
+    m.controlDraft=2; assert.equal(m.items()[0].label,'PID Sin Calibrar');m.controlDraft=1;
     assert.equal(m.state.control.mode,0); assert.equal(writes.length,0);
     choose(m,'[Guardar control]'); assert.equal(m.error,true); assert.equal(writes.length,0);
     choose(m,'Objetivo tune:'); m.rotate(100); m.press();
@@ -33,6 +35,12 @@ test('guardar calibracion exige resultado completo; persiste modo sin iniciar y 
     m.stop(); m.tuner.state='Ready'; m.tuner.result={mode:1,kuMilli:32000,periodMs:60000,temperature:60}; m.controlDraft=2;
     m.saveControl(); assert.equal(m.state.control.mode,2); assert.equal(m.state.run.phase,'Idle'); assert.equal(m.relay,false);
     const restored=new Model(m.state); assert.equal(restored.state.control.mode,2); assert.equal(restored.tuner.running(),false);
+    choose(restored,'config'); choose(restored,'PID-Autotune');
+    assert.equal(restored.items()[0].label,'PID Calibrado');
+    restored.controlDraft=1; assert.equal(restored.items()[0].label,'PI Sin Guardar');
+    restored.controlDraft=0; assert.equal(restored.items()[0].label,'HIST. Sin Guardar');
+    restored.controlDraft=2;restored.tuner.state='Ready';restored.tuner.result={...restored.state.control};
+    assert.equal(restored.items()[0].label,'PID Sin Guardar');
     const invalid=JSON.parse(JSON.stringify(m.state)); invalid.control.periodMs=0;
     const failed=new Model(invalid); assert.equal(failed.state.run.phase,'StorageFault'); assert.equal(failed.relay,false);
 });
