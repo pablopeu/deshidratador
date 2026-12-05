@@ -1,8 +1,8 @@
 /* Modelo de interfaz del mockup. No contiene comunicacion con el ESP32. */
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory(require('./large-temperature.js'));
-    else root.HornoMock = factory(root.HornoLargeTemperature);
-}(typeof globalThis !== 'undefined' ? globalThis : this, function (largeTemperature) {
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('./large-temperature.js'),require('./ssr-control.js'));
+    else root.HornoMock = factory(root.HornoLargeTemperature,root.HornoSsr);
+}(typeof globalThis !== 'undefined' ? globalThis : this, function (largeTemperature,ssr) {
     'use strict';
     const letters = 'ABCDEFGHIJ';
     const pad = n => String(n).padStart(2, '0');
@@ -17,7 +17,7 @@
     const active = phase => phase === 'Preheat' || phase === 'Running';
     const fault = phase => ['SensorFault', 'Overheat', 'StorageFault', 'SystemFault'].includes(phase);
     const phases = { Idle:'PARADO', Preheat:'CALENTANDO', Running:'EN MARCHA', Done:'FINALIZADO', SensorFault:'RESET SENSOR', Overheat:'EXCESO TEMP', StorageFault:'ERROR MEMORIA', SystemFault:'ERROR SISTEMA' };
-    // Filas de HelpText.h 1.8.0; respetar los saltos elegidos en el editor.
+    // Filas de HelpText.h 1.9.0; respetar los saltos elegidos en el editor.
     const helpArticles = {
         "programs": [
             "Los subprogramas ",
@@ -95,7 +95,26 @@
             "Al finalizar enfria",
             "hasta 35C por 30s;",
             "maximo 20 minutos.",
-            "OTA espera ese fin."
+            "OTA espera ese fin.",
+            "CFG > SSR: control.",
+            "Sin calibrar usa",
+            "HISTERESIS +/-2C.",
+            "PI/PID: ventana 2s.",
+            "AUTOTUNE: 30 a 75C,",
+            "maximo 45 minutos.",
+            "Solo estando parado",
+            "y sensor estable.",
+            "No cuenta las horas",
+            "de mantenimiento.",
+            "Confirme INICIAR.",
+            "Revise el resultado",
+            "y GUARDE CONTROL.",
+            "Guardar no inicia.",
+            "PARAR cancela todo.",
+            "Si falla el sensor,",
+            "aborta sin guardar.",
+            "Timeout del menu no",
+            "cancela el ensayo."
         ]
     };
     const helpTerms = ['Subprogramas','Programas','Reloj RTC','WiFi','Tiempo','Pas','Res','Fin','Config.','Guardar','Volver a manual','Volver','Agregar paso','Seleccionar','Elegir','PRG','Biblioteca','INICIO','Crear'];
@@ -111,14 +130,14 @@
         return {text,inverse};
     })]));
     function defaults() {
-        return { schema:1, slots:Array(10).fill(null), programs:Array(10).fill(null), names:Array(10).fill(''), manual:{ temp:60, hours:8 }, selected:null, timeView:0, clockOffset:0, rtcManual:false, rtcValid:true, wifi:false, run:{ phase:'Idle', kind:'manual', temp:60, hours:8, elapsed:0, steps:[], index:0, source:null, wait:null } };
+        return { schema:1, slots:Array(10).fill(null), programs:Array(10).fill(null), names:Array(10).fill(''), manual:{ temp:60, hours:8 }, control:ssr.empty(), selected:null, timeView:0, clockOffset:0, rtcManual:false, rtcValid:true, wifi:false, run:{ phase:'Idle', kind:'manual', temp:60, hours:8, elapsed:0, steps:[], index:0, source:null, wait:null } };
     }
     function validState(s) {
         const settings = v => v && Number.isInteger(v.temp) && v.temp >= 20 && v.temp <= 80 && Number.isInteger(v.hours) && v.hours >= 1 && v.hours <= 99;
         return s && s.schema === 1 && Array.isArray(s.slots) && s.slots.length === 10 && s.slots.every(v => v === null || settings(v)) &&
             Array.isArray(s.programs) && s.programs.length === 10 && s.programs.every(p => p === null || (Array.isArray(p) && p.length >= 1 && p.length <= 20 && p.every(id => Number.isInteger(id) && id >= 0 && id < 10 && s.slots[id]))) &&
             (s.names === undefined || (Array.isArray(s.names) && s.names.length === 10 && s.names.every(name => typeof name === 'string' && name === sanitizeProgramName(name)))) &&
-            settings(s.manual) && (s.selected === null || (Number.isInteger(s.selected) && s.selected >= 0 && s.selected < 10 && s.programs[s.selected])) &&
+            (s.control===undefined || ssr.valid(s.control)) && settings(s.manual) && (s.selected === null || (Number.isInteger(s.selected) && s.selected >= 0 && s.selected < 10 && s.programs[s.selected])) &&
             [0,1,2].includes(s.timeView) && Number.isFinite(s.clockOffset) && typeof s.rtcValid === 'boolean' && s.run && settings(s.run) &&
             Object.hasOwn(phases, s.run.phase) && ['manual','program'].includes(s.run.kind) && Number.isFinite(s.run.elapsed) && s.run.elapsed >= 0 && s.run.elapsed <= s.run.hours * 3600 &&
             Array.isArray(s.run.steps) && (s.run.kind === 'manual' || (s.run.steps.length >= 1 && s.run.steps.length <= 20 && Number.isInteger(s.run.index) && s.run.index >= 0 && s.run.index < s.run.steps.length && s.run.steps.every(v => settings(v) && Number.isInteger(v.id) && v.id >= 0 && v.id < 10)));
@@ -127,6 +146,9 @@
         constructor(saved, save = () => {}) {
             this.state = saved && validState(saved) ? clone(saved) : defaults();
             if(!this.state.names) this.state.names=Array(10).fill('');
+            if(!this.state.control) this.state.control=ssr.empty();
+            this.regulator=new ssr.Regulator(); this.tuner=new ssr.Tuner();
+            this.controlDraft=0; this.tuneTarget=60;
             this.save = save;
             this.page = 'main'; this.focus = 0; this.context = {}; this.stack = [];
             this.wall = 0; this.interacted = 0; this.sim = 0; this.lastOff = 0;
@@ -151,7 +173,7 @@
             try { this.save(clone(this.state)); return true; }
             catch {
                 this.state.run.phase = 'StorageFault'; this.output(false);
-                this.cooling=false; this.fan=false;
+                this.cooling=false; this.fan=false; this.tuner.abort();
                 this.note('No se pudo guardar en este navegador. La salida simulada queda OFF.', true);
                 return false;
             }
@@ -182,7 +204,7 @@
             if (active(r.phase) || fault(r.phase) || r.phase === 'Done') return r;
             return this.isCombined() ? { ...this.selectedSteps()[0], phase:'Idle' } : { ...this.state.manual, phase:'Idle' };
         }
-        mainItems() { return this.isCombined() ? ['start','config','mode'] : ['temp','hours','start','config','mode']; }
+        mainItems() { return this.isCombined() || this.tuner.running() ? ['start','config','mode'] : ['temp','hours','start','config','mode']; }
         open(page, context = {}, focus = 0) {
             this.stack.push({ page:this.page, context:this.context, focus:this.focus });
             this.page = page; this.context = context; this.focus = focus; this.editing = null;
@@ -260,7 +282,17 @@
                     const total = r.steps.reduce((n,v) => n+v.hours*3600,0);
                     return [item(this.state.names[r.source]?`${pname(r.source)} ${this.state.names[r.source]} ${pad(r.index+1)}/${pad(r.steps.length)}`:`${pname(r.source)} ${pad(r.index+1)}/${pad(r.steps.length)} ${letters[r.steps[r.index].id]}`, () => {}), item(`Paso: ${duration(r.elapsed)}`, () => {}), item(`Pas: ${duration(passed)}`, () => {}), item(`Res: ${duration(total-passed,true)}`, () => {}), item('Sin contar esperas', () => {}), ...r.steps.map((v,i) => item(`${pad(i+1)} ${letters[v.id]} ${v.temp}C ${pad(v.hours)}h`, () => {})), item('[Volver]',back)];
                 }
-                case 'config': return [item('Reloj RTC', () => this.openClock()), item('WiFi', () => this.open('wifi',{},1)), item('Tiempo', () => this.open('timeMode',{},s.timeView)), item('[Ayuda]', () => this.open('help',{ topic:'config',offset:0 })), item('[Volver]',back)];
+                case 'config': return [item('Reloj RTC', () => this.openClock()), item('WiFi', () => this.open('wifi',{},1)), item('Tiempo', () => this.open('timeMode',{},s.timeView)), item('[SSR]',()=>{ this.controlDraft=this.tuner.state==='Ready' && s.control.mode===0?1:s.control.mode; this.tuneTarget=clamp(s.run.temp,30,75); this.open('ssr'); }), item('[Ayuda]', () => this.open('help',{ topic:'config',offset:0 })), item('[Volver]',back)];
+                case 'ssr': return [
+                    item(`Modo: ${ssr.names[this.controlDraft]}${this.controlDraft!==s.control.mode?'*':''}`,()=>this.open('controlModes',{},this.controlDraft)),
+                    item(`Objetivo tune: ${pad(this.editing?.kind==='tuneTarget'?this.editing.value:this.tuneTarget)}C`,()=>this.edit('tuneTarget',this.tuneTarget,30,75)),
+                    item('Iniciar autotune',()=>this.confirm(`AUTOTUNE A ${pad(this.tuneTarget)}C?`,'Sin horas; max 45min',()=>this.startAutotune())),
+                    item('[Guardar control]',()=>this.saveControl()),
+                    item('Cancelar / parar',()=>{ if(this.tuner.running() || this.cooling) this.stop(); else this.note('No hay autotune ni enfriamiento para cancelar.',true); }),
+                    item('Ver parametros',()=>this.open('controlInfo')),item('[Volver]',back)
+                ];
+                case 'controlModes': return ['Histeresis','PI calibrado','PID calibrado','[Volver]'].map((label,id)=>item(label,()=>{ if(id<3) this.controlDraft=id; this.back(); }));
+                case 'controlInfo': return [item('[Volver]',back)];
                 case 'help': return [item('[Volver]',back)];
                 case 'timeMode': return ['Transcurrido','Cuenta regresiva','Hora de finalizacion','[Volver]'].map((label,id) => item(label, () => { if (id<3) { s.timeView=id; if(this.persist()) this.note('Modo de tiempo guardado en el navegador.'); } this.back(); }));
                 case 'wifi': return [item(this.apUntil > this.wall ? '[Cerrar AP]' : '[Config.]', () => { this.apUntil = this.apUntil > this.wall ? 0 : this.wall+300; this.note(this.apUntil ? 'AP simulado abierto durante 5 minutos. No se creó ninguna red real.' : 'AP simulado cerrado.'); }), item('[Volver]',back)];
@@ -292,7 +324,9 @@
         }
         commitEdit() {
             const e = this.editing; this.editing = null;
-            if(e.kind === 'slotTemp') this.slotDraft.temp = e.value;
+            if(e.kind==='temp') this.regulator.reset(Math.round(this.sim*1000));
+            if(e.kind === 'tuneTarget') this.tuneTarget=e.value;
+            else if(e.kind === 'slotTemp') this.slotDraft.temp = e.value;
             else if(e.kind === 'slotHours') this.slotDraft.hours = e.value;
             else if(e.kind.startsWith('clock:')) {
                 this.clockDraft[e.kind.split(':')[1]] = e.value;
@@ -306,23 +340,26 @@
             }
         }
         mainPress(key) {
+            if(this.tuner.running() && ['temp','hours'].includes(key)) return;
             if(key === 'temp') this.edit('temp',this.state.manual.temp,20,80);
             if(key === 'hours') this.edit('hours',this.state.manual.hours,1,99);
             if(key === 'config') this.open('config');
             if(key === 'mode') this.openPicker();
             if(key === 'start') {
-                if(active(this.state.run.phase) || this.cooling) this.confirm('DETENER EL HORNO?','Se cancela el ciclo',() => this.stop());
+                if(active(this.state.run.phase) || this.cooling || this.tuner.running()) this.confirm('DETENER EL HORNO?','Se cancela el ciclo',() => this.stop());
                 else if(fault(this.state.run.phase)) this.confirm('RECONOCER ERROR?','Sensor fresco y <83C',() => this.acknowledge());
                 else this.start();
             }
         }
         confirm(title,subtitle,accept) { this.open('confirm',{ title,subtitle,accept }); }
         saveSlot() {
+            if(this.tuner.running()) { this.note('Sintonizando: solo consultas y PARAR.',true); return; }
             const d = this.slotDraft;
             this.state.slots[d.id] = { temp:d.temp, hours:d.hours };
             if(this.persist()) { this.slotDraft=null; this.back(); this.note(`Subprograma ${letters[d.id]} guardado: ${d.hours} h a ${d.temp} °C.`); }
         }
         deleteSlot(id) {
+            if(this.tuner.running()) { this.note('Sintonizando: solo consultas y PARAR.',true); return; }
             const used = this.state.programs.findIndex(p => p && p.includes(id));
             if(used >= 0) { this.back(); this.note(`No se puede borrar ${letters[id]}: usado en ${pname(used)}.`,true); return; }
             this.state.slots[id] = null;
@@ -345,25 +382,27 @@
             this.note(`Letra ${letters[id]} agregada al borrador. Elegí Guardar para conservar el programa.`);
         }
         saveProgram() {
+            if(this.tuner.running()) { this.note('Sintonizando: solo consultas y PARAR.',true); return; }
             const d = this.programDraft;
             if(!d.steps.length) { this.note('Un programa necesita al menos un paso.',true); return; }
             this.state.programs[d.id] = clone(d.steps);
             if(this.persist()) { this.programDraft=null; this.back(); this.note(`${pname(d.id)} guardado: ${d.steps.map(i => letters[i]).join('-')}. Todavía no se inició.`); }
         }
         deleteProgram(id) {
+            if(this.tuner.running()) { this.note('Sintonizando: solo consultas y PARAR.',true); return; }
             if(this.state.selected === id || (active(this.state.run.phase) && this.state.run.source === id)) { this.back(); this.note('Programa seleccionado o activo. Volvé a manual antes de borrarlo.',true); return; }
             this.state.programs[id]=null;
             this.state.names[id]='';
             if(this.persist()) { this.returnTo('programs'); this.note(`${pname(id)} borrado de la memoria simulada.`); }
         }
         selectManual() {
-            if(active(this.state.run.phase) || fault(this.state.run.phase)) { this.note('Detené o reconocé la falla antes de cambiar el modo.',true); return; }
+            if(this.tuner.running() || active(this.state.run.phase) || fault(this.state.run.phase)) { this.note('Detené o reconocé la falla antes de cambiar el modo.',true); return; }
             this.state.selected=null;
             this.state.run={ phase:'Idle',kind:'manual',...clone(this.state.manual),elapsed:0,steps:[],index:0,source:null,wait:null };
             if(this.persist()) { this.home('mode'); this.note('Modo manual seleccionado. Conserva sus últimos ajustes.'); }
         }
         selectProgram() {
-            if(active(this.state.run.phase) || fault(this.state.run.phase)) { this.note('No se puede cambiar el programa durante un ciclo o falla.',true); return; }
+            if(this.tuner.running() || active(this.state.run.phase) || fault(this.state.run.phase)) { this.note('No se puede cambiar el programa durante un ciclo o falla.',true); return; }
             const id=this.context.id, steps=this.resolve(id);
             if(JSON.stringify(steps) !== this.context.fingerprint) { this.note('La receta cambió. Volvé a revisar el programa.',true); return; }
             this.state.selected=id;
@@ -371,8 +410,8 @@
             if(this.persist()) { this.home('start'); this.note(`${pname(id)} seleccionado. Pulsá INICIO para comenzar.`); }
         }
         start() {
-            if(fault(this.state.run.phase) || active(this.state.run.phase) || !Number.isFinite(this.actual) || this.actual >= 85) { this.note('Inicio rechazado por estado o temperatura.',true); return; }
-            this.cooling=false;
+            if(this.tuner.running() || fault(this.state.run.phase) || active(this.state.run.phase) || !Number.isFinite(this.actual) || this.actual >= 85) { this.note('Inicio rechazado por estado o temperatura.',true); return; }
+            this.cooling=false; this.regulator.reset(Math.round(this.sim*1000));
             if(this.isCombined()) {
                 const steps=this.selectedSteps();
                 this.state.run={phase:'Preheat',kind:'program',temp:steps[0].temp,hours:steps[0].hours,elapsed:0,steps:clone(steps),index:0,source:this.state.selected,wait:null};
@@ -389,7 +428,7 @@
             r.wait=r.kind==='manual' ? 'up' : this.actual > r.temp ? 'down' : 'up';
             this.demand=r.wait==='up' && this.actual < r.temp;
         }
-        stop() { if(!fault(this.state.run.phase)) this.state.run.phase='Idle'; this.cooling=false; this.fan=false; this.output(false); if(this.persist()) { this.home('start'); this.note('Ciclo y ventilacion detenidos. Otro INICIO comienza desde el principio.'); } }
+        stop() { this.tuner.abort(); this.regulator.reset(Math.round(this.sim*1000)); if(!fault(this.state.run.phase)) this.state.run.phase='Idle'; this.cooling=false; this.fan=false; this.output(false); if(this.persist()) { this.home('start'); this.note('Ciclo y ventilacion detenidos. Otro INICIO comienza desde el principio.'); } }
         acknowledge() {
             const r=this.state.run;
             if(!['Overheat','SensorFault'].includes(r.phase) || this.actual>=83) { this.back(); this.note('RESET rechazado: requiere falla térmica y lectura menor a 83 °C.',true); return; }
@@ -397,17 +436,37 @@
             if(this.persist()) { this.home('start'); this.note('Falla reconocida. Queda PARADO; requiere un nuevo INICIO.'); }
         }
         setTemperature(t) { this.actual=t; this.control(0); }
+        startAutotune() {
+            if(active(this.state.run.phase) || fault(this.state.run.phase) || this.cooling || !this.tuner.start(Math.round(this.sim*1000),this.actual,this.tuneTarget)) { this.back(); this.note('Autotune rechazado: parado, sensor valido y objetivo al menos 2 C por encima.',true); return; }
+            if(this.persist()) { this.home('start'); this.note('Autotune simulado: maximo 45 min; no cuenta horas. PARAR cancela.'); }
+        }
+        saveControl() {
+            if(active(this.state.run.phase) || fault(this.state.run.phase) || this.tuner.running()) { this.note('Guardar rechazado: requiere ciclo y autotune inactivos.',true); return; }
+            const candidate={...(this.tuner.state==='Ready'?this.tuner.result:this.state.control),mode:this.controlDraft};
+            if(!ssr.valid(candidate)) { this.note('Falta calibracion: completar autotune y Guardar.',true); return; }
+            this.state.control=candidate;
+            if(this.persist()) { this.tuner.state='Saved'; this.regulator.reset(Math.round(this.sim*1000)); this.note('Control guardado. No inicia un ciclo.'); }
+        }
         beginCooldown() {
+            this.regulator.reset(Math.round(this.sim*1000));
             this.cooling=true; this.cooldownSince=this.sim;
             this.cooldownLowSince=null; this.lastVentilation=this.sim;
         }
         control(seconds) {
+            if(!ssr.valid(this.state.control)) { this.state.run.phase='StorageFault'; this.output(false); this.fan=false; this.tuner.abort(); return; }
+            const wasTuning=this.tuner.running();
             const valid=Number.isFinite(this.actual) && this.actual>=-30 && this.actual<=125;
             if(!valid) {
                 if(!fault(this.state.run.phase)) { this.state.run.phase='SensorFault'; this.persist(); }
                 this.output(false);
-            } else this.controlTemperature(seconds);
-            if(['Overheat','StorageFault','SystemFault'].includes(this.state.run.phase)) this.cooling=false;
+            } else if(!wasTuning) this.controlTemperature(seconds);
+            if(wasTuning) {
+                if(!valid) this.tuner.abort('Sensor');
+                if(this.actual>=85) { this.state.run.phase='Overheat'; this.tuner.abort('Limit'); this.persist(); }
+                this.output(this.tuner.update(Math.round(this.sim*1000),this.actual));
+                if(!this.tuner.running() && !fault(this.state.run.phase)) { if(this.page==='main') this.focus=this.mainItems().indexOf('start'); this.beginCooldown(); this.note(`Autotune: ${ssr.tuneNames[this.tuner.state]}. Revise y GUARDE en CFG > SSR.`); }
+            }
+            if(['Overheat','StorageFault','SystemFault'].includes(this.state.run.phase)) { this.cooling=false; this.tuner.abort(); }
             if(this.cooling) {
                 if(this.sim-this.lastVentilation>3) this.cooldownLowSince=null;
                 if(!valid || this.actual>35) this.cooldownLowSince=null;
@@ -419,7 +478,7 @@
                 }
             }
             this.lastVentilation=this.sim;
-            this.fan=this.cooling || (active(this.state.run.phase) && valid);
+            this.fan=this.cooling || ((active(this.state.run.phase) || this.tuner.running()) && valid);
         }
         controlTemperature(seconds) {
             const r=this.state.run;
@@ -434,7 +493,7 @@
                 if(r.elapsed>=r.hours*3600) {
                     this.output(false);
                     if(r.kind==='program' && r.index+1<r.steps.length) {
-                        r.index++; const next=r.steps[r.index]; r.temp=next.temp; r.hours=next.hours; r.elapsed=0; r.phase='Preheat'; this.waitDirection();
+                        r.index++; const next=r.steps[r.index]; r.temp=next.temp; r.hours=next.hours; r.elapsed=0; r.phase='Preheat'; this.regulator.reset(Math.round(this.sim*1000)); this.waitDirection();
                         if(this.persist()) this.note(`${pname(r.source)}: paso ${r.index+1}/${r.steps.length}, ${letters[next.id]} a ${next.temp} °C.`);
                     } else { r.phase='Done'; this.beginCooldown(); if(this.persist()) this.note('Ciclo finalizado. Resistencia OFF; ventilador enfriando hasta 35 °C durante 30 s o máximo 20 min.'); return; }
                 }
@@ -442,15 +501,19 @@
             if(!active(r.phase)) { this.output(false); return; }
             if(r.phase==='Preheat' && ((r.wait==='down' && this.actual<=r.temp) || (r.wait==='up' && this.actual>=r.temp))) { r.phase='Running'; r.elapsed=0; this.persist(); }
             if(!active(r.phase)) { this.output(false); return; }
-            if(r.phase==='Preheat' && r.wait==='down') { this.demand=false; this.output(false); return; }
+            if(r.phase==='Preheat' && r.wait==='down') { this.regulator.reset(Math.round(this.sim*1000)); this.demand=false; this.output(false); return; }
+            if(this.state.control.mode && ssr.calibrated(this.state.control)) { this.output(this.regulator.update(Math.round(this.sim*1000),this.actual,r.temp,this.state.control)); return; }
             if(this.actual>=r.temp+2) this.demand=false;
             else if(this.actual<=r.temp-2 || (r.phase==='Preheat' && this.actual<r.temp)) this.demand=true;
             if(!this.demand) this.output(false);
             else if(this.relay || this.sim-this.lastOff>=10) this.output(true);
         }
         tick(realSeconds,rate=1) {
-            this.wall+=realSeconds; this.sim+=realSeconds*rate;
-            this.control(realSeconds*rate);
+            this.wall+=realSeconds;
+            let remaining=realSeconds*rate;
+            if(this.tuner.running() || this.state.control.mode) {
+                while(remaining>0) { const dt=Math.min(1,remaining); this.sim+=dt; this.control(dt); remaining-=dt; }
+            } else { this.sim+=remaining; this.control(remaining); }
             if(active(this.state.run.phase) && this.sim-(this.checkpoint || 0)>=30) { this.checkpoint=this.sim; this.persist(); }
             const timeout=this.timeout();
             if(this.pauseTimeout) this.interacted=this.wall;
@@ -476,7 +539,7 @@
             const origin=this.stack.find(entry=>entry.page==='main');
             return origin && this.mainItems()[origin.focus]==='mode' ? 20 : 5;
         }
-        advanceHour() { this.sim+=3600; this.control(3600); this.persist(); if(this.state.run.phase==='Preheat') this.note('Sigue esperando temperatura: no se contó esa hora.'); }
+        advanceHour() { if(this.tuner.running() || this.state.control.mode) { this.tick(0,1); this.note('Usá la velocidad del contador para PI/PID/autotune; conserva conversiones simuladas.',true); return; } this.sim+=3600; this.control(3600); this.persist(); if(this.state.run.phase==='Preheat') this.note('Sigue esperando temperatura: no se contó esa hora.'); }
         clockDate() { return new Date(Date.now()+this.state.clockOffset-3*3600*1000); }
         clock() { if(!this.state.rtcValid) return '--:--'; const d=this.clockDate(); return `${d.getUTCHours()}:${pad(d.getUTCMinutes())}`; }
         daysInMonth(year,month) { return new Date(Date.UTC(year,month,0)).getUTCDate(); }
@@ -486,6 +549,7 @@
             this.open('clock');
         }
         saveClock() {
+            if(this.tuner.running()) { this.note('Sintonizando: solo consultas y PARAR.',true); return; }
             const d=this.clockDraft;
             this.state.clockOffset=Date.UTC(d.year,d.month-1,d.day,d.hour+3,d.minute)-Date.now();
             this.state.rtcManual=true; this.state.rtcValid=true;
@@ -494,10 +558,10 @@
         loadExample() {
             this.state=defaults();
             this.state.slots[0]={temp:80,hours:2}; this.state.slots[1]={temp:50,hours:3}; this.state.slots[2]={temp:60,hours:4}; this.state.programs[0]=[0,1,0,2];
-            this.recovering=false; this.demand=false; this.cooling=false; this.fan=false; this.output(false); this.home();
+            this.recovering=false; this.demand=false; this.cooling=false; this.fan=false; this.tuner=new ssr.Tuner(); this.regulator.reset(Math.round(this.sim*1000)); this.output(false); this.home();
             if(this.persist()) this.note('Ejemplo guardado: A 2h/80°C, B 3h/50°C, C 4h/60°C; P01 A-B-A-C. Seleccionalo desde PRG.');
         }
-        clear() { this.state=defaults(); this.actual=25; this.recovering=false; this.demand=false; this.cooling=false; this.fan=false; this.output(false); this.home('temp'); if(this.persist()) this.note('Memoria simulada vacía. Creá A, B y C desde PRG > Biblioteca > Subprogramas.'); }
+        clear() { this.state=defaults(); this.actual=25; this.recovering=false; this.demand=false; this.cooling=false; this.fan=false; this.tuner=new ssr.Tuner(); this.regulator.reset(Math.round(this.sim*1000)); this.output(false); this.home('temp'); if(this.persist()) this.note('Memoria simulada vacía. Creá A, B y C desde PRG > Biblioteca > Subprogramas.'); }
         timeText(settings) {
             const r=this.state.run, elapsed=(active(r.phase) || r.phase==='Done') ? r.elapsed : 0;
             const left=Math.max(0,settings.hours*3600-elapsed);
@@ -538,11 +602,12 @@
                 put(1,12,`Dur ${pad(hours)}h`);
                 const time=this.timeText(config);
                 put(1,0,time.slice(0,3),3); put(1,5,time.slice(4),5);
-                put(2,0,active(r.phase) || this.cooling ? '[PARAR ]' : fault(r.phase) ? '[RESET ]' : '[INICIO]',8);
+                if(this.tuner.running()) { put(0,0,`Real ${actual}C`,20); put(0,12,`Obj ${pad(this.tuner.target)}C`); put(1,0,`AUTOTUNE ${pad(Math.floor((this.sim*1000-this.tuner.since)/60000))}:${pad(Math.floor((this.sim*1000-this.tuner.since)/1000)%60)}`,20); }
+                put(2,0,active(r.phase) || this.cooling || this.tuner.running() ? '[PARAR ]' : fault(r.phase) ? '[RESET ]' : '[INICIO]',8);
                 put(2,8,'[CFG]',5); put(2,13,`[${combined && active(r.phase) ? pname(s.selected) : 'PRG'}]`,5);
                 put(2,19,this.apUntil>this.wall ? 'A' : s.wifi ? '▥' : '-');
-                const state=this.cooling && !fault(r.phase) ? 'ENFRIANDO' : r.phase==='Preheat' && r.kind==='program' ? 'ESPERA TEMP' : phases[r.phase];
-                put(3,0,combined && !active(r.phase) && !fault(r.phase) ? `${pname(s.selected)} ${state}` : state,14);
+                const state=this.tuner.running() ? 'SINTONIZANDO' : this.cooling && !fault(r.phase) ? 'ENFRIANDO' : r.phase==='Preheat' && r.kind==='program' ? 'ESPERA TEMP' : phases[r.phase];
+                put(3,0,combined && !active(r.phase) && !fault(r.phase) && !this.tuner.running() ? `${pname(s.selected)} ${state}` : state,14);
                 const clock=this.clock(); put(3,20-clock.length,clock);
                 const fields={temp:[0,15],hours:[1,15],start:[2,0],config:[2,8],mode:[2,13]};
                 selected=fields[this.mainItems()[this.focus]];
@@ -556,8 +621,14 @@
                 selected=[[1,0],[2,0],[3,0],[3,12]][this.focus];
                 if(this.editing) cursor={row:this.focus+1,col:14,blink:true};
             } else if(this.page==='config') {
-                put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'Tiempo'); put(2,14,'v1.8.0'); put(3,0,'[Ayuda]'); put(3,12,'[Volver]');
-                selected=[[0,0],[1,0],[2,0],[3,0],[3,12]][this.focus];
+                put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'Tiempo'); put(2,14,'v1.9.0'); put(3,0,'[SSR]'); put(3,5,'[Ayuda]'); put(3,12,'[Volver]');
+                selected=[[0,0],[1,0],[2,0],[3,0],[3,5],[3,12]][this.focus];
+            } else if(this.page==='controlInfo') {
+                const calibration=this.tuner.state==='Ready'?this.tuner.result:s.control, preview={...calibration,mode:this.controlDraft};
+                put(0,0,this.tuner.state==='None' && ssr.calibrated(s.control)?'CONTROL CALIBRADO':ssr.tuneNames[this.tuner.state]);
+                if(ssr.calibrated(calibration)) { const g=ssr.gains(preview); put(1,0,`${ssr.names[preview.mode]} Kp ${g.kp.toFixed(2)}`); put(2,0,`Ti ${g.ti.toFixed(0)}s Td ${g.td.toFixed(1)}s`); }
+                else put(1,0,'SIN CALIBRACION');
+                put(3,0,`SSR ${this.regulator.power.toFixed(0)}% ${calibration.temperature}C 2s`);
             } else if(this.page==='help') {
                 const lines=this.helpContent(this.context.topic);
                 for(let row=0;row<4;row++) {
@@ -587,6 +658,7 @@
                 if(title) put(0,0,title);
                 for(let i=0;i<available;i++) if(items[first+i]) put(i+(title?1:0),1,items[first+i].label,19);
                 selected=[this.focus-first+(title?1:0),0];
+                if(this.page==='ssr' && this.editing) cursor={row:1,col:16,blink:true};
             }
             if(selected) rows[selected[0]][selected[1]]='>';
             const timeout=this.timeout();
@@ -607,6 +679,9 @@
                 letters:['Elegir subprograma','Se muestran únicamente las letras ya definidas. Girá para elegir y pulsá para agregar al borrador.'],
                 review:['Revisar y elegir','Nombre, total de mantenimiento y pasos del programa. Elegir Pxx lo deja preparado; luego INICIO en la principal comienza el ciclo. Volver o timeout no cambian la selección.'],
                 execution:['Copia en ejecución','Estos valores se congelaron al iniciar. Editar la biblioteca no modifica esta secuencia. Los totales excluyen las esperas térmicas.'],
+                ssr:['Control SSR','Elegí modo y Guardar. Sin calibración, Histeresis. Autotune requiere confirmación local y no cuenta horas; su resultado solo se aplica al Guardar.'],
+                controlModes:['Modo de control','Histeresis conserva la banda actual; PI y PID requieren una calibración guardada. La selección queda como borrador hasta Guardar control.'],
+                controlInfo:['Parámetros','Valores calculados de la calibración. El navegador simula el algoritmo: no calibra ni configura el horno real.'],
                 config:['Configuración','Reloj RTC, WiFi y Tiempo conservan sus funciones. Abajo, Ayuda explica cada opción y Volver regresa a CFG en la principal.'],
                 help:['Ayuda del controlador','Girá para desplazar el texto una línea por paso. Pulsá para volver al menú. Cada giro renueva el timeout: 20 segundos en PRG y 5 en CFG.'],
                 timeMode:['Presentación del tiempo','En combinado, Pas y Res corresponden al paso actual. Fin solo aparece durante el mantenimiento del último paso. Pulsar guarda la preferencia.'],

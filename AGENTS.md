@@ -25,7 +25,8 @@ rama gh-pages separada, sin workflows propios ni CI remoto de firmware. Fuente
 editable en mockup/, exportacion local scripts/export-pages.py a build/pages;
 solo HTML/CSS/JS publicos, sin credenciales, firmware ni conexion al ESP32. Leer fuentes y pruebas
 antes de cambiar comportamiento; preservar funcionalidades verificadas. Implementar,
-compilar y probar; no limitarse a recomendaciones. No refactorizar por estetica.
+compilar y probar; no limitarse a recomendaciones. No refactorizar por estetica. No aplicar impeccable en este repositorio salvo nueva
+orden expresa; el usuario aclaro el 2026-12-04 que no corresponde a esta sesion.
 No cargar firmware, reiniciar ni modificar el horno fisico sin una orden explicita de
 carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardware.
 
@@ -42,7 +43,10 @@ carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardwa
   [INICIO][CFG][PRG] o [Pxx] en marcha, inicio/parar/reset cols 0..7, CFG 8..12,
   PRG/Pxx 13..17, WiFi en 19. CFG sin titulo: Reloj RTC fila 1, WiFi fila 2,
   Tiempo y version corta alineada a la derecha fila 3; Ayuda izquierda y Volver
-  derecha (cols 12..19) en fila 4. Tiempo conserva cursor subrayado y texto completo.
+  derecha (cols 12..19) en fila 4. Tiempo conserva cursor subrayado y texto completo. Desde 1.9.0 la cuarta fila
+  CFG es [SSR][Ayuda][Volver], cols 0..4 / 5..11 / 12..19; las otras tres
+  filas y la version conservan sus posiciones. SSR tiene timeout 5 s y borradores
+  que solo aplica Guardar; cerrar el menu no cancela autotune.
   Vista de lectura durante Preheat/Running tras 30 s sin actividad local: temperatura
   real con un decimal y c minuscula de segmentos en dos filas, sin circulo ni unidad
   de texto normal; su barra superior queda mas baja y la base coincide con los digitos;
@@ -92,8 +96,9 @@ anticipada. Nuevo INICIO explicito puede interrumpir cooldown con todas las
 protecciones, sin soltar la reserva Control. OTA espera ciclo/cooldown y ambas
 salidas OFF. Cooldown es RAM, sin nuevo enum/layout NVS ni tiempo de mantenimiento;
 Done restaurado abre una nueva ventana acotada desde el arranque, sin calor.
-Plan PI/PID y autotune en docs/PLAN_CONTROL_SSR.md; 1.8.0 conserva histeresis y
-lockout de 10 s. PC primero; pruebas termicas reales pendientes por cuatro dias.
+Contrato PI/PID y autotune en docs/PLAN_CONTROL_SSR.md. 1.8.0 instalado conserva
+histeresis y lockout de 10 s; 1.9.0 agrega los modos calibrados en esta rama,
+sin cargar hasta nueva orden explicita. PC primero; pruebas termicas reales pendientes por cuatro dias.
 
 ## Control y seguridad
 
@@ -128,6 +133,29 @@ Reanudaciones automatica/remota y RESET remoto comprueban NVS/watchdog y reserva
 guardan/releen el resultado antes de permitir GPIO. Las fallas de sobretemperatura,
 memoria y sistema no se reconocen remotamente. NVS/watchdog fallidos mantienen OFF.
 Mostrar RESET SENSOR cuando la lectura vuelva y se requiera intervencion.
+
+Control SSR 1.9.0: sin calibracion confirmada usa HISTERESIS; PI/PID solo con
+Ku/Pu validos guardados. Ventana 2 s, integral con anti-windup y derivada filtrada
+sobre medicion. Inhibicion 10 s al iniciar/rearmar, cambiar objetivo/paso y salir
+de bajada; no imponer 10 s entre pulsos PI/PID. HISTERESIS conserva bloqueo 10 s.
+Todo fallo/corte absoluto 85 C, sensor fresco, NVS/watchdog y reserva OTA siguen
+independientes del regulador. Contador y congelado de programas no cambian.
+Autotune solo local, CFG > SSR y confirmacion No/SI; Idle/Done sin cooldown/falla,
+sensor estable y objetivo 30..75 C al menos 2 C mayor que lectura. Excitacion
+0/100 %, banda +/-0.5 C; descarta primer periodo y exige cuatro estables (25 %),
+amplitud >=1 C y periodos 20..1800 s. Limites: objetivo+8 C o 83 C; 3 min sin
+respuesta de 1 C; 15 min sin cambiar rama; 45 min total. Aborta por sensor/falla,
+PARAR o /detener; nunca contar horas, cambiar identidad/copia ni retomar ensayo
+tras reboot. Resultado RAM hasta Guardar, modos PI/PID conservadores Tyreus-Luyben;
+las ganancias sinteticas no se instalan. Guardar no inicia y excluye OTA durante
+escritura/verificacion. Mientras sintoniza, control acepta solo consultas/detener;
+no hay nuevas ordenes remotas de calibracion. Cooldown auxiliar al terminar ensayo.
+Configuracion en horno: control-a/control-b (40 bytes, LE, generacion, metodo,
+FNV-1a) y control-head (24 bytes, banco/generacion). Escribir/releer banco inactivo,
+luego marcador y lectura completa. Sin marcador no hay calibracion confirmada;
+bancos sueltos son staging, no se usan. Marcador/banco activo corrupto bloquean
+StorageFault sin fallback. Corrupcion del marcador durante commit bloquea; no
+prometer rescate. RunStorage/Phase/layout existentes no se modifican.
 
 `SERIAL_VERBOSE` solo modifica logs periodicos, nunca control, limites, NVS, red,
 watchdog ni seguridad. Conservar version, fallas, transiciones de rele y eventos de red
@@ -300,3 +328,10 @@ autorizacion Telegram y carreras OTA probados; build real y tamano documentados,
 scripts operativos y docs actuales. Checklist fisico en docs/PRUEBAS.md, marcar solo lo
 realmente ejecutado. Informar bloqueos exactos de hardware/permisos/conectividad y
 completar resto. No afirmar carga o pruebas fisicas sin realizarlas.
+
+
+Orden posterior del usuario 2026-12-04 para cerrar 1.9.0: aplicar runbook a README
+y gh-pages. Publicar documentacion/mockup de feature/control-ssr como version en
+desarrollo, actualizar nota/enlaces del README principal y verificar Pages built
+correcto. main conserva firmware estable 1.7.8; esta orden no fusiona firmware ni
+autoriza cargar 1.9.0. La publicacion web no actualiza la ayuda instalada.

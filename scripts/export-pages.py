@@ -12,7 +12,7 @@ version = re.search(r'VERSION\[\] = "([^"]+)"', (root / 'Horno/Version.h').read_
 if f'FIRMWARE {version}' not in (source / 'flujo.html').read_text():
     raise SystemExit('Revisar el mapa: su version debe corresponder al firmware antes de publicar.')
 files = (
-    'index.html', 'style.css', 'ui.js', 'app.js', 'large-temperature.js',
+    'index.html', 'style.css', 'ui.js', 'ssr-control.js', 'app.js', 'large-temperature.js',
     'help-editor.js', 'help-editor-app.js', 'lectura.html', 'lectura.css', 'lectura.js',
 )
 if output.exists():
@@ -44,7 +44,7 @@ commit = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], 
     f'Firmware de referencia: {version}. Fuentes del sitio: '
     f'[commit {commit[:7]}](https://github.com/pablopeu/deshidratador/commit/{commit}).\n\n'
     'Publicación estática de la rama gh-pages. Se genera con '
-    '`python3 scripts/export-pages.py` desde main; no editar las copias '
+    '`python3 scripts/export-pages.py` desde la rama fuente del commit indicado; no editar las copias '
     'publicadas como fuente principal. Solo contiene HTML, CSS y JavaScript públicos; '
     'no se conecta con el ESP32 ni envía Telegram. No incluye firmware ni credenciales.\n'
 )

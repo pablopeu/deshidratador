@@ -1030,3 +1030,99 @@ esta carga posterior no incluye integración térmica del horno.
 Fuentes del firmware idénticas al tag v1.8.0; la carga no requiere una versión
 nueva. Este registro documental se agrega a la rama de desarrollo. main,
 la release estable y GitHub Pages se revisan sin cambios en 1.7.8.
+
+
+## 2026-12-04 — comprobación de salidas informada por el usuario
+
+Tras cargar 1.8.0, el usuario confirma que el SSR se activa al iniciar y se apaga
+al parar; usa el relé incluido como testigo. También escucha al relé mecánico
+encenderse y apagarse. Se registra como comprobación funcional de ambas salidas
+informada por el usuario. No implica prueba térmica, medición de corriente,
+disipación, flujo de aire ni OFF durante reset. No se enviaron órdenes adicionales
+al equipo para obtener este informe.
+
+
+## 2026-12-04 — 1.9.0, PI/PID y autotune local: validación de PC
+
+Desarrollo autorizado tras confirmar el usuario las dos salidas de 1.8.0.
+El usuario aclara que no corresponde usar impeccable en este repositorio; no se
+rediseñan estilos. La versión instalada conserva 1.8.0: no se carga ni se envían
+órdenes al equipo/bot real para estas pruebas. La integración térmica sigue pendiente.
+
+- [x] Baseline antes de cambiar comportamiento: 17 ejecutables nativos / 128
+  grupos PASS y 30 pruebas JS de 1.8.0 reproducidos.
+- [x] `make test`: 18 ejecutables / 140 grupos PASS. Se conservan las suites de
+  control, bibliotecas/migraciones/corrupción/interrupción/idempotencia, sensor,
+  STA, Telegram, LCD y las 100000 carreras por hilo de OtaGate.
+- [x] PI/PID: ventana SSR de 2 s, 50 % con bordes exactos, inhibición inicial,
+  no cálculo repetido por la misma conversión, anti-windup, corte inmediato sobre
+  objetivo, rechazo de lectura vieja y rollover uint32 de millis.
+- [x] Contador al primer cruce, reanudación de sensor con 10 s de inhibición,
+  cambio de objetivo sin reiniciar horas y configuración inválida bloqueada.
+- [x] Autotune: inicio local explícito y sensor estable; no cambia fase/contador/
+  identidad de secado; cancelación y sensor/85 C/memoria/reboot siempre OFF;
+  todas las acciones nuevas rechazadas por la lista remota positiva.
+- [x] Acciones compartidas entre INO y pruebas: rechazo por salud/OTA, reserva
+  durante guardado, barrera de escritura/relectura del run inactivo antes de calor,
+  aplicación de parámetros en RAM solo tras commit verificado y Guardar sin iniciar.
+- [x] Banco NVS ausente y guardado, escrituras fallidas/parciales/falso éxito/corruptas,
+  corrupción de cada byte del marcador y banco activo, staging inicial interrumpido,
+  commit alternado y ausencia de fallback ante corrupción activa. Fallo de guardado
+  deja los parámetros RAM anteriores y StorageFault, sin calor.
+- [x] Límites de autotune: sensor inválido/hueco, objetivo+8 C/83 C, 3 min sin
+  respuesta, 15 min sin poder enfriar, rechazo de amplitud inestable y 45 min
+  totales con lecturas frescas. Timeout de falta de respuesta probado con rollover.
+- [x] LCD nativo: CFG con SSR/Ayuda/Volver, borrador PI sin escritura, objetivo
+  máximo 75 C, cursor numérico, No inicial, Sí explícito, SINTONIZANDO y PARAR.
+  Timeout de secundaria no inicia/cancela el ensayo. Pantallas anteriores conservadas.
+- [x] `node --test tests/*.test.cjs`: 36/36. Incluye casos de navegación de SSR,
+  resultado RAM/Guardar/reboot, rechazo sin calibración, control/timeout/cancelación,
+  error de configuración, algoritmo sintético y 80 celdas.
+- [x] Chromium sobre exportación bajo `/deshidratador/`: escritorio 1440 y móvil
+  390, sin desborde de página, sin errores JS/HTTP; confirmación/No, autotune con
+  planta artificial, resultado sin aplicar, Guardar PID sin iniciar, parámetros,
+  timeout, 11 diagramas y galería de 320 celdas. Capturas solo en build/qa.
+- [x] SVG de CFG/menú SSR/confirmación generados de filas de Display.cpp nativo;
+  son ejemplos, no fotos del equipo. Ayudas LCD/Telegram y valores del mockup,
+  README, mapa, plan y AGENTS sincronizados antes del tag.
+- [x] Build real con toolchain.lock sin cambios: sketch 1.315.115 bytes;
+  aplicación OTA 1.315.264 / 1.966.080 bytes (66,90 %); RAM global
+  61.152 / 327.680 bytes. Dos slots OTA verificados. Advertencia LCD heredada.
+- [x] `node --check` de los tres JS afectados, exportador y `git diff --check`.
+- [x] `make secrets`: archivos, índice, claves locales conocidas e historial
+  completo; gitleaks sin hallazgos antes de publicar.
+
+Comparación numérica obtenida de test_pid.cpp: plantas **artificiales no calibradas**,
+ambiente 25 C, ganancia térmica 80 C a potencia completa, constante 240 s, sensor
+cuantizado a 1/16 C, muestreo de 1 s y retardo indicado. Ensayo de mantenimiento
+60 C durante una hora. Pico es sobrepaso máximo sobre 60 C; MAE es error absoluto
+medio durante los últimos 1800 s. No son mediciones ni predicciones del horno.
+
+| Retardo | Histéresis: pico / MAE | PI: pico / MAE | PID: pico / MAE |
+| --- | --- | --- | --- |
+| 12 s | 4,41 / 2,04 C | 2,12 / 0,52 C | 1,61 / 0,43 C |
+| 25 s | 6,54 / 3,01 C | 2,44 / 1,12 C | 2,44 / 0,91 C |
+
+El autotune sintético obtuvo Ku/Pu 24,109/64 s y 13,835/112,5 s respectivamente.
+Se prueban en RAM del test; **no están en defaults ni se guardan en el ESP32**.
+Otra receta artificial 80→50→80 C, con ganancia 75, constante 320 s, cambio de
+ambiente 25→28 C y ruido ±0,125 C, completa los tres pasos con contador, copia
+congelada, ventilación en bajada, barrera de persistencia y cooldown final.
+
+RunStorage/Record/Phase, formatos y prioridad de migraciones, ProgramStorage,
+Input, STA y transporte/autorización Telegram/OTA se revisan sin cambios de
+layout/protocolo: sus pruebas originales siguen pasando. El controlador admite
+calor fuera del ciclo solo por el permiso auxiliar de autotune local protegido;
+ese permiso nunca se persiste ni se retoma por reboot.
+
+Por orden posterior del usuario se ejecuta el runbook para publicar también README
+y gh-pages: sitio 1.9.0 identificado como versión en desarrollo, desde el commit
+fuente de feature/control-ssr. main conserva firmware 1.7.8 y su README recibe una
+nota/enlace que distingue la guía estable del sitio de desarrollo. No se integra
+firmware. Verificar Pages built en el commit generado y las tres rutas públicas.
+La ayuda nueva no llega al equipo hasta cargar 1.9.0 por orden explícita.
+
+Pendientes físicos: cargar 1.9.0 si lo ordena el usuario, comprobar menús y pulsos
+SSR en banco, y medir respuesta/sintonizar el horno real cuando se integre.
+Ninguno de esos pendientes se marca ejecutado por simulación. No se requiere una
+prueba adicional del usuario para cerrar esta implementación de software.

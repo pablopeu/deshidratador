@@ -6,9 +6,9 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-**Esta guía describe 1.8.0 en desarrollo, rama `feature/control-ssr`.** `main` y el sitio público conservan 1.7.8 hasta integrar esta rama. Podés ver la versión instalada entrando
+**Esta guía describe 1.9.0 en desarrollo, rama `feature/control-ssr`.** `main` conserva el firmware estable 1.7.8. El sitio público documenta esta pre-release 1.9.0 por orden del usuario; no instala firmware. Podés ver la versión instalada entrando
 en **CFG**, a la derecha de la tercera fila. Las fuentes están en la
-[release de desarrollo v1.8.0](https://github.com/pablopeu/deshidratador/releases/tag/v1.8.0).
+[release de desarrollo v1.9.0](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.0).
 
 Los mockups de LCD que siguen muestran las mismas cuatro filas y veinte columnas
 que dibuja el firmware. Son ejemplos de interfaz, con datos ilustrativos.
@@ -273,6 +273,40 @@ el ciclo terminado. OTA permanece bloqueada mientras ventila.
 Después de un reinicio con Done guardado repite una ventana acotada de ventilación
 desde ese arranque. No reconstruye el enfriamiento anterior ni vuelve a calentar.
 
+### PI/PID y autotune local (1.9.0)
+
+![Opciones de control SSR](docs/imagenes/control-ssr.svg)
+
+**Sin una calibración guardada, el control sigue usando histéresis ±2 °C.**
+PI y PID regulan la potencia de la resistencia por ventanas de 2 segundos y
+mantienen el ventilador encendido. Conservan sensor fresco, corte de 85 °C,
+NVS/watchdog y exclusión OTA. Los 10 s se aplican al arranque, nuevo ciclo,
+cambio de objetivo/paso y recuperación; los pulsos PI/PID no esperan 10 s entre sí.
+
+Para sintonizar, con el ciclo parado y sin enfriamiento:
+
+1. Entrá a **CFG > SSR**. Elegí **Objetivo tune**, entre 30 y 75 °C y al menos
+   2 °C por encima de la lectura. El sensor debe estar válido y estable.
+2. Elegí **Iniciar autotune** y confirmá **Sí**. Aparece SINTONIZANDO; el ensayo
+   aplica calor y ventilación, pero no cuenta horas ni cambia el ciclo preparado.
+![Confirmación de autotune](docs/imagenes/autotune-confirmar.svg)
+
+3. El ensayo tiene hasta 45 min. Aborta si pierde el sensor, no responde/no oscila
+   estable, excede objetivo+8 °C o llega a 83 °C. El corte enclavado a 85 °C sigue
+   siendo independiente. **PARAR** o `/detener` cancelan; el timeout del menú no.
+4. Cuando indique **LISTO: GUARDAR**, revisá **Ver parámetros**, elegí PI o PID
+   en **Modo** y confirmá **Guardar control**. Se propone PI para empezar. Guardar
+   verifica NVS y no inicia un ciclo; después usá INICIO explícito.
+
+Las fallas conservan el último ajuste confirmado. Un registro activo corrupto
+bloquea con error de memoria; no rescata otro banco. Un ensayo interrumpido o
+un resultado sin guardar no se retoman después de un reboot. No hay comandos
+remotos nuevos de calibración: Telegram permite consultar y detener.
+
+El autotune necesita la respuesta térmica del horno real para obtener ganancias
+útiles. Las pruebas en PC validan el algoritmo y las protecciones; las ganancias
+artificiales no se instalan como calibración del equipo.
+
 ### Detener un ciclo
 
 En la principal, elegí **PARAR**. Se abre esta confirmación:
@@ -326,7 +360,8 @@ Entrá a **CFG** desde la principal. El menú no tiene un título que ocupe una 
 
 ![CFG con reloj, WiFi, tiempo, versión, Ayuda y Volver](docs/imagenes/cfg.svg)
 
-**Ayuda** queda abajo a la izquierda y **Volver**, alineado a la derecha.
+**SSR**, **Ayuda** y **Volver** ocupan la fila inferior. Volver conserva su posición
+a la derecha; SSR abre el ajuste del regulador.
 Recordá que CFG vuelve a la principal tras **5 segundos** sin usar la perilla.
 
 ### Ajustar fecha y hora
@@ -600,8 +635,8 @@ RESET de usuario. Se puede consultar en el [sitio público de GitHub Pages](http
 o en la [red local](http://192.168.68.117:8136/flujo.html), enlazado desde el simulador.
 Elegí un tema y pulsá un nodo para leer sus condiciones y salidas. Tiene zoom,
 descarga SVG y una tabla de recuperación de los ocho estados. Está basado en
-v1.8.0 en esta rama; es documentación, sin conexión con el ESP32. La página pública
-sigue en 1.7.8 hasta integrar el cambio.
+v1.9.0 en esta rama; es documentación, sin conexión con el ESP32. La página pública
+se publica desde esta rama como versión en desarrollo, sin fusionar firmware con main.
 
 ## Probar la interfaz y editar las ayudas en el navegador
 
@@ -662,7 +697,7 @@ Las instrucciones para iniciarlo están al final, en
 
 | Duda | Explicación |
 | --- | --- |
-| No veo PRG o Biblioteca. | Revisá la versión en CFG. Esta guía describe 1.8.0; el firmware anterior tiene otros menús. |
+| No veo PRG o Biblioteca. | Revisá la versión en CFG. Esta guía describe 1.9.0; el firmware anterior tiene otros menús. |
 | El contador está en cero, aunque ya inicié. | Todavía puede estar esperando alcanzar la temperatura del primer paso. Las horas cuentan después. |
 | El tiempo total no coincide con las 11 h del ejemplo. | Las 11 h son solo mantenimiento; faltan las esperas para subir o bajar la temperatura. |
 | Guardé P01: ¿cómo lo uso? | Entrá a PRG > P01 > Elegir P01. El pie muestra P01 PARADO; INICIO comienza el ciclo. PRG pasa a P01 mientras corre. |
@@ -685,7 +720,7 @@ entrega quedan fijadas en su tag; la integracion conserva el firmware de v1.7.8.
 
 ### Herramienta de práctica local
 
-En una copia de `feature/control-ssr` o del tag `v1.8.0`, con Python 3 disponible:
+En una copia de `feature/control-ssr` o del tag `v1.9.0`, con Python 3 disponible:
 
 ```sh
 make mockup
@@ -708,8 +743,9 @@ Proyecto personal actualmente en banco, sin horno conectado hasta que el usuario
 valide el firmware. Conserva el control local, Telegram y ArduinoOTA. Reglas de mantenimiento y pinout en
 [AGENTS.md](https://github.com/pablopeu/deshidratador/blob/main/AGENTS.md); resultados y banco pendiente en [PRUEBAS](https://github.com/pablopeu/deshidratador/blob/main/docs/PRUEBAS.md).
 
-Version 1.8.0 separa resistencia/ventilador y agrega cooldown al finalizar. Conserva
-histéresis ±2 °C, lockout de 10 s y recuperación de sensor de 1.7.8. La ayuda explica observación, RESET y ciclo nuevo. Se mantienen temperatura grande, principal de dos columnas y selector PRG. En `main` se conserva: [asistente Telegram, nombres y migración](docs/TELEGRAM_PROGRAMAS.md).
+Version 1.9.0 incorpora PI/PID calibrado, autotune local y guardado transaccional.
+Conserva las salidas y cooldown de 1.8.0, la histéresis como modo sin calibración
+y la recuperación de sensor de 1.7.8. La ayuda explica observación, RESET y ciclo nuevo. Se mantienen temperatura grande, principal de dos columnas y selector PRG. En `main` se conserva: [asistente Telegram, nombres y migración](docs/TELEGRAM_PROGRAMAS.md).
 Los programas combinados se incorporaron en 1.6.0: [diseño de subprogramas y ciclos](https://github.com/pablopeu/deshidratador/blob/main/docs/PLAN_PROGRAMAS.md)
 y [mockup de LCD/encoder para navegador](https://github.com/pablopeu/deshidratador/blob/main/mockup/README.md). `make mockup` muestra
 su URL en la red local, sin compilar ni comunicarse con el ESP32.
@@ -726,9 +762,9 @@ WROOM-32 de 38 pines. Las demás conexiones se conservan. Ventilador ON antes de
 permitir calor; resistencia OFF antes de apagar ventilador. Son órdenes GPIO,
 no mediciones de giro, corriente o contactos.
 
-El [plan de implementación](docs/PLAN_CONTROL_SSR.md) separa esta primera etapa de
-la incorporación posterior de PI/PID y autotune. Todavía **no hay PID ni autotune**
-en 1.8.0. Las pruebas se realizan en PC mientras no esté integrado el horno.
+El [plan y contrato de control](docs/PLAN_CONTROL_SSR.md) documenta las etapas.
+1.9.0 agrega PI/PID y autotune; el ESP32 conserva 1.8.0 hasta una nueva orden de carga.
+La integración térmica sigue pendiente; las ganancias de simulación no se instalan.
 
 ### Preparar Debian
 
@@ -829,7 +865,7 @@ En combinado los campos son de lectura; Volver a manual aparece en PRG y dentro 
 Biblioteca > Programas cuando esta inactivo, recuperando los ajustes manuales anteriores.
 Una edicion de biblioteca exige volver a seleccionar antes del proximo inicio.
 
-CFG conserva Reloj RTC, WiFi, Tiempo/version y agrega `[Ayuda]     [Volver]`
+CFG conserva Reloj RTC, WiFi, Tiempo/version y usa `[SSR][Ayuda][Volver]`
 en la cuarta fila, con Volver alineado a la derecha. CFG y sus subpantallas
 conservan timeout de **5 s**. Cada retorno conserva el foco de origen en la
 principal; los timeouts descartan borradores sin guardar ni ejecutar acciones.
@@ -917,13 +953,13 @@ ni reformateo automatico.
 ### Compilar esta release en otra computadora
 
 Usar el tag completo, no copiar solamente Horno.ino: necesita todos los headers,
-Display.cpp e Input/OvenNetwork del mismo tag. main ya integra las funciones de
-Telegram, nombres y recuperación de sensor, más las salidas separadas de 1.8.0.
+Display.cpp e Input/OvenNetwork del mismo tag. main conserva Telegram, nombres y
+recuperación de sensor de 1.7.8; PI/PID y autotune están en esta rama y tag 1.9.0.
 
 ```sh
 git clone https://github.com/pablopeu/deshidratador.git
 cd deshidratador
-git switch --detach v1.8.0
+git switch --detach v1.9.0
 make setup
 # Traer por un canal privado el Horno/Secrets.h vigente; no publicarlo.
 chmod 600 Horno/Secrets.h
@@ -934,8 +970,8 @@ make build
 Secrets.h no esta en GitHub ni en los archivos de fuentes de la release. Si se
 parte de Secrets.example.h, completar las claves AP/OTA vigentes; vacias no
 compilan. Token/chat y credenciales WiFi permanecen en la NVS del ESP32, no se
-solicitan otra vez. Este Debian no tiene ESP32 conectado; la entrega 1.8.0 no
-incluye carga ni validacion fisica. Las instrucciones de carga siguen requiriendo
+solicitan otra vez. El ESP32 volvió a conectarse a Debian y recibió 1.8.0 por USB;
+la versión 1.9.0 de esta rama se verificó en PC y todavía no se cargó. Las instrucciones de carga siguen requiriendo
 una orden explicita y puerto correcto.
 
 ### Historial y publicacion
