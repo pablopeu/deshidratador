@@ -985,8 +985,48 @@ Pendiente físico (ningún ítem se marca ejecutado por simulación):
 - [ ] Pin físico GPIO 4, polaridad y OFF en reset de ambas salidas.
 - [ ] Ventilación real, descensos de programa y respuesta de cooldown con carga.
 - [ ] Curvas térmicas reales para revisar 35 °C / 30 s / 20 min.
-- [ ] Carga de firmware y pruebas reales de LCD/bot/OTA, solo por orden explícita.
+- [x] Carga USB de 1.8.0 autorizada y ejecutada posteriormente; ver registro siguiente.
+- [ ] Pruebas reales de LCD/bot/OTA de 1.8.0, solo por orden explícita.
 
 PI/PID y autotune todavía no están implementados en 1.8.0. Su implementación,
 pruebas sintéticas y validación física posterior están en PLAN_CONTROL_SSR.md.
 Se conserva histéresis ±2 °C y bloqueo de resistencia de 10 s.
+
+
+## 2026-12-04 — carga USB real de 1.8.0 y comprobación serie
+
+El usuario conectó nuevamente el ESP32 a Debian y ordenó programarlo. El estado
+sin conexión de la etapa de simulación anterior corresponde a ese momento;
+esta carga posterior no incluye integración térmica del horno.
+
+- Puerto único CP2102 en `/dev/ttyUSB0`, con enlace estable por ID utilizado por
+  el script. Propietario root:dialout; pablo ya figura como miembro de dialout en
+  la configuración, pero el proceso del agente no tiene ese grupo suplementario.
+  Acceso verificado mediante `sg dialout`, igual que en las cargas anteriores.
+  No se ejecutaron chown/chmod/usermod ni se solicitó contraseña al usuario.
+- `sg dialout -c 'make usb PORT=/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0'`
+  terminó con código 0. Compilación de las mismas fuentes del tag v1.8.0:
+  aplicación OTA 1.306.736 bytes, RAM global 60.944 bytes, slots verificados.
+- Esptool identificó ESP32-D0WD-V3 revisión 3.1, cristal 40 MHz. Verificó el
+  bootloader y aplicación escritos, la tabla de particiones ya coincidente y
+  boot_app0. La receta USB no borró ni escribió la región NVS; sin erase-all.
+  Reinicio final por RTS como parte de la carga autorizada.
+- Comprobación serie posterior a 115200, sin solicitar un reset adicional:
+  EN MARCHA, objetivo 28 C, duración 10 h. Contador observado de 460591 a
+  470594 ms; continúa avanzando. Lecturas DS18B20 de 25,00–25,06 C;
+  sensorOK=1, RTC=1, NVS=1, WDT=1. No hubo captura previa del checkpoint en esta
+  carga: no se afirma igualdad al milisegundo ni tiempo perdido exacto.
+- Telemetría de resistencia ON y ventilador ON, cooldown=0. Es orden de salida,
+  no medición eléctrica ni verificación de movimiento/contactos. GPIO compilados:
+  relé existente de ventilador 23; SSR de resistencia 4.
+- WiFi=0 durante la ventana observada. No se cambian credenciales, no se abre AP
+  ni se envían órdenes al bot. Sin WiFi la regulación local y el contador siguen.
+- No se envió PARAR, INICIAR, cambios de objetivo/duración ni reconocimiento de
+  fallas. No se probó cooldown físico, potencia, corte eléctrico, LCD/encoder,
+  Telegram ni OTA. Permanecen pendientes la integración y validación térmicas.
+- Captura cruda guardada solo en .local/ con permisos privados y excluida de Git;
+  esta documentación conserva únicamente el resumen saneado.
+
+Fuentes del firmware idénticas al tag v1.8.0; la carga no requiere una versión
+nueva. Este registro documental se agrega a la rama de desarrollo. main,
+la release estable y GitHub Pages se revisan sin cambios en 1.7.8.

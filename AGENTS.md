@@ -11,6 +11,11 @@ Las protecciones del firmware siguen vigentes. El usuario prueba 33 C con ciclo 
 no interrumpir esa prueba sin orden de carga. El usuario autorizo y se ejecuto la carga
 USB 1.5.1 y 1.5.2 con fase activa: conservar fase/ajustes/contador y no ejecutar PARAR como
 preparacion de la actualizacion. Esa prueba de banco forma parte del flujo solicitado.
+El 2026-12-04 el usuario vuelve a conectar el ESP32 a Debian y autoriza cargar 1.8.0.
+Carga USB ejecutada con `sg dialout`: pablo pertenece a dialout en la configuracion,
+pero la sesion del agente no tiene el grupo activo. Usar ese metodo antes de pedir
+cambiar permisos/propietario del dispositivo. Arranque observado EN MARCHA, 28 C/10 h,
+contador continuando; conservar esos ajustes. Sin PARAR ni borrado general de NVS.
 
 Un solo controlador, un solo firmware. Debian headless, Arduino CLI oficial, Git,
 Makefile, Bash y tests C++ nativos. No PlatformIO, IDE, servidor, nube, CI remoto,
