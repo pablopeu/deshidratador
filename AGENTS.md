@@ -280,3 +280,10 @@ autorizacion Telegram y carreras OTA probados; build real y tamano documentados,
 scripts operativos y docs actuales. Checklist fisico en docs/PRUEBAS.md, marcar solo lo
 realmente ejecutado. Informar bloqueos exactos de hardware/permisos/conectividad y
 completar resto. No afirmar carga o pruebas fisicas sin realizarlas.
+
+
+Orden del usuario 2026-12-04: la documentacion/mockup de la pre-release 1.9.0 se
+publica en gh-pages desde feature/control-ssr, con una nota/enlace en el README
+principal. main conserva firmware estable 1.7.8; no se integra firmware por esta
+publicacion. gh-pages sigue separada y activa. No aplicar impeccable a este repo
+salvo nueva orden expresa; el usuario aclaro que no corresponde a esta sesion.
