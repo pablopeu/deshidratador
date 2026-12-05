@@ -2,11 +2,12 @@
 
 **[Mapa de funcionamiento y simulador LCD](https://pablopeu.github.io/deshidratador/)**
 
-El mapa y simulador públicos documentan la **pre-release 1.9.1 en desarrollo**
-([fuentes](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.1),
+El mapa y simulador públicos documentan la **pre-release 1.9.2 en desarrollo**
+([fuentes](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.2),
 [rama feature/control-ssr](https://github.com/pablopeu/deshidratador/tree/feature/control-ssr)).
 Esta guía y el firmware de `main` conservan la versión estable **1.7.8**.
 Publicar el sitio no instala firmware ni integra la rama de desarrollo.
+La [guía de desarrollo](https://github.com/pablopeu/deshidratador/blob/feature/control-ssr/README.md#elegir-histéresis-pi-o-pid) explica histéresis, PI/PID, calibración y las pantallas actuales.
 
 Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
