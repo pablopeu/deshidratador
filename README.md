@@ -6,9 +6,9 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-**Esta guía describe la versión 1.7.8, en la rama `main`.** Podés ver la versión instalada entrando
+**Esta guía describe 1.8.0 en desarrollo, rama `feature/control-ssr`.** `main` y el sitio público conservan 1.7.8 hasta integrar esta rama. Podés ver la versión instalada entrando
 en **CFG**, a la derecha de la tercera fila. Las fuentes están en la
-[release v1.7.8](https://github.com/pablopeu/deshidratador/releases/tag/v1.7.8).
+[release de desarrollo v1.8.0](https://github.com/pablopeu/deshidratador/releases/tag/v1.8.0).
 
 Los mockups de LCD que siguen muestran las mismas cuatro filas y veinte columnas
 que dibuja el firmware. Son ejemplos de interfaz, con datos ilustrativos.
@@ -237,9 +237,8 @@ como acceso a la misma revisión.
 
 Son **11 horas de mantenimiento más el tiempo de las esperas térmicas**.
 El comienzo de cada paso espera su objetivo antes de contar sus horas.
-Cuando tiene que bajar, se apaga la salida y espera el enfriamiento pasivo;
-el ventilador comparte la salida con la resistencia, así que no hay una
-función independiente de ventilación para acelerar esa bajada.
+Cuando tiene que bajar, se apaga la resistencia y el ventilador sigue encendido
+hasta alcanzar el objetivo. El tiempo de esa espera no cuenta como mantenimiento.
 
 ![Segundo paso del programa, esperando bajar a 50 grados](docs/imagenes/programa-en-marcha.svg)
 
@@ -251,6 +250,28 @@ aún está esperando llegar a 50 °C. Pas y Res siempre corresponden al **paso a
 Para consultar el avance general, entrá a **P01 > Ejecución**. Esa opción aparece mientras está activo
 un ciclo combinado. Permite recorrer el paso actual y los tiempos de mantenimiento
 del conjunto; las esperas térmicas no se suman como horas de mantenimiento.
+
+### Enfriamiento al finalizar
+
+Al terminar un ciclo manual o el último paso de un programa aparece **ENFRIANDO**.
+La resistencia queda apagada y el ventilador continúa hasta medir **35 °C o menos
+durante 30 segundos continuos**, con un máximo de **20 minutos**. No suma tiempo
+al ciclo ni cambia el contador terminado. También se aplica si acortás las horas
+a lo ya transcurrido.
+
+Si falla el sensor, mantiene ventilación hasta confirmar la temperatura o alcanzar
+el máximo; la resistencia sigue apagada y la falla queda enclavada. Llegar al
+límite de tiempo **no confirma que haya enfriado a 35 °C**. Sobretemperatura,
+memoria o sistema apagan ambas salidas. Son valores iniciales aceptados para
+simulación, pendientes de validación térmica real.
+
+**PARAR** (con confirmación) o `/detener` cancela también el enfriamiento y apaga
+ambas salidas. Una parada anticipada no abre cooldown. `/iniciar` permite comenzar
+un ciclo nuevo durante cooldown, sujeto a las protecciones habituales; no retoma
+el ciclo terminado. OTA permanece bloqueada mientras ventila.
+
+Después de un reinicio con Done guardado repite una ventana acotada de ventilación
+desde ese arranque. No reconstruye el enfriamiento anterior ni vuelve a calentar.
 
 ### Detener un ciclo
 
@@ -579,7 +600,8 @@ RESET de usuario. Se puede consultar en el [sitio público de GitHub Pages](http
 o en la [red local](http://192.168.68.117:8136/flujo.html), enlazado desde el simulador.
 Elegí un tema y pulsá un nodo para leer sus condiciones y salidas. Tiene zoom,
 descarga SVG y una tabla de recuperación de los ocho estados. Está basado en
-v1.7.8; es documentación, sin conexión con el ESP32.
+v1.8.0 en esta rama; es documentación, sin conexión con el ESP32. La página pública
+sigue en 1.7.8 hasta integrar el cambio.
 
 ## Probar la interfaz y editar las ayudas en el navegador
 
@@ -640,7 +662,7 @@ Las instrucciones para iniciarlo están al final, en
 
 | Duda | Explicación |
 | --- | --- |
-| No veo PRG o Biblioteca. | Revisá la versión en CFG. Esta guía describe 1.7.8; el firmware anterior tiene otros menús. |
+| No veo PRG o Biblioteca. | Revisá la versión en CFG. Esta guía describe 1.8.0; el firmware anterior tiene otros menús. |
 | El contador está en cero, aunque ya inicié. | Todavía puede estar esperando alcanzar la temperatura del primer paso. Las horas cuentan después. |
 | El tiempo total no coincide con las 11 h del ejemplo. | Las 11 h son solo mantenimiento; faltan las esperas para subir o bajar la temperatura. |
 | Guardé P01: ¿cómo lo uso? | Entrá a PRG > P01 > Elegir P01. El pie muestra P01 PARADO; INICIO comienza el ciclo. PRG pasa a P01 mientras corre. |
@@ -663,7 +685,7 @@ entrega quedan fijadas en su tag; la integracion conserva el firmware de v1.7.8.
 
 ### Herramienta de práctica local
 
-En una copia de `main` o del tag `v1.7.8`, con Python 3 disponible:
+En una copia de `feature/control-ssr` o del tag `v1.8.0`, con Python 3 disponible:
 
 ```sh
 make mockup
@@ -679,17 +701,34 @@ renderizador C++ `Display.cpp` con el LCD de prueba; sus datos son ejemplos.
 
 ### Alcance y referencia del proyecto
 
-Controlador personal de horno: LCD 20x4, encoder, DS18B20, DS3231 y un rele compartido
-por resistencia y ventilador. Un solo firmware, temperatura 20-80 °C y duracion 1-99 h por paso.
+Controlador personal de horno: LCD 20x4, encoder, DS18B20, DS3231, SSR para
+la resistencia y relé independiente para el ventilador. Un solo firmware, temperatura 20-80 °C y duracion 1-99 h por paso.
 Incluye diez subprogramas A-J y diez programas P01-P10 de hasta veinte pasos.
 Proyecto personal actualmente en banco, sin horno conectado hasta que el usuario
 valide el firmware. Conserva el control local, Telegram y ArduinoOTA. Reglas de mantenimiento y pinout en
 [AGENTS.md](https://github.com/pablopeu/deshidratador/blob/main/AGENTS.md); resultados y banco pendiente en [PRUEBAS](https://github.com/pablopeu/deshidratador/blob/main/docs/PRUEBAS.md).
 
-Version 1.7.8 agrega recuperación automática breve del sensor y /reset_sensor remoto; conserva /reanudar con tiempo y paso guardados. La ayuda explica observación, RESET y ciclo nuevo. Se mantienen temperatura grande, principal de dos columnas y selector PRG. En `main` se conserva: [asistente Telegram, nombres y migración](docs/TELEGRAM_PROGRAMAS.md).
+Version 1.8.0 separa resistencia/ventilador y agrega cooldown al finalizar. Conserva
+histéresis ±2 °C, lockout de 10 s y recuperación de sensor de 1.7.8. La ayuda explica observación, RESET y ciclo nuevo. Se mantienen temperatura grande, principal de dos columnas y selector PRG. En `main` se conserva: [asistente Telegram, nombres y migración](docs/TELEGRAM_PROGRAMAS.md).
 Los programas combinados se incorporaron en 1.6.0: [diseño de subprogramas y ciclos](https://github.com/pablopeu/deshidratador/blob/main/docs/PLAN_PROGRAMAS.md)
 y [mockup de LCD/encoder para navegador](https://github.com/pablopeu/deshidratador/blob/main/mockup/README.md). `make mockup` muestra
 su URL en la red local, sin compilar ni comunicarse con el ESP32.
+
+### Salidas de esta rama
+
+| Función | GPIO | Señal activa |
+| --- | --- | --- |
+| Relé existente del ventilador | **23** | HIGH |
+| Nuevo SSR Hirelay HSR-1DA4810 de la resistencia | **4** | HIGH |
+
+GPIO 4 está del mismo lado de conexiones que el sensor y encoder en el NodeMCU
+WROOM-32 de 38 pines. Las demás conexiones se conservan. Ventilador ON antes de
+permitir calor; resistencia OFF antes de apagar ventilador. Son órdenes GPIO,
+no mediciones de giro, corriente o contactos.
+
+El [plan de implementación](docs/PLAN_CONTROL_SSR.md) separa esta primera etapa de
+la incorporación posterior de PI/PID y autotune. Todavía **no hay PID ni autotune**
+en 1.8.0. Las pruebas se realizan en PC mientras no esté integrado el horno.
 
 ### Preparar Debian
 
@@ -762,7 +801,7 @@ literales en comandos guardados ni activar trazas Bash. El script resuelve IPv4 
 el espota.py del core fijado; Linux debe aceptar la conexion TCP de retorno, ademas del
 UDP 3232 al ESP32. Revisar rutas, firewall y aislamiento de clientes. No se intenta
 USB como alternativa ni se detiene un ciclo para actualizar. El firmware bloquea OTA
-durante precalentamiento/marcha y bloquea inicio mientras actualiza.
+durante precalentamiento/marcha/cooldown y bloquea inicio mientras actualiza.
 
 `build/Horno.ino.bin` es la aplicacion para OTA; no enviar merged.bin.
 `make build` muestra flash/RAM y comprueba la tabla de particiones compilada.
@@ -783,8 +822,7 @@ Guardar nunca arranca. Las cuatro filas de ayuda se desplazan con el encoder;
 pulsar vuelve. Todo el arbol PRG tiene timeout de **20 s** sin interaccion.
 
 Cada paso espera alcanzar su temperatura antes de contar. Si debe bajar, la
-salida compartida permanece OFF hasta cruzar el objetivo; no hay enfriamiento
-forzado. A=2h/80°C, B=3h/50°C y C=4h/60°C hacen A-B-A-C de 11h de mantenimiento,
+resistencia permanece OFF y el ventilador ON hasta cruzar el objetivo. A=2h/80°C, B=3h/50°C y C=4h/60°C hacen A-B-A-C de 11h de mantenimiento,
 mas esperas termicas. Al iniciar se copia la secuencia completa; editar la
 biblioteca no cambia ese ciclo. PARAR cancela todo y otro INICIO vuelve a A.
 En combinado los campos son de lectura; Volver a manual aparece en PRG y dentro de
@@ -880,12 +918,12 @@ ni reformateo automatico.
 
 Usar el tag completo, no copiar solamente Horno.ino: necesita todos los headers,
 Display.cpp e Input/OvenNetwork del mismo tag. main ya integra las funciones de
-Telegram, nombres y recuperacion de sensor de v1.7.8.
+Telegram, nombres y recuperación de sensor, más las salidas separadas de 1.8.0.
 
 ```sh
 git clone https://github.com/pablopeu/deshidratador.git
 cd deshidratador
-git switch --detach v1.7.8
+git switch --detach v1.8.0
 make setup
 # Traer por un canal privado el Horno/Secrets.h vigente; no publicarlo.
 chmod 600 Horno/Secrets.h
@@ -896,7 +934,7 @@ make build
 Secrets.h no esta en GitHub ni en los archivos de fuentes de la release. Si se
 parte de Secrets.example.h, completar las claves AP/OTA vigentes; vacias no
 compilan. Token/chat y credenciales WiFi permanecen en la NVS del ESP32, no se
-solicitan otra vez. Este Debian no tiene ESP32 conectado; la entrega 1.7.8 no
+solicitan otra vez. Este Debian no tiene ESP32 conectado; la entrega 1.8.0 no
 incluye carga ni validacion fisica. Las instrucciones de carga siguen requiriendo
 una orden explicita y puerto correcto.
 

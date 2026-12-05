@@ -1,6 +1,7 @@
 #pragma once
 #include "Config.h"
 #include "ProgramTypes.h"
+#include "Ventilation.h"
 #include <stdint.h>  // C/C++ standard library (no Arduino library to install)
 #include <math.h>  // C/C++ standard library (no Arduino library to install)
 #include <stddef.h>  // C/C++ standard library (no Arduino library to install)
@@ -103,6 +104,8 @@ class Oven
     Phase phase = Phase::Idle;
     float actual = NAN;
     bool sensorOK = false, relay = false, demand = false, dirty = false;
+    // relay conserva su nombre interno: ahora solicita solo la resistencia (SSR).
+    Ventilation ventilation;
     uint32_t elapsedMs = 0, lastTick = 0, lastOff = 0, lastSample = 0;
     bool sampled = false;
     bool recovering = false;
@@ -135,6 +138,9 @@ class Oven
         temp = r.temp;
         hours = r.hours;
         phase = (Phase)r.phase;
+        ventilation.cancel();
+        if (phase == Phase::Done)
+            ventilation.start(now);
         suspendedPhase = Phase::Idle;
         sensorAutoPending = false; // Una falla restaurada siempre requiere orden explicita.
         lastGoodActual = NAN;
@@ -166,6 +172,10 @@ class Oven
     // Marcar transiciones para persistencia y cancelar demanda cuando se sale de un ciclo activo.
     void change(Phase p, uint32_t now)
     {
+        if (p == Phase::Done && active(phase))
+            ventilation.start(now);
+        if (p == Phase::Overheat || p == Phase::StorageFault || p == Phase::SystemFault)
+            ventilation.cancel();
         if (phase != p)
         {
             phase = p;
@@ -249,6 +259,12 @@ class Oven
     // Evaluar protecciones, contador y control termico. La resta unsigned soporta rollover de
     // millis().
     void tick(uint32_t now)
+    {
+        tickControl(now);
+        ventilation.tick(now, actual, fresh(now));
+    }
+
+    void tickControl(uint32_t now)
     {
         uint32_t dt = now - lastTick;
         lastTick = now;
@@ -344,6 +360,7 @@ class Oven
     {
         if (active(phase) || fault(phase) || !fresh(now) || actual >= cfg::HIGH_LIMIT)
             return false;
+        ventilation.cancel();
         elapsedMs = 0;
         if (program.combined())
         {
@@ -418,6 +435,14 @@ class Oven
 
     bool stop(uint32_t now)
     {
+        if (ventilation.cooling())
+        {
+            ventilation.cancel();
+            if (!fault(phase))
+                change(Phase::Idle, now);
+            dirty = true;
+            return true;
+        }
         if (phase == Phase::SensorFault && active(suspendedPhase))
         {
             // Detener durante la espera cancela tambien la futura reanudacion.

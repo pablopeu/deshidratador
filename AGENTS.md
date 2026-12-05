@@ -68,12 +68,27 @@ carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardwa
 | SDA / SCL | 21 / 22 |
 | Encoder A / B / SW | 19 / 18 / 17 |
 | DS18B20 DQ | 16 |
-| Rele IN | 23 |
+| Ventilador: rele IN existente | 23 |
+| Resistencia: SSR Hirelay HSR-1DA4810 IN | 4 |
 
-`ENC_STEPS=4`, `ENC_SIGN=1`, `RELAY_ACTIVE_LOW=false`. No cambiar cableado.
-Rele unico para resistencia de 500 W/220 V y ventilador conjuntamente. No inventar
-GPIO de ventilador, buzzer ni otros perifericos. El estado mostrado es la orden al
-GPIO, no una medicion de contactos. OFF antes de pinMode y en toda falla.
+`ENC_STEPS=4`, `ENC_SIGN=1`, `FAN_ACTIVE_LOW=false`, `HEATER_ACTIVE_LOW=false`.
+Por orden del usuario 2026-12-04, rama feature/control-ssr: el rele existente
+conserva GPIO 23 y controla solo el ventilador; el SSR Hirelay HSR-1DA4810 controla
+la resistencia de 500 W/220 V desde GPIO 4, en el mismo lateral de conexiones.
+No reasignar el resto ni agregar perifericos. El estado mostrado es la orden al
+GPIO, no medicion de contactos/flujo. Ambas salidas OFF antes de pinMode.
+Ventilador continuo en Preheat/Running, incluso sin calor y en bajadas.
+Al finalizar manual/ultimo paso (tambien por acortar horas): SSR OFF y cooldown
+hasta <=35 C por 30 s continuos con sensor fresco o maximo 20 min. Invalida/stale/
+>35 C/hueco reinician estabilidad, no el maximo. SensorFault durante cooldown
+conserva ventilacion acotada sin fase para reanudar ni calor. Otras fallas cortan
+ambas salidas. PARAR tambien cancela cooldown; no abre cooldown por una parada
+anticipada. Nuevo INICIO explicito puede interrumpir cooldown con todas las
+protecciones, sin soltar la reserva Control. OTA espera ciclo/cooldown y ambas
+salidas OFF. Cooldown es RAM, sin nuevo enum/layout NVS ni tiempo de mantenimiento;
+Done restaurado abre una nueva ventana acotada desde el arranque, sin calor.
+Plan PI/PID y autotune en docs/PLAN_CONTROL_SSR.md; 1.8.0 conserva histeresis y
+lockout de 10 s. PC primero; pruebas termicas reales pendientes por cuatro dias.
 
 ## Control y seguridad
 
@@ -122,7 +137,7 @@ revision validada por control; red usa lista positiva de acciones permitidas.
 Al iniciar se congelan todos los pasos; editar biblioteca no altera ese ciclo.
 Si cambia la revision de biblioteca, volver a seleccionar antes del proximo inicio.
 Cada paso espera su objetivo: subiendo >= objetivo, bajando <= objetivo con
-rele OFF (ventilador compartido, enfriamiento pasivo). Luego cuenta sin pausas
+SSR OFF y ventilador ON. Luego cuenta sin pausas
 por oscilaciones termicas. Avance sin Idle/Done intermedios ni soltar OtaGate;
 apagar y guardar nuevo indice/ajustes/contador juntos antes de permitir ON.
 PARAR cancela todo; nuevo INICIO vuelve al primer paso. Ultimo paso -> Done.
@@ -222,8 +237,8 @@ control ni alterar borradores. Sin fase suspendida, no adivinar por contador 00:
 /reset_sensor deja parado y posterior /iniciar comienza nuevo. No hay /reset generico.
 
 ArduinoOTA horno-esp32.local UDP 3232, solamente inactivo y AP cerrado. No detener
-un ciclo para actualizar. Excluir inicio mientras OTA y viceversa; progreso LCD y rele
-OFF. Bloquear rutas WiFiManager /update y /u. No abrir servicios a Internet ni desactivar
+un ciclo para actualizar. Excluir inicio mientras OTA y viceversa; progreso LCD y ambas salidas
+OFF. No comenzar OTA durante cooldown. Bloquear rutas WiFiManager /update y /u. No abrir servicios a Internet ni desactivar
 firewall. Credenciales vigentes solo en Horno/Secrets.h ignorado; ejemplo vacio versionado.
 Scripts leen clave OTA por entorno o prompt oculto y no la imprimen ni exponen por argv.
 

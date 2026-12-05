@@ -36,6 +36,11 @@ constexpr const char* PROGRAM_HELP[] =
     "Si no se guarda, ",
     "VOLVER o 20s timeout",
     "cancela los cambios.",
+    "Al finalizar:",
+    "ENFRIANDO. SSR OFF;",
+    "ventilador hasta",
+    "35C por 30s o 20min.",
+    "PARAR cancela todo.",
     "Para usar manual:",
     "PRG, VOLVER A",
     "MANUAL."
@@ -67,5 +72,11 @@ constexpr const char* CONFIG_HELP[] =
     "recorre opciones y",
     "pulsar entra. ",
     "Timeout 5seg vuelve",
-    "a principal."
+    "a principal.",
+    "SSR: resistencia.",
+    "Ventilador separado.",
+    "Al finalizar enfria",
+    "hasta 35C por 30s;",
+    "maximo 20 minutos.",
+    "OTA espera ese fin."
 };

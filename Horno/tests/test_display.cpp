@@ -464,4 +464,26 @@ int main()
     assert(!memcmp(LiquidCrystal_I2C::cells[0], "RECONOCER ERROR?", 16));
     puts("PASS sensor observation shows ESPERE/REVISANDO and blocks RESET dialog until manual intervention is required");
 
+    Display cooling;
+    cooling.begin();
+    s.phase = Phase::Done;
+    s.cooling = s.fan = true;
+    s.relay = false;
+    draw(cooling, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[3], "ENFRIANDO", 9));
+    assert(!memcmp(LiquidCrystal_I2C::cells[2], "[PARAR ]", 8));
+    cooling.rotate(2, s);
+    cooling.press(s);
+    cooling.rotate(1, s);
+    cooling.press(s);
+    assert(cooling.read(action, value) && action == Action::Stop);
+    s.phase = Phase::SensorFault;
+    draw(cooling, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[3], "RESET SENSOR", 12));
+    s.cooling = s.fan = false;
+    s.phase = Phase::Done;
+    draw(cooling, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[3], "FINALIZADO", 10));
+    puts("PASS LCD cooldown ENFRIANDO, confirmed Stop, fault priority and completed state without heat");
+
 }

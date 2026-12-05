@@ -3,3 +3,10 @@
 Ver [README del proyecto](../README.md) para compilacion y uso Linux,
 [reglas permanentes](../AGENTS.md) y [pruebas](../docs/PRUEBAS.md).
 Las notas antiguas se conservaron en [historia](../docs/HISTORIA.md).
+
+
+Rama de desarrollo `feature/control-ssr`, versión 1.8.0: relé existente del
+ventilador en GPIO 23, SSR de resistencia en GPIO 4. Cooldown ≤35 °C durante 30 s
+o máximo 20 min. Se mantiene histéresis; PI/PID y autotune quedan en el
+[plan de implementación](../docs/PLAN_CONTROL_SSR.md). Validación en PC;
+integración física pendiente.

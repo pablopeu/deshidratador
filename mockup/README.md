@@ -78,8 +78,8 @@ El mockup también permite comprobar la falla a 85 °C y su RESET local bajo 83 
 El guardado usa localStorage en este navegador y este origen (IP/puerto), con
 la clave `horno.ui.programas.v1`. Otro navegador o una URL distinta tienen su
 propia memoria. Las pantallas de WiFi y reloj son simuladas; CFG abre el menú
-de configuración con la nueva fila Ayuda/Volver. La version visible 1.7.8 corresponde
-a la entrega del firmware.
+de configuración con la nueva fila Ayuda/Volver. La versión visible 1.8.0 corresponde a la rama de desarrollo `feature/control-ssr`;
+main y el sitio público conservan 1.7.8 hasta integrar la rama.
 
 La UI está escrita en JavaScript para explorar el diseño sin compilar. No ejecuta
 Display.cpp/Oven.h ni implementa las transacciones binarias de NVS, lectura física
@@ -248,7 +248,7 @@ esta sincronizada. Las pruebas fisicas quedan pendientes.
 Abrir **flujo.html** en el mismo servidor del mockup (por ejemplo,
 http://192.168.68.117:8136/flujo.html). El enlace tambien esta en la portada.
 
-Documenta el comportamiento de 1.7.8 en nueve diagramas: vista general, arranque
+Documenta el comportamiento de 1.8.0 en diez diagramas, incluido ventilador/cooldown: vista general, arranque
 y memoria, ciclo/regulacion, recuperacion automatica del sensor, intervencion
 por Telegram/RESET, configuracion/LCD, programas/biblioteca, red/OTA y fallas.
 Cada nodo tiene condiciones, salidas y archivos fuente; los nodos con enlace
@@ -288,3 +288,20 @@ SIMULADOR / GITHUB**, con la pagina actual indicada y acceso al repositorio. sit
 la exportacion adapta sus enlaces y publica esta hoja de estilo en la raiz del sitio.
 La lectura grande sigue requiriendo ciclo activo, principal y 30 s sin actividad;
 cargar un navegador con el mockup parado no inicia un ciclo ni la lectura grande.
+
+
+## Salidas separadas y cooldown (1.8.0)
+
+SSR representa la resistencia (GPIO 4); VENT representa el relé del ventilador
+(GPIO 23). Ventilador continuo durante Preheat/Running. Al finalizar manual o
+último paso, ENFRIANDO: SSR OFF y ventilador hasta ≤35 °C durante 30 s continuos
+o máximo 20 min. PARAR cancela ambos; un nuevo inicio explícito comienza otro ciclo.
+Done restaurado repite una ventana acotada. Sensor inválido durante cooldown
+conserva ventilación hasta el límite; no reanuda calor. Sobretemperatura o fallo
+de guardado cancelan ambas salidas. El tiempo del ciclo terminado no cambia.
+
+La temperatura del navegador se cambia manualmente con el deslizador: no es un
+modelo térmico calibrado. Las pruebas C++ incluyen una planta artificial para
+comprobar las dos salidas del cooldown y la política real de GPIO/OTA; el navegador
+no verifica niveles eléctricos ni las carreras entre tareas. No hay PID/autotune
+implementados en esta etapa; ver [plan](../docs/PLAN_CONTROL_SSR.md).

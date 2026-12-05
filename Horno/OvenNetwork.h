@@ -122,6 +122,8 @@ struct Snapshot
     bool sensorRestartReady = false;
     bool sensorRecovered = false;
     bool sensorObserving = false;
+    bool fan = false;
+    bool cooling = false;
 };
 // Respuesta de la tarea de control al bot, con estado actualizado.
 struct Reply
@@ -147,7 +149,7 @@ uint32_t networkStationIP();
 bool networkAP();
 bool networkBotReady();
 
-// Control task: reserve BEFORE starting; release only after relay is physically OFF.
+// Reservar antes de iniciar; liberar tras ciclo/cooldown y ambas salidas OFF.
 bool networkReserveStart();
 void networkReleaseStart();
 // Network task owns all ArduinoOTA calls; LCD reads only these atomics.

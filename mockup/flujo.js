@@ -1,4 +1,4 @@
-/* Mapa documental del firmware 1.7.8. No ejecuta ni simula el controlador. */
+/* Mapa documental del firmware 1.8.0. No ejecuta ni simula el controlador. */
 (() => {
     'use strict';
     const node = (id, col, row, title, type, body, facts = [], extra = {}) =>
@@ -13,10 +13,10 @@
                 node('idle',1,1,'PARADO\nIdle','normal','No hay ciclo activo. Quedan preparados los ajustes manuales o el programa seleccionado. La salida está apagada.',['INICIO es una orden explícita: contador cero y primer paso.','Elegir un programa y guardar recetas no lo ponen en marcha.']),
                 node('cfg',0,1,'CFG\nReloj · WiFi · Tiempo','config','La configuración está disponible también durante la marcha y no inicia, detiene ni reinicia el contador del ciclo.',['Ayuda y Volver completan el menú.','Los borradores se descartan al volver o vencer el tiempo.'],{source:'Display.cpp · RtcClock.h · TimeDisplay.h',jump:'configuracion'}),
                 node('prg',0,2,'PRG / Biblioteca','config','PRG permite elegir programas guardados; Biblioteca permite crear y editar letras y secuencias.',['No cambia el programa en ejecución.','Cambiar a manual o elegir otro programa requiere estar inactivo y sin falla.'],{source:'Display.cpp · ProgramTypes.h',jump:'programas'}),
-                node('preheat',1,2,'CALENTANDO / ESPERA\nPreheat','active','Todavía no cuenta el tiempo. Espera el objetivo del paso.',['Manual y subida: comienza al alcanzar o superar el objetivo.','Bajada de programa: salida OFF, espera enfriamiento pasivo hasta el objetivo.'],{jump:'ciclo'}),
+                node('preheat',1,2,'CALENTANDO / ESPERA\nPreheat','active','Todavía no cuenta el tiempo. Espera el objetivo del paso.',['Manual y subida: comienza al alcanzar o superar el objetivo.','Bajada de programa: resistencia OFF y ventilador ON hasta el objetivo.'],{jump:'ciclo'}),
                 node('running',1,3,'EN MARCHA\nRunning','active','Cuenta el tiempo del paso y regula la demanda con histéresis ±2 °C.',['El contador sigue aunque la temperatura oscile o se enfríe.','Un único relé manda resistencia y ventilador juntos. El indicador muestra la orden, no los contactos.'],{jump:'ciclo'}),
                 node('stop',0,3,'PARAR / detener','normal','Cancela el ciclo completo. Un inicio posterior vuelve a cero y al primer paso.',['En LCD pide confirmación; /detener se aplica directamente.','Si había falla de sensor, cancela su reanudación pero conserva la falla hasta reconocerla.']),
-                node('done',1,4,'FINALIZADO\nDone','normal','Terminó la duración manual o el último paso del programa. La salida queda OFF.',['No se reactiva solo al cambiar los ajustes.','Un nuevo INICIO comienza un ciclo nuevo.']),
+                node('done',1,4,'FINALIZADO\nDone','normal','Terminó la duración manual o el último paso. SSR OFF; abre cooldown con ventilador ON.',['No se reactiva solo al cambiar los ajustes.','Un nuevo INICIO comienza un ciclo nuevo.']),
                 node('protection',2,2,'¿Se detectó\nuna protección?','wait','Las protecciones se evalúan durante el funcionamiento. La salida se apaga sin esperar al mínimo de OFF.',['Sensor inválido o vencido: SensorFault.','85 °C o más: Overheat. Memoria y sistema tienen prioridad sobre las fallas térmicas.'],{decision:true,jump:'fallas'}),
                 node('sensor',2,3,'ERROR SENSOR\nSensorFault','wait','Guarda el ciclo interrumpido y mantiene OFF. Puede observar una falla breve, reanudar automáticamente o esperar una orden.',['La lectura sigue monitoreándose durante la falla.','REVISANDO/ESPERE es una presentación de SensorFault; no es otro estado persistido.'],{jump:'sensor-auto'}),
                 node('hot',2,4,'SOBRETEMPERATURA\nOverheat','wait','Con 85 °C o más queda enclavada, incluso si ya había falla de sensor.',['Solo RESET local con sensor fresco y menos de 83 °C.','Reconocer deja PARADO; no retoma el ciclo.'],{jump:'fallas'}),
@@ -53,12 +53,12 @@
                 node('preheat',1,2,'Preheat\ncontador detenido','active','Espera el objetivo del primer paso o del siguiente. Para programas usa sus pasos congelados.',['La duración configurada es de mantenimiento, sin sumar la espera térmica.']),
                 node('direction',1,3,'¿Paso en subida\no en bajada?','normal','El programa determina la dirección al preparar el paso. El modo manual espera alcanzar o superar su objetivo.',[],{decision:true}),
                 node('up',0,3,'Subida / manual\nT ≥ objetivo','active','Pide calor bajo el objetivo y espera el primer cruce. La salida depende también del mínimo OFF.',['Temperatura configurada 20–80 °C, pasos de 1 °C.']),
-                node('down',2,3,'Bajada de programa\nT ≤ objetivo','wait','Salida OFF hasta enfriar al objetivo. El enfriamiento es pasivo.',['El ventilador comparte relé con la resistencia: no hay orden de ventilación independiente.']),
+                node('down',2,3,'Bajada de programa\nT ≤ objetivo','wait','Resistencia OFF y ventilador ON hasta enfriar al objetivo.',['SSR en GPIO 4; relé del ventilador en GPIO 23. El contador espera el cruce.']),
                 node('run',1,4,'Running\ncuenta sin pausas','active','Empieza a contar después del cruce y continúa aunque se aleje del objetivo. Usa resta unsigned de millis, tolerante al rollover.',['Demanda ON en objetivo−2 y OFF en objetivo+2; en la banda mantiene la demanda anterior.','Todo OFF es inmediato; un ON requiere 10 s desde el último apagado.','RTC solo presenta hora/fin y no añade tiempo al contador.']),
                 node('edit',0,4,'Ajuste manual\ndurante marcha','config','Cambiar temperatura u horas no reinicia el tiempo. En un programa estos ajustes se rechazan.',['Duración 1–99 h, pasos de 1 h.','Acortar a lo ya transcurrido termina; alargar extiende.'],{source:'Oven.h · Display.cpp'}),
                 node('elapsed',1,5,'¿Cumplió el tiempo\ndel paso?','normal','Cada paso compara su contador con su duración. La oscilación térmica no vuelve a detenerlo.',[],{decision:true}),
                 node('more',1,6,'¿Quedan pasos\nen el programa?','normal','En manual no hay otro paso. En programas avanza sin estados Idle o Done intermedios.',[],{decision:true}),
-                node('done',0,6,'Done\nfinaliza, salida OFF','normal','Final manual o del último paso. Necesita un nuevo INICIO para volver a ejecutar.',['Editar ajustes no reactiva Done.']),
+                node('done',0,6,'Done\nSSR OFF · cooldown','normal','Final manual o del último paso. Abre cooldown sin agregar tiempo al mantenimiento.',['Editar ajustes no reactiva Done.']),
                 node('advance',2,6,'OFF · siguiente paso\nguardar y releer','active','Guarda juntos el nuevo índice, objetivo, duración y contador cero antes de permitir otro ON. No libera la reserva de ciclo/OTA.',['Si falla el guardado: StorageFault, salida OFF.','Ediciones de biblioteca durante la marcha no alteran la copia en ejecución.'],{source:'Oven.h · RunStorage.h · Horno.ino'})
             ],
             edges:[edge('request','gate'),edge('gate','reject','No',{out:'l',into:'r'}),edge('gate','preheat','Sí'),edge('preheat','direction'),edge('direction','up','Subida',{out:'l',into:'r'}),edge('direction','down','Bajada',{out:'r',into:'l'}),edge('up','run','Primer cruce',{out:'b',into:'l',via:[[165,680],[425,680],[425,704]],at:[270,668]}),edge('down','run','Primer cruce',{out:'b',into:'r',via:[[1005,680],[745,680],[745,704]],at:[900,668]}),edge('run','elapsed'),edge('elapsed','run','No',{out:'r',into:'r',via:[[810,860],[810,704]],at:[810,786]}),edge('elapsed','more','Sí'),edge('more','done','No',{out:'l',into:'r'}),edge('more','advance','Sí',{out:'r',into:'l'}),edge('advance','preheat','Volver a esperar',{out:'r',into:'r',via:[[1153,1016],[1153,392]],at:[1153,782]}),edge('edit','run','Sin reiniciar',{out:'r',into:'l'})]
@@ -146,7 +146,7 @@
                 node('ota',2,1,'Solicitud OTA','config','ArduinoOTA está disponible como horno-esp32.local, UDP 3232. No para un ciclo para actualizar.',['Solo se entrega aplicación; se conservan registros y credenciales.'],{source:'OvenNetwork.cpp · OtaGate.h'}),
                 node('auth',1,2,'¿Autorizado\ncon hora válida\ny reciente?','normal','Exige ID int64 del chat y del remitente autorizado, hora válida y antigüedad ≤90 s; tolera hasta 10 s de adelanto.',['Usuario editable o nombre del bot no reemplazan los IDs.','Si falla la validación no llega una orden al control.'],{decision:true,source:'TelegramPolicy.h · OvenNetwork.cpp'}),
                 node('ignore',0,2,'Descartar / rechazar\nno cambia el horno','normal','No ejecuta mensajes ajenos, viejos o con reloj inválido. Órdenes inválidas o vencidas no saltan las protecciones.',[],{source:'OvenNetwork.cpp · Horno.ino'}),
-                node('otagate',2,2,'¿Sin ciclo activo,\nAP cerrado y reserva?','normal','Inicio y OTA se excluyen atómicamente: uno no puede habilitarse mientras el otro posee la reserva.',['Si está activo, OTA se rechaza; no ejecuta PARAR para actualizar.','Las rutas web /update y /u están bloqueadas.'],{decision:true,source:'OvenNetwork.cpp · OtaGate.h'}),
+                node('otagate',2,2,'¿Sin ciclo/cooldown,\nAP cerrado y reserva?','normal','Inicio y OTA se excluyen atómicamente: uno no puede habilitarse mientras el otro posee la reserva.',['Si está activo, OTA se rechaza; no ejecuta PARAR para actualizar.','Las rutas web /update y /u están bloqueadas.'],{decision:true,source:'OvenNetwork.cpp · OtaGate.h'}),
                 node('command',1,3,'Lista permitida\ny cola de control','config','Una orden en cola vence a los 3 s. Control verifica de nuevo fase, datos y protecciones; red espera respuesta correlacionada.',['/estado, /iniciar, /detener, ajustes manuales, biblioteca y selección.','/reanudar y /reset_sensor solo SensorFault estable; no hay RESET remoto general.','Ayuda, /ayuda y /help se responden en red sin tocar control ni borradores.'],{source:'OvenNetwork.h · OvenNetwork.cpp · Horno.ino'}),
                 node('upload',2,3,'Transferencia\nsalida OFF','config','Reserva OTA durante la transferencia y muestra progreso LCD. Bloquea el inicio del ciclo.',['Un error de transferencia no ordena empezar un ciclo.','Una actualización correcta reinicia por software; la restauración sigue la política de arranque.'],{source:'OvenNetwork.cpp · OtaGate.h'}),
                 node('reply',1,4,'Resultado y estado\néxito o rechazo','config','Responde con resultado y estado actualizado. Los avisos de fases, fin y recuperación no se repiten en cada tick.',['Ante respuesta incierta, consultar /estado antes de repetir órdenes.','/start muestra teclado y estado, no inicia.'],{source:'OvenNetwork.cpp'}),
@@ -175,6 +175,21 @@
         }
     ];
 
+    graphs.splice(3,0,{
+        id:'cooldown',tab:'Ventilador / cooldown',title:'Resistencia y ventilador por separado',
+        summary:'GPIO 4 controla el SSR de la resistencia; GPIO 23 conserva el relé del ventilador. 1.8.0 mantiene histéresis y bloqueo de 10 s; PI/PID y autotune están planificados.',
+        nodes:[
+            node('active',1,0,'Preheat / Running\nventilador ON','active','Ventilación continua durante todo el ciclo, descansos de resistencia y pasos de bajada incluidos.',['GPIO 4: SSR; GPIO 23: relé de ventilador.','El permiso de calor requiere ventilador ordenado ON; no mide giro.'],{source:'Outputs.h · Horno.ino'}),
+            node('done',1,1,'Done · ENFRIANDO\nresistencia OFF','wait','Solo fin manual/último paso, incluido acortar horas a lo transcurrido. No suma tiempo al programa ni cambia su contador.',['Cooldown auxiliar en RAM: no agrega Phase ni cambia run-v2.','Done restaurado abre nueva ventana acotada desde el arranque.'],{source:'Oven.h · Ventilation.h'}),
+            node('check',1,2,'¿≤35 °C por 30 s\no 20 min desde fin?','normal','Lecturas frescas continuas a 35 °C o menos permiten terminar antes. Invalidez, >35 °C o hueco reinician estabilidad, no el máximo.',['20 minutos es límite de ventilación, no confirmación de horno frío.','Con sensor inválido la resistencia permanece apagada.'],{decision:true,source:'Ventilation.h'}),
+            node('off',1,3,'Ventilador OFF\nDone permanece','normal','Mantiene el ciclo terminado. Un nuevo INICIO explícito puede empezar otro ciclo.',[],{source:'Outputs.h · Horno.ino'}),
+            node('fault',2,2,'Falla durante\nenfriamiento','wait','SensorFault conserva ventilación acotada, sin fase para reanudar. Overheat, StorageFault y SystemFault apagan ambas salidas.',['Un sensor fallado durante ciclo activo conserva la política anterior: ambas OFF y recuperación protegida.'],{jump:'fallas',source:'Oven.h · Outputs.h'}),
+            node('stop',0,2,'PARAR / detener\ncancela cooldown','normal','Orden explícita: apaga ambas salidas. Una parada anticipada no abre cooldown.',['/iniciar durante cooldown puede comenzar un ciclo nuevo protegido sin soltar la reserva Control.'],{source:'Oven.h · Horno.ino'}),
+            node('ota',2,3,'OTA espera\nambas salidas OFF','config','Control conserva su reserva durante el ciclo y cooldown. La red nunca maneja GPIO.',[],{source:'OtaGate.h · Horno.ino'})
+        ],
+        edges:[edge('active','done','Último tiempo cumplido'),edge('done','check'),edge('check','off','Sí'),edge('check','stop','Orden explícita',{out:'l',into:'r'}),edge('check','fault','Protección',{out:'r',into:'l'}),edge('off','ota','Libera reserva',{out:'r',into:'l'})]
+    });
+
     // Ajustes de recorrido: las opciones independientes no son pasos obligatorios.
     const cycle = graphs.find(g => g.id === 'ciclo');
     cycle.nodes.find(n => n.id === 'edit').row = 5;
@@ -195,16 +210,16 @@
     programs.edges.find(e => e.a === 'library').label = 'Subprogramas';
     programs.edges.push(edge('library','sequence','Programas',{out:'r',into:'r',via:[[1153,236],[1153,548]],at:[1153,470]}));
     const network = graphs.find(g => g.id === 'red');
-    network.nodes.push(node('denied',2,5,'OTA rechazada\nel ciclo continúa','normal','Una actualización rechazada no detiene el ciclo, no fuerza salida y no altera el registro.',['AP debe estar cerrado y no puede haber un ciclo activo al comenzar.'],{source:'OvenNetwork.cpp · OtaGate.h'}));
+    network.nodes.push(node('denied',2,5,'OTA rechazada\nel ciclo continúa','normal','Una actualización rechazada no detiene el ciclo, no fuerza salida y no altera el registro.',['AP cerrado, sin ciclo ni cooldown y ambas salidas OFF al comenzar.'],{source:'OvenNetwork.cpp · OtaGate.h'}));
     network.edges.find(e => e.a === 'otagate').label = 'Sí';
     network.edges.push(edge('otagate','denied','No',{out:'r',into:'r',via:[[1153,392],[1153,860]],at:[1153,704]}));
 
     const states = [
         ['Idle · PARADO','OFF. No cuenta.','INICIO nuevo, manual o programa preparado.','Guardar recetas o seleccionar Pxx no inicia.'],
-        ['Preheat · ESPERA','Cuenta detenida. En bajada, OFF.','Primer cruce del objetivo → Running; PARAR cancela.','Una espera térmica no forma parte de las horas de mantenimiento.'],
+        ['Preheat · ESPERA','Cuenta detenida; ventilador ON. En bajada SSR OFF.','Primer cruce del objetivo → Running; PARAR cancela.','Una espera térmica no forma parte de las horas de mantenimiento.'],
         ['Running · EN MARCHA','Cuenta y regula con ±2 °C.','Siguiente paso, Done, PARAR o protección.','Oscilar o enfriar no pausa ni reinicia el contador.'],
-        ['Done · FINALIZADO','OFF. Finalizado.','Solo un nuevo INICIO explícito vuelve a correr.','Cambiar temperatura u horas no lo reactiva.'],
-        ['SensorFault · SENSOR','OFF. Conserva tiempo y paso, sin contar la falla.','Automática breve si es elegible; /reanudar conserva; RESET local o /reset_sensor deja Idle.','Sin origen no hay reanudación; tras reboot de falla guardada no reabre ventana automática.'],
+        ['Done · FINALIZADO','SSR OFF; ventilador ON durante cooldown.','≤35 °C durante 30 s o máximo 20 min; luego ventilador OFF.','Nuevo INICIO explícito comienza otro ciclo; PARAR cancela cooldown.'],
+        ['SensorFault · SENSOR','SSR OFF. Ventilador OFF, salvo cooldown previo acotado.','Automática breve si es elegible; /reanudar conserva; RESET local o /reset_sensor deja Idle.','Sin origen no hay reanudación; tras reboot de falla guardada no reabre ventana automática.'],
         ['Overheat · ≥85 °C','OFF. Enclavada.','Solo RESET local, lectura fresca <83 °C → Idle.','No auto-reanuda; Telegram no reconoce esta fase.'],
         ['StorageFault · MEMORIA','OFF. Bloqueo de usuario.','Diagnosticar/corregir memoria o datos; procedimiento explícito fuera de la interfaz.','Sin RESET de menú, /reanudar o /reset_sensor. Un reinicio no reconoce una fase guardada.'],
         ['SystemFault · SISTEMA','OFF. Bloqueo de usuario.','Diagnosticar/corregir causa de sistema; procedimiento explícito fuera de la interfaz.','Sin RESET de menú ni remoto. No basta un reinicio común si quedó guardada.']
@@ -316,7 +331,7 @@
         if(canTry){const link=document.createElement('a');link.className='detail-demo';
             link.href=reading?(document.body.dataset.reading||'lectura.html'):(document.body.dataset.simulator||'./');
             link.textContent=reading?'Probar la temperatura grande ↗':'Abrir el simulador LCD ↗';$('detail-links').append(link);}
-        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 1.7.8.`;
+        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 1.8.0.`;
         if(updateHash) history.replaceState(null,'',`#${current.id}/${n.id}`);
     }
     function applyZoom(value, reset = false) {
@@ -367,7 +382,7 @@
         const css=element('style');
         css.textContent=Array.from(document.styleSheets).flatMap(sheet=>Array.from(sheet.cssRules)).map(rule=>rule.cssText).join('\n');copy.insertBefore(css,copy.firstChild);
         const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml;charset=utf-8'})), link=document.createElement('a');
-        link.href=url;link.download=`horno-1.7.8-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        link.href=url;link.download=`horno-1.8.0-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     });
     let drag;
     viewport.addEventListener('pointerdown',event=>{

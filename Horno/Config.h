@@ -13,7 +13,8 @@ constexpr int ENC_A = 19;
 constexpr int ENC_B = 18;
 constexpr int ENC_SW = 17;
 constexpr int ONE_WIRE = 16;
-constexpr int RELAY = 23;
+constexpr int FAN_RELAY = 23;  // El rele existente conserva su conexion.
+constexpr int HEATER_SSR = 4;  // Mismo lateral: junto al GPIO 16, sin pin de strapping.
 
 // Ajustar si un paso fisico del encoder produce varios cambios o gira al reves.
 constexpr int ENC_STEPS = 4;
@@ -26,7 +27,8 @@ constexpr bool SERIAL_VERBOSE = true;
 constexpr uint8_t LCD_ADDR = 0x27;
 
 // Verificar polaridad del driver sin conectar la carga de 220 V.
-constexpr bool RELAY_ACTIVE_LOW = false;  // verify with load disconnected before connecting mains
+constexpr bool FAN_ACTIVE_LOW = false;
+constexpr bool HEATER_ACTIVE_LOW = false;
 
 // Limites de valores editables desde LCD y Telegram; temperatura en grados C, tiempo en horas.
 constexpr int MIN_TEMP = 20;
@@ -41,6 +43,10 @@ constexpr float HIGH_LIMIT = 85.0f;
 // Tiempos de control en milisegundos. SAVE_MS fija el intervalo de checkpoint NVS.
 constexpr uint32_t MIN_OFF_MS = 10000;
 constexpr uint32_t SAVE_MS = 30000;
+// Valores iniciales para simulacion; validar termicamente al integrar el horno.
+constexpr float COOLDOWN_TEMP = 35.0f;
+constexpr uint32_t COOLDOWN_STABLE_MS = 30000;
+constexpr uint32_t COOLDOWN_MAX_MS = 20 * 60000;
 // Margen de 50 ms sobre los 750 ms de conversion a 12 bits.
 constexpr uint32_t SENSOR_CONVERSION_MS = 800;
 constexpr uint32_t SENSOR_PERIOD_MS = 1000;

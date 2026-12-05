@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v1.7.8
+// Horno de deshidratacion ESP32 - v1.8.0
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -17,6 +17,7 @@
 #include "ProgramEdits.h"
 #include "RtcClock.h"
 #include "Oven.h"
+#include "Outputs.h"
 #include "Display.h"
 #include "Input.h"
 #include "SensorRestart.h"
@@ -42,7 +43,8 @@ uint32_t conversionStart = 0, lastRequest = 0, lastSave = 0, lastRTC = 0, lastSt
 Phase announced = Phase::Idle;
 uint32_t announcedStep = 0, announcedSerial = 0;
 SensorRecoveryNotice sensorRecoveryNotice;
-bool physicalRelay = false;
+Outputs physical;
+bool announcedCooling = false;
 
 // Diagnostico de la tarea de entradas: la cola publica una copia de sus contadores.
 uint32_t debugLast = 0;
@@ -67,23 +69,28 @@ void debugReport(uint32_t now)
         "[CICLO] T=%d H=%d transcurrido=%lu ms restante=%lu ms rele=%d\n", oven.temp, oven.hours,
         (unsigned long)oven.elapsedMs,
         (unsigned long)(oven.elapsedMs < oven.duration() ? oven.duration() - oven.elapsedMs : 0),
-        physicalRelay);
+        physical.heater);
+    Serial.printf("[VENTILACION] rele=%d cooldown=%d\n", physical.fan,
+                  oven.ventilation.cooling());
 }
 
 // Unico punto de conmutacion durante el funcionamiento. La demanda logica no basta: NVS, watchdog
 // y sensor deben estar sanos.
-void applyRelay()
+void applyOutputs()
 {
-    bool on = active(oven.phase) && oven.relay && storageOK && watchdogOK && oven.fresh(millis()) &&
-              !networkOTAUpdating();
-    if (on != physicalRelay)
-    {
-        digitalWrite(cfg::RELAY, on ? (cfg::RELAY_ACTIVE_LOW ? LOW : HIGH)
-                                    : (cfg::RELAY_ACTIVE_LOW ? HIGH : LOW));
-        physicalRelay = on;
-        Serial.printf("[RELE] %s real=%.2f C objetivo=%d C\n", on ? "ON" : "OFF", oven.actual,
-                      oven.temp);
-    }
+    driveOutputs(requestedOutputs(oven, millis(), storageOK, watchdogOK, networkOTAUpdating()),
+                 physical,
+                 [](bool on)
+                 {
+                     digitalWrite(cfg::HEATER_SSR, on != cfg::HEATER_ACTIVE_LOW ? HIGH : LOW);
+                     Serial.printf("[SSR] %s real=%.2f C objetivo=%d C\n", on ? "ON" : "OFF",
+                                   oven.actual, oven.temp);
+                 },
+                 [](bool on)
+                 {
+                     digitalWrite(cfg::FAN_RELAY, on != cfg::FAN_ACTIVE_LOW ? HIGH : LOW);
+                     Serial.printf("[VENTILADOR] %s\n", on ? "ON" : "OFF");
+                 });
 }
 
 // Copia del estado para LCD y cola de respuestas. No se comparte Oven entre nucleos.
@@ -95,7 +102,7 @@ Snapshot snapshot()
                                     ? (uint32_t)systemStamp
                                     : 0;
     Snapshot state{oven.temp,     oven.hours,    oven.actual, oven.elapsedMs, oven.phase,
-                   physicalRelay, oven.sensorOK, rtcOK,       outageApprox,   clockStamp,
+                   physical.heater, oven.sensorOK, rtcOK,     outageApprox,   clockStamp,
                    rtcPresent,    timeView,      oven.program};
     if (oven.program.combined())
         memcpy(state.programName, library.programs[oven.program.selected].name,
@@ -104,6 +111,8 @@ Snapshot snapshot()
     state.sensorObserving = oven.sensorObserving(now);
     state.sensorRecovered = oven.sensorRestartReady(now);
     state.sensorRestartReady = state.sensorRecovered && active(oven.suspendedPhase);
+    state.fan = physical.fan;
+    state.cooling = oven.ventilation.cooling();
     return state;
 }
 
@@ -172,7 +181,7 @@ bool persist(uint32_t now)
         Serial.println("[NVS] ERROR: escritura o lectura de verificacion fallida");
         storageOK = false;
         oven.fail(Phase::StorageFault, now);
-        applyRelay();
+        applyOutputs();
         return false;
     }
     oven.dirty = false;
@@ -189,7 +198,7 @@ bool persist(uint32_t now)
 void reconcile(uint32_t now)
 {  // OFF immediately; ON only after durable transition.
     if (!oven.relay)
-        applyRelay();
+        applyOutputs();
     if (oven.dirty || (active(oven.phase) && now - lastSave >= cfg::SAVE_MS))
         persist(now);
     if (!networkOTAUpdating() && oven.sensorObserving(now))
@@ -204,9 +213,24 @@ void reconcile(uint32_t now)
             Serial.println(b);
         }
     }
-    applyRelay();
-    if (!active(oven.phase) && !physicalRelay)
+    applyOutputs();
+    if (mayReleaseControl(oven, physical))
         networkReleaseStart();
+    if (announcedCooling != oven.ventilation.cooling())
+    {
+        announcedCooling = oven.ventilation.cooling();
+        const char* notice = announcedCooling
+            ? "Enfriando: resistencia OFF; ventilador hasta 35 C estables por 30 s o maximo 20 min."
+            : oven.ventilation.end == Ventilation::End::Temperature
+                ? "Enfriamiento terminado por temperatura. Ventilador OFF."
+                : oven.ventilation.end == Ventilation::End::Timeout
+                    ? "Enfriamiento: limite de 20 min alcanzado. Ventilador OFF; no confirma temperatura."
+                    : active(oven.phase)
+                        ? "Nuevo ciclo explicito: termina el enfriamiento y mantiene ventilacion."
+                        : "Enfriamiento cancelado. Salidas OFF.";
+        networkNotice(notice);
+        Serial.println(notice);
+    }
     // Notificar solo transiciones, no en cada vuelta del loop.
     if (!oven.sensorObserving(now) &&
         (announced != oven.phase ||
@@ -253,7 +277,7 @@ void sensorService(uint32_t now)
         if (oven.phase != previousPhase && fault(oven.phase))
             Serial.printf("[FALLA NUEVA] %s, lectura=%.2f C\n", phaseName(oven.phase), t);
         if (!oven.relay)
-            applyRelay();
+            applyOutputs();
     }
 
     // Solicitar la proxima conversion solo cuando la anterior haya terminado.
@@ -279,7 +303,7 @@ bool modifyLibrary(const LocalCommand& c, uint32_t now)
     {
         storageOK = false;
         oven.fail(Phase::StorageFault, now);
-        applyRelay();
+        applyOutputs();
         commandReject = RejectReason::Storage;
         Serial.println("[NVS] ERROR al guardar biblioteca");
         return false;
@@ -313,8 +337,9 @@ bool execute(Action a, int v, const LocalCommand* local = nullptr)
                 commandReject = RejectReason::Changed;
                 break;
             }
+            // Durante cooldown Control conserva la reserva, sin liberarla ni competir con OTA.
             ok = storageOK && watchdogOK && !active(oven.phase) && !fault(oven.phase) &&
-                 networkReserveStart() && oven.start(now);
+                 (oven.ventilation.cooling() || networkReserveStart()) && oven.start(now);
             break;
         case Action::Stop:
             ok = oven.stop(now);
@@ -412,13 +437,15 @@ void setup()
 {
     // Fijar nivel OFF antes de configurar el GPIO como salida. El hardware debe asegurar OFF
     // tambien durante reset.
-    digitalWrite(cfg::RELAY, cfg::RELAY_ACTIVE_LOW ? HIGH : LOW);
-    pinMode(cfg::RELAY, OUTPUT);
+    digitalWrite(cfg::HEATER_SSR, cfg::HEATER_ACTIVE_LOW ? HIGH : LOW);
+    digitalWrite(cfg::FAN_RELAY, cfg::FAN_ACTIVE_LOW ? HIGH : LOW);
+    pinMode(cfg::HEATER_SSR, OUTPUT);
+    pinMode(cfg::FAN_RELAY, OUTPUT);
     Serial.begin(115200);
     Serial.printf("\n=== HORNO v%s ===\n", cfg::VERSION);
-    Serial.printf("SDA=%d SCL=%d ENC=%d/%d/%d DS=%d RELAY=%d STEPS=%d\n", cfg::SDA_PIN,
-                  cfg::SCL_PIN, cfg::ENC_A, cfg::ENC_B, cfg::ENC_SW, cfg::ONE_WIRE, cfg::RELAY,
-                  cfg::ENC_STEPS);
+    Serial.printf("SDA=%d SCL=%d ENC=%d/%d/%d DS=%d SSR=%d FAN=%d STEPS=%d\n", cfg::SDA_PIN,
+                  cfg::SCL_PIN, cfg::ENC_A, cfg::ENC_B, cfg::ENC_SW, cfg::ONE_WIRE,
+                  cfg::HEATER_SSR, cfg::FAN_RELAY, cfg::ENC_STEPS);
     Wire.begin(cfg::SDA_PIN, cfg::SCL_PIN);
     Wire.setTimeOut(50);
     // Arduino ESP32 core 3.x (IDF 5). Subscribe this control task, not network task.

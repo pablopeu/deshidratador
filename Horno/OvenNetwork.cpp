@@ -47,6 +47,10 @@ constexpr char telegramHelp[] =
     "/estado: temperatura, fase, contador y paso.\n"
     "/iniciar: ciclo NUEVO desde cero y primer paso; requiere estar sin falla.\n"
     "/detener: cancela todo, tambien una reanudacion pendiente por sensor.\n\n"
+    "Resistencia por SSR y ventilador independiente. Al finalizar, ENFRIANDO: resistencia OFF, "
+    "ventilador hasta 35 C durante 30 s o maximo 20 min. Con sensor invalido completa el limite. "
+    "OTA espera el fin del enfriamiento. /iniciar puede comenzar un ciclo nuevo; "
+    "/detener apaga ambas salidas.\n\n"
     "Sensor y recuperacion:\n"
     "Ante falla, salida OFF inmediata. En un ciclo activo, con una lectura correcta de "
     "hasta 5 s de antiguedad y <83 C, observa hasta 5 s. Si confirma 3 lecturas frescas <83 C durante "
@@ -84,11 +88,13 @@ String report(const Snapshot& s)
                   remaining = (uint32_t)s.hours * 60u > m ? (uint32_t)s.hours * 60u - m : 0;
     snprintf(b, sizeof(b),
              "Estado: %s\nTemperatura: %s / %d C\nTiempo: %d h\nTranscurrido: "
-             "%02lu:%02lu\nRestante: %02lu:%02lu\nResistencia y ventilador: %s\nRTC: %s",
+             "%02lu:%02lu\nRestante: %02lu:%02lu\nResistencia SSR: %s\nVentilador: %s\nRTC: %s",
              s.program.combined() && s.phase == Phase::Preheat ? "ESPERA TEMP" : phaseName(s.phase),
              t, s.temp, s.hours, m / 60, m % 60, remaining / 60, remaining % 60,
-             s.relay ? "ON" : "OFF", s.rtcOK ? "OK" : "ERROR");
+             s.relay ? "ON" : "OFF", s.fan ? "ON" : "OFF", s.rtcOK ? "OK" : "ERROR");
     String result(b);
+    if (s.cooling)
+        result += "\nENFRIANDO: hasta 35 C durante 30 s o maximo 20 min. OTA espera; /iniciar comienza nuevo.";
     if (s.program.combined())
     {
         const uint64_t left = s.program.totalMs() - s.program.passedMs(s.elapsedMs);

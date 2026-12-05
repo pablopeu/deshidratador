@@ -79,6 +79,8 @@ const char* mainState(const Snapshot& s)
         return "RESET SENSOR";
     if (s.phase == Phase::Overheat)
         return "EXCESO TEMP";
+    if (s.cooling && !fault(s.phase))
+        return "ENFRIANDO";
     if (s.phase == Phase::Preheat && s.program.combined())
         return "ESPERA TEMP";
     return phaseName(s.phase);
@@ -320,7 +322,7 @@ void Display::press(const Snapshot& s, const ProgramLibrary* library)
             {
                 if (s.sensorObserving)
                     return;
-                if (active(s.phase))
+                if (active(s.phase) || s.cooling)
                     navigate(StopConfirm);
                 else if (fault(s.phase))
                     navigate(FaultConfirm);
@@ -967,7 +969,7 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
         put(rows[1], 0, 3, timeLabel);
         put(rows[1], 5, 5, timeValue);
         put(rows[2], 0, 8, s.sensorObserving ? "[ESPERE]"
-                           : active(s.phase) ? "[PARAR ]"
+                           : active(s.phase) || s.cooling ? "[PARAR ]"
                            : fault(s.phase) ? "[RESET ]" : "[INICIO]");
         rows[2][19] = networkAP() ? 'A' : networkConnected() ? (char)WIFI_CONNECTED_CHAR : '-';
         // Reservar la esquina para el reloj sin ocultar fallas ni RESET SENSOR.

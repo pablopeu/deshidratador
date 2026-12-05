@@ -17,7 +17,7 @@
     const active = phase => phase === 'Preheat' || phase === 'Running';
     const fault = phase => ['SensorFault', 'Overheat', 'StorageFault', 'SystemFault'].includes(phase);
     const phases = { Idle:'PARADO', Preheat:'CALENTANDO', Running:'EN MARCHA', Done:'FINALIZADO', SensorFault:'RESET SENSOR', Overheat:'EXCESO TEMP', StorageFault:'ERROR MEMORIA', SystemFault:'ERROR SISTEMA' };
-    // Filas de HelpText.h 1.6.1; respetar los saltos elegidos en el editor.
+    // Filas de HelpText.h 1.8.0; respetar los saltos elegidos en el editor.
     const helpArticles = {
         "programs": [
             "Los subprogramas ",
@@ -54,6 +54,11 @@
             "Si no se guarda, ",
             "VOLVER o 20s timeout",
             "cancela los cambios.",
+            "Al finalizar:",
+            "ENFRIANDO. SSR OFF;",
+            "ventilador hasta",
+            "35C por 30s o 20min.",
+            "PARAR cancela todo.",
             "Para usar manual:",
             "PRG, VOLVER A",
             "MANUAL."
@@ -84,7 +89,13 @@
             "recorre opciones y",
             "pulsar entra. ",
             "Timeout 5seg vuelve",
-            "a principal."
+            "a principal.",
+            "SSR: resistencia.",
+            "Ventilador separado.",
+            "Al finalizar enfria",
+            "hasta 35C por 30s;",
+            "maximo 20 minutos.",
+            "OTA espera ese fin."
         ]
     };
     const helpTerms = ['Subprogramas','Programas','Reloj RTC','WiFi','Tiempo','Pas','Res','Fin','Config.','Guardar','Volver a manual','Volver','Agregar paso','Seleccionar','Elegir','PRG','Biblioteca','INICIO','Crear'];
@@ -121,6 +132,9 @@
             this.wall = 0; this.interacted = 0; this.sim = 0; this.lastOff = 0;
             this.reading=false; this.readingSince=0; this.observedActive=false;
             this.actual = 25; this.relay = false; this.demand = false;
+            this.fan = false; this.cooling = false; this.cooldownSince = 0;
+            this.cooldownLowSince = null; this.lastVentilation = 0;
+            if(this.state.run.phase==='Done') this.beginCooldown();
             this.editing = null; this.slotDraft = null; this.programDraft = null;
             this.pauseTimeout = false; this.apUntil = 0; this.messageId = 0;
             this.helpOverrides = {};
@@ -137,6 +151,7 @@
             try { this.save(clone(this.state)); return true; }
             catch {
                 this.state.run.phase = 'StorageFault'; this.output(false);
+                this.cooling=false; this.fan=false;
                 this.note('No se pudo guardar en este navegador. La salida simulada queda OFF.', true);
                 return false;
             }
@@ -296,7 +311,7 @@
             if(key === 'config') this.open('config');
             if(key === 'mode') this.openPicker();
             if(key === 'start') {
-                if(active(this.state.run.phase)) this.confirm('DETENER EL HORNO?','Se cancela el ciclo',() => this.stop());
+                if(active(this.state.run.phase) || this.cooling) this.confirm('DETENER EL HORNO?','Se cancela el ciclo',() => this.stop());
                 else if(fault(this.state.run.phase)) this.confirm('RECONOCER ERROR?','Sensor fresco y <83C',() => this.acknowledge());
                 else this.start();
             }
@@ -356,7 +371,8 @@
             if(this.persist()) { this.home('start'); this.note(`${pname(id)} seleccionado. Pulsá INICIO para comenzar.`); }
         }
         start() {
-            if(fault(this.state.run.phase) || active(this.state.run.phase) || this.actual >= 85) { this.note('Inicio rechazado por estado o temperatura.',true); return; }
+            if(fault(this.state.run.phase) || active(this.state.run.phase) || !Number.isFinite(this.actual) || this.actual >= 85) { this.note('Inicio rechazado por estado o temperatura.',true); return; }
+            this.cooling=false;
             if(this.isCombined()) {
                 const steps=this.selectedSteps();
                 this.state.run={phase:'Preheat',kind:'program',temp:steps[0].temp,hours:steps[0].hours,elapsed:0,steps:clone(steps),index:0,source:this.state.selected,wait:null};
@@ -373,7 +389,7 @@
             r.wait=r.kind==='manual' ? 'up' : this.actual > r.temp ? 'down' : 'up';
             this.demand=r.wait==='up' && this.actual < r.temp;
         }
-        stop() { this.state.run.phase='Idle'; this.output(false); if(this.persist()) { this.home('start'); this.note('Ciclo completo detenido. Otro INICIO comienza desde el principio.'); } }
+        stop() { if(!fault(this.state.run.phase)) this.state.run.phase='Idle'; this.cooling=false; this.fan=false; this.output(false); if(this.persist()) { this.home('start'); this.note('Ciclo y ventilacion detenidos. Otro INICIO comienza desde el principio.'); } }
         acknowledge() {
             const r=this.state.run;
             if(!['Overheat','SensorFault'].includes(r.phase) || this.actual>=83) { this.back(); this.note('RESET rechazado: requiere falla térmica y lectura menor a 83 °C.',true); return; }
@@ -381,10 +397,34 @@
             if(this.persist()) { this.home('start'); this.note('Falla reconocida. Queda PARADO; requiere un nuevo INICIO.'); }
         }
         setTemperature(t) { this.actual=t; this.control(0); }
+        beginCooldown() {
+            this.cooling=true; this.cooldownSince=this.sim;
+            this.cooldownLowSince=null; this.lastVentilation=this.sim;
+        }
         control(seconds) {
+            const valid=Number.isFinite(this.actual) && this.actual>=-30 && this.actual<=125;
+            if(!valid) {
+                if(!fault(this.state.run.phase)) { this.state.run.phase='SensorFault'; this.persist(); }
+                this.output(false);
+            } else this.controlTemperature(seconds);
+            if(['Overheat','StorageFault','SystemFault'].includes(this.state.run.phase)) this.cooling=false;
+            if(this.cooling) {
+                if(this.sim-this.lastVentilation>3) this.cooldownLowSince=null;
+                if(!valid || this.actual>35) this.cooldownLowSince=null;
+                else if(this.cooldownLowSince===null) this.cooldownLowSince=this.sim;
+                if(this.sim-this.cooldownSince>=1200 || (this.cooldownLowSince!==null && this.sim-this.cooldownLowSince>=30)) {
+                    const timedOut=this.sim-this.cooldownSince>=1200;
+                    this.cooling=false;
+                    this.note(timedOut?'Enfriamiento: máximo de 20 min alcanzado; no confirma temperatura.':'Enfriamiento terminado por temperatura. Ventilador OFF.');
+                }
+            }
+            this.lastVentilation=this.sim;
+            this.fan=this.cooling || (active(this.state.run.phase) && valid);
+        }
+        controlTemperature(seconds) {
             const r=this.state.run;
             if(this.actual>=85) {
-                if(!fault(r.phase)) { r.phase='Overheat'; this.output(false); this.persist(); this.note('Sobretemperatura simulada: salida OFF, falla enclavada. Bajá a menos de 83 °C y hacé RESET local.',true); }
+                if(!fault(r.phase) || r.phase==='SensorFault') { r.phase='Overheat'; this.output(false); this.persist(); this.note('Sobretemperatura simulada: salida OFF, falla enclavada. Bajá a menos de 83 °C y hacé RESET local.',true); }
                 return;
             }
             if(!active(r.phase)) { this.output(false); return; }
@@ -396,7 +436,7 @@
                     if(r.kind==='program' && r.index+1<r.steps.length) {
                         r.index++; const next=r.steps[r.index]; r.temp=next.temp; r.hours=next.hours; r.elapsed=0; r.phase='Preheat'; this.waitDirection();
                         if(this.persist()) this.note(`${pname(r.source)}: paso ${r.index+1}/${r.steps.length}, ${letters[next.id]} a ${next.temp} °C.`);
-                    } else { r.phase='Done'; this.persist(); this.note('Programa finalizado. La salida queda OFF.'); return; }
+                    } else { r.phase='Done'; this.beginCooldown(); if(this.persist()) this.note('Ciclo finalizado. Resistencia OFF; ventilador enfriando hasta 35 °C durante 30 s o máximo 20 min.'); return; }
                 }
             }
             if(!active(r.phase)) { this.output(false); return; }
@@ -454,10 +494,10 @@
         loadExample() {
             this.state=defaults();
             this.state.slots[0]={temp:80,hours:2}; this.state.slots[1]={temp:50,hours:3}; this.state.slots[2]={temp:60,hours:4}; this.state.programs[0]=[0,1,0,2];
-            this.recovering=false; this.demand=false; this.output(false); this.home();
+            this.recovering=false; this.demand=false; this.cooling=false; this.fan=false; this.output(false); this.home();
             if(this.persist()) this.note('Ejemplo guardado: A 2h/80°C, B 3h/50°C, C 4h/60°C; P01 A-B-A-C. Seleccionalo desde PRG.');
         }
-        clear() { this.state=defaults(); this.actual=25; this.recovering=false; this.demand=false; this.output(false); this.home('temp'); if(this.persist()) this.note('Memoria simulada vacía. Creá A, B y C desde PRG > Biblioteca > Subprogramas.'); }
+        clear() { this.state=defaults(); this.actual=25; this.recovering=false; this.demand=false; this.cooling=false; this.fan=false; this.output(false); this.home('temp'); if(this.persist()) this.note('Memoria simulada vacía. Creá A, B y C desde PRG > Biblioteca > Subprogramas.'); }
         timeText(settings) {
             const r=this.state.run, elapsed=(active(r.phase) || r.phase==='Done') ? r.elapsed : 0;
             const left=Math.max(0,settings.hours*3600-elapsed);
@@ -498,10 +538,10 @@
                 put(1,12,`Dur ${pad(hours)}h`);
                 const time=this.timeText(config);
                 put(1,0,time.slice(0,3),3); put(1,5,time.slice(4),5);
-                put(2,0,active(r.phase) ? '[PARAR ]' : fault(r.phase) ? '[RESET ]' : '[INICIO]',8);
+                put(2,0,active(r.phase) || this.cooling ? '[PARAR ]' : fault(r.phase) ? '[RESET ]' : '[INICIO]',8);
                 put(2,8,'[CFG]',5); put(2,13,`[${combined && active(r.phase) ? pname(s.selected) : 'PRG'}]`,5);
                 put(2,19,this.apUntil>this.wall ? 'A' : s.wifi ? '▥' : '-');
-                const state=r.phase==='Preheat' && r.kind==='program' ? 'ESPERA TEMP' : phases[r.phase];
+                const state=this.cooling && !fault(r.phase) ? 'ENFRIANDO' : r.phase==='Preheat' && r.kind==='program' ? 'ESPERA TEMP' : phases[r.phase];
                 put(3,0,combined && !active(r.phase) && !fault(r.phase) ? `${pname(s.selected)} ${state}` : state,14);
                 const clock=this.clock(); put(3,20-clock.length,clock);
                 const fields={temp:[0,15],hours:[1,15],start:[2,0],config:[2,8],mode:[2,13]};
@@ -516,7 +556,7 @@
                 selected=[[1,0],[2,0],[3,0],[3,12]][this.focus];
                 if(this.editing) cursor={row:this.focus+1,col:14,blink:true};
             } else if(this.page==='config') {
-                put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'Tiempo'); put(2,14,'v1.7.8'); put(3,0,'[Ayuda]'); put(3,12,'[Volver]');
+                put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'Tiempo'); put(2,14,'v1.8.0'); put(3,0,'[Ayuda]'); put(3,12,'[Volver]');
                 selected=[[0,0],[1,0],[2,0],[3,0],[3,12]][this.focus];
             } else if(this.page==='help') {
                 const lines=this.helpContent(this.context.topic);

@@ -921,3 +921,72 @@ como rama de publicacion activa del sitio, sin fusionar sus archivos generados.
 La limpieza exige que cada rama sea ancestro de main local y remoto; se usa borrado
 normal, sin force, manteniendo historia y tags. Las ayudas y la logica de firmware
 no cambian respecto a la release ya probada; las pruebas fisicas siguen pendientes.
+
+
+## 2026-12-04 — 1.8.0, rama feature/control-ssr: salidas y cooldown
+
+Alcance: implementación y simulación de PC, sin ESP32 conectado a este Debian.
+Por orden del usuario el relé existente queda en GPIO 23 para ventilador y el
+SSR Hirelay HSR-1DA4810 usa GPIO 4 para resistencia. Las pruebas térmicas reales
+se posponen hasta la integración prevista dentro de cuatro días; no bloquean
+las verificaciones de software.
+
+- [x] Antes de editar: suites C++ originales y 26 tests JavaScript originales
+  reproducidos sin fallas.
+- [x] `make test`: 17 ejecutables nativos, 128 grupos PASS. Incluye originales
+  de control, migraciones/prioridad/corrupción/interrupción/idempotencia, sensor,
+  programas, LCD, STA, autorización Telegram y OtaGate concurrente.
+- [x] Nuevas pruebas nativas: GPIO acordados; ventilador ON con resistencia OFF
+  durante lockout/histéresis/bajada y barrera de guardado de pasos; fan ON antes
+  de SSR ON y SSR OFF antes de fan OFF; NVS/watchdog/OTA inhiben salida.
+- [x] Fin manual y último paso combinado abren cooldown; contador y Done intactos;
+  ≤35 °C por 30 s continuos; excursión/invalidez/stale/hueco reinician estabilidad;
+  corte exacto a 20 min sin extender el plazo; tolerancia a rollover de millis.
+- [x] SensorFault durante cooldown no permite calor ni reanudación sin origen;
+  sensor válido recuperado puede completar estabilidad sin reconocer la falla.
+  PARAR y Overheat/StorageFault/SystemFault cancelan y apagan ambas salidas.
+- [x] Done restaurado abre cooldown acotado sin calor, conservando NVS y contador;
+  INICIO explícito sigue permitido y cancela cooldown. Reserva Control protegida
+  durante ventilación y nuevo ciclo; OTA solo después de ambas salidas OFF.
+- [x] LCD nativo: ENFRIANDO, PARAR confirmado, prioridad de RESET SENSOR/fallas y
+  regreso a FINALIZADO. WiFi CGRAM y temperatura grande conservados.
+- [x] `node --test tests/*.test.cjs`: 30/30. Cuatro pruebas nuevas de cooldown,
+  salidas independientes, persistencia del contador, sensor inválido, Stop,
+  memoria, sobretemperatura, inicio explícito y restauración de Done.
+- [x] Planta artificial C++ de enfriamiento: ambiente 25 °C → corte a 255 s y
+  33,45 °C por estabilidad; ambiente 40 °C → corte a 1200 s y 40,02 °C por límite.
+  Modelo exponencial con constante 180 s, no calibrado. Estos valores no son
+  mediciones ni predicciones del horno; prueban ambas condiciones de salida.
+- [x] `make build` con toolchain.lock intacto: sketch 1.306.595 bytes; aplicación
+  OTA 1.306.736 / 1.966.080 bytes (66,46 %); RAM global 60.944 / 327.680 bytes
+  (18 %). Dos slots OTA verificados. Advertencia LCD de arquitectura ya existente.
+- [x] Ayudas LCD/Telegram, README, AGENTS, plan, simulador y mapa revisados. El
+  mapa agrega cooldown sin un nuevo valor Phase. RunStorage/CycleStorage,
+  ProgramStorage, autorización, STA y transporte OTA revisados sin cambios de
+  formato/protocolo: la separación de salidas no los requiere.
+- [x] Exportación local `python3 scripts/export-pages.py`, sintaxis JS y
+  `git diff --check`. El sitio de la rama sirve solo HTML/CSS/JS públicos.
+- [x] Chromium sobre rutas exportadas bajo `/deshidratador/`: 80 celdas,
+  SSR y ventilador separados, cooldown y fin sin cambiar contador, escritorio
+  1440 px y móvil 390 px sin desborde de página, mapa de cooldown y galería;
+  sin errores JavaScript/HTTP. Capturas locales en build/qa, excluidas de Git.
+- [x] `make secrets`: archivos, índice, claves locales conocidas e historial
+  completo; gitleaks sin hallazgos. Repetir sobre el commit final antes del push.
+
+Publicación: esta etapa pertenece a una rama de desarrollo. `main`, su README y
+GitHub Pages se revisan sin cambios: siguen representando 1.7.8 hasta integrar
+explícitamente la rama. La exportación 1.8.0 se verifica localmente; no reemplaza
+la web estable. Una pre-release identifica las fuentes de desarrollo, sin marcarla
+como latest ni adjuntar binarios/ZIP. La ayuda instalada no cambia sin carga.
+
+Pendiente físico (ningún ítem se marca ejecutado por simulación):
+
+- [ ] Accionamiento eléctrico del SSR a 3,3 V, corriente de entrada y disipación.
+- [ ] Pin físico GPIO 4, polaridad y OFF en reset de ambas salidas.
+- [ ] Ventilación real, descensos de programa y respuesta de cooldown con carga.
+- [ ] Curvas térmicas reales para revisar 35 °C / 30 s / 20 min.
+- [ ] Carga de firmware y pruebas reales de LCD/bot/OTA, solo por orden explícita.
+
+PI/PID y autotune todavía no están implementados en 1.8.0. Su implementación,
+pruebas sintéticas y validación física posterior están en PLAN_CONTROL_SSR.md.
+Se conserva histéresis ±2 °C y bloqueo de resistencia de 10 s.
