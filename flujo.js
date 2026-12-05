@@ -1,4 +1,4 @@
-/* Mapa documental del firmware 1.9.0. No ejecuta ni simula el controlador. */
+/* Mapa documental del firmware 1.9.1. No ejecuta ni simula el controlador. */
 (() => {
     'use strict';
     const node = (id, col, row, title, type, body, facts = [], extra = {}) =>
@@ -11,10 +11,10 @@
             nodes:[
                 node('boot',1,0,'Encendido / reinicio','normal','Primero se ordena OFF. Después se recupera la memoria y se decide si se retoma, se espera o se bloquea.',[],{source:'Horno.ino · CycleStorage.h · RunStorage.h',jump:'arranque'}),
                 node('idle',1,1,'PARADO\nIdle','normal','No hay ciclo activo. Quedan preparados los ajustes manuales o el programa seleccionado. La salida está apagada.',['INICIO es una orden explícita: contador cero y primer paso.','Elegir un programa y guardar recetas no lo ponen en marcha.']),
-                node('cfg',0,1,'CFG\nReloj · WiFi · Tiempo','config','La configuración está disponible también durante la marcha y no inicia, detiene ni reinicia el contador del ciclo.',['Ayuda y Volver completan el menú.','Los borradores se descartan al volver o vencer el tiempo.'],{source:'Display.cpp · RtcClock.h · TimeDisplay.h',jump:'configuracion'}),
+                node('cfg',0,1,'CFG\nReloj · WiFi · Tiempo','config','La configuración está disponible también durante la marcha y no inicia, detiene ni reinicia el contador del ciclo.',['SSR, Ayuda y Volver completan el menú.','Los borradores se descartan al volver o vencer el tiempo.'],{source:'Display.cpp · RtcClock.h · TimeDisplay.h',jump:'configuracion'}),
                 node('prg',0,2,'PRG / Biblioteca','config','PRG permite elegir programas guardados; Biblioteca permite crear y editar letras y secuencias.',['No cambia el programa en ejecución.','Cambiar a manual o elegir otro programa requiere estar inactivo y sin falla.'],{source:'Display.cpp · ProgramTypes.h',jump:'programas'}),
                 node('preheat',1,2,'CALENTANDO / ESPERA\nPreheat','active','Todavía no cuenta el tiempo. Espera el objetivo del paso.',['Manual y subida: comienza al alcanzar o superar el objetivo.','Bajada de programa: resistencia OFF y ventilador ON hasta el objetivo.'],{jump:'ciclo'}),
-                node('running',1,3,'EN MARCHA\nRunning','active','Cuenta el tiempo del paso y regula la demanda con histéresis ±2 °C.',['El contador sigue aunque la temperatura oscile o se enfríe.','Un único relé manda resistencia y ventilador juntos. El indicador muestra la orden, no los contactos.'],{jump:'ciclo'}),
+                node('running',1,3,'EN MARCHA\nRunning','active','Cuenta el tiempo del paso y regula con el modo confirmado: histéresis ±2 °C o PI/PID calibrado.',['El contador sigue aunque la temperatura oscile o se enfríe.','SSR GPIO 4 regula la resistencia; relé GPIO 23 mantiene el ventilador continuo. El indicador muestra la orden, no los contactos.'],{jump:'ciclo'}),
                 node('stop',0,3,'PARAR / detener','normal','Cancela el ciclo completo. Un inicio posterior vuelve a cero y al primer paso.',['En LCD pide confirmación; /detener se aplica directamente.','Si había falla de sensor, cancela su reanudación pero conserva la falla hasta reconocerla.']),
                 node('done',1,4,'FINALIZADO\nDone','normal','Terminó la duración manual o el último paso. SSR OFF; abre cooldown con ventilador ON.',['No se reactiva solo al cambiar los ajustes.','Un nuevo INICIO comienza un ciclo nuevo.']),
                 node('protection',2,2,'¿Se detectó\nuna protección?','wait','Las protecciones se evalúan durante el funcionamiento. La salida se apaga sin esperar al mínimo de OFF.',['Sensor inválido o vencido: SensorFault.','85 °C o más: Overheat. Memoria y sistema tienen prioridad sobre las fallas térmicas.'],{decision:true,jump:'fallas'}),
@@ -103,7 +103,7 @@
             id:'configuracion',tab:'Configuración y LCD',title:'Ajustes que acompañan al ciclo',
             summary:'Los menús no reinician el contador. Volver o el timeout descartan borradores; el portal WiFi tiene su propio plazo.',
             nodes:[
-                node('cfg',1,0,'Principal → CFG','config','Opciones: Reloj RTC, WiFi, Tiempo, Ayuda y Volver. Se navega girando y pulsando el encoder.',['CFG y secundarias: timeout de 5 s, descarta borradores y devuelve foco al botón de origen.','La edición manual de objetivo/duración está solo en principal; borrador de 30 s.'],{source:'Display.cpp · Config.h'}),
+                node('cfg',1,0,'Principal → CFG','config','Opciones: Reloj RTC, WiFi, Tiempo y SSR a la izquierda; versión, Ayuda y Volver a la derecha en filas 2, 3 y 4. Se navega girando y pulsando el encoder.',['CFG y secundarias: timeout de 5 s, descarta borradores y devuelve foco al botón de origen.','La edición manual de objetivo/duración está solo en principal; borrador de 30 s.'],{source:'Display.cpp · Config.h'}),
                 node('clock',0,1,'Reloj RTC','config','Permite editar hora, minuto y fecha si existe el DS3231. Si no está, no ofrece edición.',['Presentación Buenos Aires UTC−3, formato H:MM de 24 h sin cero inicial.'],{source:'Display.cpp · RtcClock.h'}),
                 node('wifi',1,1,'WiFi','config','Muestra la IP LAN real conectado o SIN CONEXIÓN sin IP; solo muestra la IP del portal si el AP está activo.',['WiFi sigue activo en todas las fases, sin ahorro.','Un cambio de conectividad no modifica relé ni contador.'],{source:'OvenNetwork.cpp · Display.cpp'}),
                 node('time',2,1,'Tiempo','config','Elige la forma de presentar el mismo contador. No modifica Oven ni el tiempo acumulado.',[],{source:'TimeDisplay.h · Display.cpp'}),
@@ -177,7 +177,7 @@
 
     graphs.splice(3,0,{
         id:'cooldown',tab:'Ventilador / cooldown',title:'Resistencia y ventilador por separado',
-        summary:'GPIO 4 controla el SSR de la resistencia; GPIO 23 conserva el relé del ventilador. 1.9.0 agrega PI/PID calibrado por ventanas de 2 s y autotune local; sin calibración conserva histéresis.',
+        summary:'GPIO 4 controla el SSR de la resistencia; GPIO 23 conserva el relé del ventilador. 1.9.1 agrega PI/PID calibrado por ventanas de 2 s y autotune local; sin calibración conserva histéresis.',
         nodes:[
             node('active',1,0,'Preheat / Running\nventilador ON','active','Ventilación continua durante todo el ciclo, descansos de resistencia y pasos de bajada incluidos.',['GPIO 4: SSR; GPIO 23: relé de ventilador.','El permiso de calor requiere ventilador ordenado ON; no mide giro.'],{source:'Outputs.h · Horno.ino'}),
             node('done',1,1,'Done · ENFRIANDO\nresistencia OFF','wait','Solo fin manual/último paso, incluido acortar horas a lo transcurrido. No suma tiempo al programa ni cambia su contador.',['Cooldown auxiliar en RAM: no agrega Phase ni cambia run-v2.','Done restaurado abre nueva ventana acotada desde el arranque.'],{source:'Oven.h · Ventilation.h'}),
@@ -349,7 +349,7 @@
         if(canTry){const link=document.createElement('a');link.className='detail-demo';
             link.href=reading?(document.body.dataset.reading||'lectura.html'):(document.body.dataset.simulator||'./');
             link.textContent=reading?'Probar la temperatura grande ↗':'Abrir el simulador LCD ↗';$('detail-links').append(link);}
-        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 1.9.0.`;
+        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 1.9.1.`;
         if(updateHash) history.replaceState(null,'',`#${current.id}/${n.id}`);
     }
     function applyZoom(value, reset = false) {
@@ -400,7 +400,7 @@
         const css=element('style');
         css.textContent=Array.from(document.styleSheets).flatMap(sheet=>Array.from(sheet.cssRules)).map(rule=>rule.cssText).join('\n');copy.insertBefore(css,copy.firstChild);
         const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml;charset=utf-8'})), link=document.createElement('a');
-        link.href=url;link.download=`horno-1.9.0-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        link.href=url;link.download=`horno-1.9.1-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     });
     let drag;
     viewport.addEventListener('pointerdown',event=>{

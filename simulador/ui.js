@@ -282,7 +282,7 @@
                     const total = r.steps.reduce((n,v) => n+v.hours*3600,0);
                     return [item(this.state.names[r.source]?`${pname(r.source)} ${this.state.names[r.source]} ${pad(r.index+1)}/${pad(r.steps.length)}`:`${pname(r.source)} ${pad(r.index+1)}/${pad(r.steps.length)} ${letters[r.steps[r.index].id]}`, () => {}), item(`Paso: ${duration(r.elapsed)}`, () => {}), item(`Pas: ${duration(passed)}`, () => {}), item(`Res: ${duration(total-passed,true)}`, () => {}), item('Sin contar esperas', () => {}), ...r.steps.map((v,i) => item(`${pad(i+1)} ${letters[v.id]} ${v.temp}C ${pad(v.hours)}h`, () => {})), item('[Volver]',back)];
                 }
-                case 'config': return [item('Reloj RTC', () => this.openClock()), item('WiFi', () => this.open('wifi',{},1)), item('Tiempo', () => this.open('timeMode',{},s.timeView)), item('[SSR]',()=>{ this.controlDraft=this.tuner.state==='Ready' && s.control.mode===0?1:s.control.mode; this.tuneTarget=clamp(s.run.temp,30,75); this.open('ssr'); }), item('[Ayuda]', () => this.open('help',{ topic:'config',offset:0 })), item('[Volver]',back)];
+                case 'config': return [item('Reloj RTC', () => this.openClock()), item('WiFi', () => this.open('wifi',{},1)), item('Tiempo', () => this.open('timeMode',{},s.timeView)), item('SSR',()=>{ this.controlDraft=this.tuner.state==='Ready' && s.control.mode===0?1:s.control.mode; this.tuneTarget=clamp(s.run.temp,30,75); this.open('ssr'); }), item('Ayuda', () => this.open('help',{ topic:'config',offset:0 })), item('Volver',back)];
                 case 'ssr': return [
                     item(`Modo: ${ssr.names[this.controlDraft]}${this.controlDraft!==s.control.mode?'*':''}`,()=>this.open('controlModes',{},this.controlDraft)),
                     item(`Objetivo tune: ${pad(this.editing?.kind==='tuneTarget'?this.editing.value:this.tuneTarget)}C`,()=>this.edit('tuneTarget',this.tuneTarget,30,75)),
@@ -621,8 +621,9 @@
                 selected=[[1,0],[2,0],[3,0],[3,12]][this.focus];
                 if(this.editing) cursor={row:this.focus+1,col:14,blink:true};
             } else if(this.page==='config') {
-                put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'Tiempo'); put(2,14,'v1.9.0'); put(3,0,'[SSR]'); put(3,5,'[Ayuda]'); put(3,12,'[Volver]');
-                selected=[[0,0],[1,0],[2,0],[3,0],[3,5],[3,12]][this.focus];
+                put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'Tiempo'); put(3,1,'SSR');
+                put(1,14,'v1.9.1'); put(2,15,'Ayuda'); put(3,14,'Volver');
+                selected=[[0,0],[1,0],[2,0],[3,0],[2,14],[3,13]][this.focus];
             } else if(this.page==='controlInfo') {
                 const calibration=this.tuner.state==='Ready'?this.tuner.result:s.control, preview={...calibration,mode:this.controlDraft};
                 put(0,0,this.tuner.state==='None' && ssr.calibrated(s.control)?'CONTROL CALIBRADO':ssr.tuneNames[this.tuner.state]);
@@ -682,7 +683,7 @@
                 ssr:['Control SSR','Elegí modo y Guardar. Sin calibración, Histeresis. Autotune requiere confirmación local y no cuenta horas; su resultado solo se aplica al Guardar.'],
                 controlModes:['Modo de control','Histeresis conserva la banda actual; PI y PID requieren una calibración guardada. La selección queda como borrador hasta Guardar control.'],
                 controlInfo:['Parámetros','Valores calculados de la calibración. El navegador simula el algoritmo: no calibra ni configura el horno real.'],
-                config:['Configuración','Reloj RTC, WiFi y Tiempo conservan sus funciones. Abajo, Ayuda explica cada opción y Volver regresa a CFG en la principal.'],
+                config:['Configuración','Reloj RTC, WiFi, Tiempo y SSR a la izquierda. Versión en la segunda fila; Ayuda y Volver a la derecha en la tercera y cuarta.'],
                 help:['Ayuda del controlador','Girá para desplazar el texto una línea por paso. Pulsá para volver al menú. Cada giro renueva el timeout: 20 segundos en PRG y 5 en CFG.'],
                 timeMode:['Presentación del tiempo','En combinado, Pas y Res corresponden al paso actual. Fin solo aparece durante el mantenimiento del último paso. Pulsar guarda la preferencia.'],
                 wifi:['WiFi simulado','Este menú reproduce el portal manual y su plazo independiente de cinco minutos. No configura WiFi real.'],
