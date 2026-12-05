@@ -2,8 +2,8 @@
 
 **[Mapa de funcionamiento y simulador LCD](https://pablopeu.github.io/deshidratador/)**
 
-El mapa y simulador públicos documentan la **pre-release 1.9.0 en desarrollo**
-([fuentes](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.0),
+El mapa y simulador públicos documentan la **pre-release 1.9.1 en desarrollo**
+([fuentes](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.1),
 [rama feature/control-ssr](https://github.com/pablopeu/deshidratador/tree/feature/control-ssr)).
 Esta guía y el firmware de `main` conservan la versión estable **1.7.8**.
 Publicar el sitio no instala firmware ni integra la rama de desarrollo.
