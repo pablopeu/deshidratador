@@ -119,7 +119,7 @@ Compatibilidad que debe comprobarse antes de instalar firmware anterior:
 | Hasta 1.5.5 | Desconoce run-v2 y podría recuperar un cycle antiguo. |
 
 No degradar sin preparar y verificar datos compatibles por orden explícita.
-Cambiar de rama o de tag no convierte la NVS. 
+Cambiar de rama o de tag no convierte la NVS.
 
 Los checkpoints activos son cada 30 s. Tras un reset normal se recupera lo guardado
 sin sumar apagado, transferencia ni arranque; puede perderse el intervalo sin guardar.
