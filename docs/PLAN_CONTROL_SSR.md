@@ -3,7 +3,9 @@
 Rama: `feature/control-ssr`, creada desde `main` (`02d14b6`). Decisiones del
 usuario del 2026-12-04. Primera etapa: firmware 1.8.0 cargado por USB el mismo día. El usuario confirma
 las dos salidas con testigos. Segunda etapa: PI/PID y autotune de 1.9.0, verificados
-en PC, todavía sin cargar. Integración térmica prevista dentro de cuatro días.
+en PC y después cargados por USB autorizado: arranque en histéresis sin calibración,
+28 C/10 h y fase de precalentamiento conservados. Integración térmica prevista
+dentro de cuatro días; no se ha realizado autotune real.
 
 ## Conexiones acordadas
 
@@ -62,7 +64,8 @@ protecciones con tiempo virtual y una planta térmica artificial declarada.
 
 ## Etapa 2: PI/PID por ventanas de tiempo
 
-**Implementada en 1.9.0 y probada en PC.** No forma parte de 1.8.0 instalado.
+**Implementada en 1.9.0, probada en PC y firmware cargado en banco.**
+PI/PID quedan sin activar hasta una calibración real confirmada.
 La ausencia de calibración confirmada conserva HISTERESIS; PI/PID requieren
 un resultado válido y Guardar explícito. Las ganancias sintéticas no se instalan.
 
@@ -113,10 +116,11 @@ con No inicial, resultado pendiente de Guardar y posibilidad de elegir PI o PID.
 - [ ] Medir ventilación durante descansos y pasos de bajada; ambas salidas en fallas.
 - [ ] Medir curvas vacías/con carga, posición del sensor y cooldown para revisar
   las constantes iniciales.
-- [ ] Ejecutar sintonía real cuando existan PI/PID y autotune, y validar estabilidad
+- [ ] Ejecutar la sintonía real implementada en 1.9.0 y validar estabilidad
   a varias temperaturas/cargas. Las ganancias sintéticas no son ganancias del horno.
 
-No se carga firmware ni se envían órdenes al equipo/bot real por este desarrollo.
+La carga USB de 1.9.0 fue autorizada y se verificó su arranque por serie. No se
+enviaron órdenes de ciclo/autotune al equipo ni mensajes de prueba al bot real.
 `main` conserva firmware 1.7.8 hasta una integración explícita. Por orden posterior
 del usuario se publica la documentación/mockup 1.9.0 en gh-pages como pre-release,
 con nota en el README principal; esto no integra ni carga firmware.

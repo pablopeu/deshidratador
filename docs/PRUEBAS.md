@@ -1046,8 +1046,9 @@ al equipo para obtener este informe.
 
 Desarrollo autorizado tras confirmar el usuario las dos salidas de 1.8.0.
 El usuario aclara que no corresponde usar impeccable en este repositorio; no se
-rediseñan estilos. La versión instalada conserva 1.8.0: no se carga ni se envían
-órdenes al equipo/bot real para estas pruebas. La integración térmica sigue pendiente.
+rediseñan estilos. Durante esta fase de PC se conservó 1.8.0 instalado, sin órdenes
+al equipo/bot real. La carga USB posterior de 1.9.0 se registra abajo; la integración
+térmica sigue pendiente.
 
 - [x] Baseline antes de cambiar comportamiento: 17 ejecutables nativos / 128
   grupos PASS y 30 pruebas JS de 1.8.0 reproducidos.
@@ -1119,10 +1120,43 @@ Por orden posterior del usuario se ejecuta el runbook para publicar también REA
 y gh-pages: sitio 1.9.0 identificado como versión en desarrollo, desde el commit
 fuente de feature/control-ssr. main conserva firmware 1.7.8 y su README recibe una
 nota/enlace que distingue la guía estable del sitio de desarrollo. No se integra
-firmware. Verificar Pages built en el commit generado y las tres rutas públicas.
-La ayuda nueva no llega al equipo hasta cargar 1.9.0 por orden explícita.
+firmware. Primer despliegue verificado built en `4de9d2d`, con las tres rutas
+públicas HTTP 200 y hashes de mapa/UI/control iguales a la exportación.
+El cierre documental posterior vuelve a exportarse y verificarse con su commit fuente.
+La carga posterior de 1.9.0 también instala las ayudas compiladas; su navegación
+en LCD y bot real sigue sin comprobarse.
 
-Pendientes físicos: cargar 1.9.0 si lo ordena el usuario, comprobar menús y pulsos
-SSR en banco, y medir respuesta/sintonizar el horno real cuando se integre.
+Pendientes físicos: comprobar menús y pulsos PI/PID en banco con calibración válida,
+y medir respuesta/sintonizar el horno real cuando se integre.
 Ninguno de esos pendientes se marca ejecutado por simulación. No se requiere una
 prueba adicional del usuario para cerrar esta implementación de software.
+
+
+## 2026-12-04 — carga USB de 1.9.0 y arranque real en banco
+
+Continuación de la programación autorizada; el usuario confirma que el ESP32 sigue
+conectado a Debian. Banco sin horno ni carga térmica. No se enviaron PARAR, INICIO,
+órdenes de autotune ni cambios de ajustes para actualizar.
+
+- [x] Puerto inequívoco CP2102 por `/dev/serial/by-id/`, con acceso `sg dialout`,
+      sin cambiar permisos del dispositivo ni identidad/grupos globales.
+- [x] `make usb PORT=...` terminó con código 0. Aplicación de las fuentes de
+      v1.9.0: 1.315.264 bytes, dos slots de 1.966.080 bytes y RAM global 61.152.
+      esptool verificó hashes; bootloader y particiones coincidentes. No se borró
+      flash/NVS. Reinicio RTS propio de la carga autorizada.
+- [x] Antes: telemetría y checkpoint `CALENTANDO`, 28 C/10 h, contador 0 ms.
+      Después: misma fase, ajustes y contador observado; restante 36.000.000 ms.
+      No se afirma precisión temporal superior al checkpoint guardado.
+- [x] Serie pasiva a 115200: sensorOK=1, RTC=1, NVS=1, WDT=1; WiFi=0.
+      Resistencia ordenada ON, ventilador ordenado ON y cooldown=0.
+      Son órdenes GPIO observadas por telemetría, no medidas de contactos/corriente.
+- [x] Control `HISTERESIS potencia=100.0% tune=SIN SINTONIZAR`.
+      No se guardaron ganancias artificiales ni se inició un autotune real.
+- [x] Logs completos privados en `.local/`; firmware idéntico al tag v1.9.0.
+      Esta anotación documental no cambia versión, binario ni tag.
+
+Esto comprueba carga y arranque; las pruebas sintéticas de PI/PID no se convierten
+por ello en una validación térmica física. No se requiere otra prueba del usuario
+para cerrar el desarrollo de software. Quedan para la integración del horno la
+sintonía, respuesta térmica y validación del cooldown. LCD, bot y OTA reales no se
+probaron durante esta carga.

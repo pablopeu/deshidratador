@@ -763,7 +763,8 @@ permitir calor; resistencia OFF antes de apagar ventilador. Son órdenes GPIO,
 no mediciones de giro, corriente o contactos.
 
 El [plan y contrato de control](docs/PLAN_CONTROL_SSR.md) documenta las etapas.
-1.9.0 agrega PI/PID y autotune; el ESP32 conserva 1.8.0 hasta una nueva orden de carga.
+1.9.0 agrega PI/PID y autotune y ya fue cargado por USB en el banco autorizado.
+Arrancó en histéresis, sin calibración, conservando 28 °C/10 h y precalentamiento.
 La integración térmica sigue pendiente; las ganancias de simulación no se instalan.
 
 ### Preparar Debian
@@ -810,7 +811,8 @@ Para una carga USB autorizada, elegir el puerto real mostrado por
 `make ports` (preferir `/dev/serial/by-id/`). Si hay varios, indicarlo explicitamente.
 Los puentes USB genericos requieren PORT incluso cuando hay uno solo.
 En este banco sin horno se conserva el ciclo activo si asi se autoriza la carga;
-no ejecutar PARAR como preparacion ni borrar NVS. Esta entrega no ejecuta carga.
+no ejecutar PARAR como preparacion ni borrar NVS. La carga de 1.9.0 y su arranque
+se registran en [PRUEBAS](docs/PRUEBAS.md); futuras cargas requieren orden explícita.
 
 ```sh
 make usb PORT=/dev/ttyUSB0
@@ -970,9 +972,9 @@ make build
 Secrets.h no esta en GitHub ni en los archivos de fuentes de la release. Si se
 parte de Secrets.example.h, completar las claves AP/OTA vigentes; vacias no
 compilan. Token/chat y credenciales WiFi permanecen en la NVS del ESP32, no se
-solicitan otra vez. El ESP32 volvió a conectarse a Debian y recibió 1.8.0 por USB;
-la versión 1.9.0 de esta rama se verificó en PC y todavía no se cargó. Las instrucciones de carga siguen requiriendo
-una orden explicita y puerto correcto.
+solicitan otra vez. El ESP32 volvió a conectarse a Debian y recibió 1.8.0 y luego
+1.9.0 por USB autorizado. Se comprobó el arranque de 1.9.0 en banco, en histéresis
+y sin iniciar autotune. Las futuras cargas requieren orden explícita y puerto correcto.
 
 ### Historial y publicacion
 

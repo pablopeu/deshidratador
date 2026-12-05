@@ -16,6 +16,9 @@ Carga USB ejecutada con `sg dialout`: pablo pertenece a dialout en la configurac
 pero la sesion del agente no tiene el grupo activo. Usar ese metodo antes de pedir
 cambiar permisos/propietario del dispositivo. Arranque observado EN MARCHA, 28 C/10 h,
 contador continuando; conservar esos ajustes. Sin PARAR ni borrado general de NVS.
+En la continuacion autorizada se cargo 1.9.0 por el mismo puerto y metodo: arranque
+CALENTANDO 28 C/10 h, contador 0 ms como el checkpoint previo, sensor/RTC/NVS/WDT OK,
+HISTERESIS sin sintonizar. No se inicio autotune ni se instalaron ganancias sinteticas.
 
 Un solo controlador, un solo firmware. Debian headless, Arduino CLI oficial, Git,
 Makefile, Bash y tests C++ nativos. No PlatformIO, IDE, servidor, nube, CI remoto,
@@ -96,9 +99,10 @@ anticipada. Nuevo INICIO explicito puede interrumpir cooldown con todas las
 protecciones, sin soltar la reserva Control. OTA espera ciclo/cooldown y ambas
 salidas OFF. Cooldown es RAM, sin nuevo enum/layout NVS ni tiempo de mantenimiento;
 Done restaurado abre una nueva ventana acotada desde el arranque, sin calor.
-Contrato PI/PID y autotune en docs/PLAN_CONTROL_SSR.md. 1.8.0 instalado conserva
-histeresis y lockout de 10 s; 1.9.0 agrega los modos calibrados en esta rama,
-sin cargar hasta nueva orden explicita. PC primero; pruebas termicas reales pendientes por cuatro dias.
+Contrato PI/PID y autotune en docs/PLAN_CONTROL_SSR.md. 1.9.0 instalado agrega los
+modos calibrados en esta rama; sin calibracion conserva histeresis y lockout de 10 s.
+PC y arranque USB verificados; pruebas termicas reales pendientes por cuatro dias.
+Futuras cargas siguen requiriendo orden explicita.
 
 ## Control y seguridad
 
@@ -334,4 +338,6 @@ Orden posterior del usuario 2026-12-04 para cerrar 1.9.0: aplicar runbook a READ
 y gh-pages. Publicar documentacion/mockup de feature/control-ssr como version en
 desarrollo, actualizar nota/enlaces del README principal y verificar Pages built
 correcto. main conserva firmware estable 1.7.8; esta orden no fusiona firmware ni
-autoriza cargar 1.9.0. La publicacion web no actualiza la ayuda instalada.
+autoriza por si sola una carga. La continuacion de la programacion USB autorizada,
+con el ESP32 confirmado conectado, instalo despues 1.9.0 y sus ayudas. Su arranque
+se verifico por serie; no se comprobo la navegacion fisica de menus ni el bot real.
