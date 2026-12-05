@@ -46,11 +46,11 @@ carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardwa
   50 ms al interactuar / 200 ms reposo, foco fijo `>` y bloque al editar.
   Ajustes manuales solo en principal, borrador 30 s. Tercera fila:
   [INICIO][CFG][PRG] o [Pxx] en marcha, inicio/parar/reset cols 0..7, CFG 8..12,
-  PRG/Pxx 13..17, WiFi en 19. CFG sin titulo: Reloj RTC fila 1, WiFi fila 2,
-  Tiempo fila 3 y SSR fila 4, todos a la izquierda y sin corchetes. Desde 1.9.1,
+  PRG/Pxx 13..17, WiFi en 19. CFG sin titulo, desde 1.9.2: Reloj RTC fila 1, WiFi fila 2,
+  PID-Autotune fila 3 y Tiempo fila 4, todos a la izquierda y sin corchetes;
   version corta a la derecha fila 2, Ayuda fila 3 y Volver fila 4, tambien sin
   corchetes; foco inmediatamente antes del texto. Tiempo conserva cursor subrayado
-  y texto completo en su selector. SSR tiene timeout 5 s y borradores
+  y texto completo en su selector. PID-Autotune tiene timeout 5 s y borradores
   que solo aplica Guardar; cerrar el menu no cancela autotune.
   Vista de lectura durante Preheat/Running tras 30 s sin actividad local: temperatura
   real con un decimal y c minuscula de segmentos en dos filas, sin circulo ni unidad
@@ -101,7 +101,7 @@ anticipada. Nuevo INICIO explicito puede interrumpir cooldown con todas las
 protecciones, sin soltar la reserva Control. OTA espera ciclo/cooldown y ambas
 salidas OFF. Cooldown es RAM, sin nuevo enum/layout NVS ni tiempo de mantenimiento;
 Done restaurado abre una nueva ventana acotada desde el arranque, sin calor.
-Contrato PI/PID y autotune en docs/PLAN_CONTROL_SSR.md. 1.9.0 instalado agrega los
+Contrato PI/PID y autotune en docs/PLAN_CONTROL_SSR.md. 1.9.2 instalado conserva los
 modos calibrados en esta rama; sin calibracion conserva histeresis y lockout de 10 s.
 PC y arranque USB verificados; pruebas termicas reales pendientes por cuatro dias.
 Futuras cargas siguen requiriendo orden explicita.
@@ -146,7 +146,7 @@ sobre medicion. Inhibicion 10 s al iniciar/rearmar, cambiar objetivo/paso y sali
 de bajada; no imponer 10 s entre pulsos PI/PID. HISTERESIS conserva bloqueo 10 s.
 Todo fallo/corte absoluto 85 C, sensor fresco, NVS/watchdog y reserva OTA siguen
 independientes del regulador. Contador y congelado de programas no cambian.
-Autotune solo local, CFG > SSR y confirmacion No/SI; Idle/Done sin cooldown/falla,
+Autotune solo local, CFG > PID-Autotune y confirmacion No/SI; Idle/Done sin cooldown/falla,
 sensor estable y objetivo 30..75 C al menos 2 C mayor que lectura. Excitacion
 0/100 %, banda +/-0.5 C; descarta primer periodo y exige cuatro estables (25 %),
 amplitud >=1 C y periodos 20..1800 s. Limites: objetivo+8 C o 83 C; 3 min sin
@@ -343,3 +343,7 @@ correcto. main conserva firmware estable 1.7.8; esta orden no fusiona firmware n
 autoriza por si sola una carga. La continuacion de la programacion USB autorizada,
 con el ESP32 confirmado conectado, instalo despues 1.9.0 y sus ayudas. Su arranque
 se verifico por serie; no se comprobo la navegacion fisica de menus ni el bot real.
+
+Orden 2026-12-04/05: renombrar menu SSR a PID-Autotune y ordenar CFG Reloj/WiFi/PID-Autotune/Tiempo, actualizar TODOS los mockups del README y guia de modos. Al terminar cargar al ESP32, que sigue conectado: orden explicita vigente para 1.9.2, sin PARAR ni alterar ajustes.
+
+Carga USB 1.9.2 ejecutada el 2026-12-05 por esa orden: hashes verificados, CALENTANDO 28 C/10 h y contador 0 ms antes/despues, sensor/RTC/NVS/WDT OK, WiFi0. HISTERESIS sin calibrar; sin PARAR/INICIO/autotune ni borrado de NVS. Navegacion LCD fisica no comprobada. Futuras cargas requieren otra orden.

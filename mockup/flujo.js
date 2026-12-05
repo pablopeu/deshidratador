@@ -1,4 +1,4 @@
-/* Mapa documental del firmware 1.9.1. No ejecuta ni simula el controlador. */
+/* Mapa documental del firmware 1.9.2. No ejecuta ni simula el controlador. */
 (() => {
     'use strict';
     const node = (id, col, row, title, type, body, facts = [], extra = {}) =>
@@ -11,7 +11,7 @@
             nodes:[
                 node('boot',1,0,'Encendido / reinicio','normal','Primero se ordena OFF. Después se recupera la memoria y se decide si se retoma, se espera o se bloquea.',[],{source:'Horno.ino · CycleStorage.h · RunStorage.h',jump:'arranque'}),
                 node('idle',1,1,'PARADO\nIdle','normal','No hay ciclo activo. Quedan preparados los ajustes manuales o el programa seleccionado. La salida está apagada.',['INICIO es una orden explícita: contador cero y primer paso.','Elegir un programa y guardar recetas no lo ponen en marcha.']),
-                node('cfg',0,1,'CFG\nReloj · WiFi · Tiempo','config','La configuración está disponible también durante la marcha y no inicia, detiene ni reinicia el contador del ciclo.',['SSR, Ayuda y Volver completan el menú.','Los borradores se descartan al volver o vencer el tiempo.'],{source:'Display.cpp · RtcClock.h · TimeDisplay.h',jump:'configuracion'}),
+                node('cfg',0,1,'CFG\nReloj · WiFi · Tiempo','config','La configuración está disponible también durante la marcha y no inicia, detiene ni reinicia el contador del ciclo.',['PID-Autotune, Ayuda y Volver completan el menú.','Los borradores se descartan al volver o vencer el tiempo.'],{source:'Display.cpp · RtcClock.h · TimeDisplay.h',jump:'configuracion'}),
                 node('prg',0,2,'PRG / Biblioteca','config','PRG permite elegir programas guardados; Biblioteca permite crear y editar letras y secuencias.',['No cambia el programa en ejecución.','Cambiar a manual o elegir otro programa requiere estar inactivo y sin falla.'],{source:'Display.cpp · ProgramTypes.h',jump:'programas'}),
                 node('preheat',1,2,'CALENTANDO / ESPERA\nPreheat','active','Todavía no cuenta el tiempo. Espera el objetivo del paso.',['Manual y subida: comienza al alcanzar o superar el objetivo.','Bajada de programa: resistencia OFF y ventilador ON hasta el objetivo.'],{jump:'ciclo'}),
                 node('running',1,3,'EN MARCHA\nRunning','active','Cuenta el tiempo del paso y regula con el modo confirmado: histéresis ±2 °C o PI/PID calibrado.',['El contador sigue aunque la temperatura oscile o se enfríe.','SSR GPIO 4 regula la resistencia; relé GPIO 23 mantiene el ventilador continuo. El indicador muestra la orden, no los contactos.'],{jump:'ciclo'}),
@@ -103,7 +103,7 @@
             id:'configuracion',tab:'Configuración y LCD',title:'Ajustes que acompañan al ciclo',
             summary:'Los menús no reinician el contador. Volver o el timeout descartan borradores; el portal WiFi tiene su propio plazo.',
             nodes:[
-                node('cfg',1,0,'Principal → CFG','config','Opciones: Reloj RTC, WiFi, Tiempo y SSR a la izquierda; versión, Ayuda y Volver a la derecha en filas 2, 3 y 4. Se navega girando y pulsando el encoder.',['CFG y secundarias: timeout de 5 s, descarta borradores y devuelve foco al botón de origen.','La edición manual de objetivo/duración está solo en principal; borrador de 30 s.'],{source:'Display.cpp · Config.h'}),
+                node('cfg',1,0,'Principal → CFG','config','Opciones: Reloj RTC, WiFi, PID-Autotune y Tiempo a la izquierda; versión, Ayuda y Volver a la derecha en filas 2, 3 y 4. Se navega girando y pulsando el encoder.',['CFG y secundarias: timeout de 5 s, descarta borradores y devuelve foco al botón de origen.','La edición manual de objetivo/duración está solo en principal; borrador de 30 s.'],{source:'Display.cpp · Config.h'}),
                 node('clock',0,1,'Reloj RTC','config','Permite editar hora, minuto y fecha si existe el DS3231. Si no está, no ofrece edición.',['Presentación Buenos Aires UTC−3, formato H:MM de 24 h sin cero inicial.'],{source:'Display.cpp · RtcClock.h'}),
                 node('wifi',1,1,'WiFi','config','Muestra la IP LAN real conectado o SIN CONEXIÓN sin IP; solo muestra la IP del portal si el AP está activo.',['WiFi sigue activo en todas las fases, sin ahorro.','Un cambio de conectividad no modifica relé ni contador.'],{source:'OvenNetwork.cpp · Display.cpp'}),
                 node('time',2,1,'Tiempo','config','Elige la forma de presentar el mismo contador. No modifica Oven ni el tiempo acumulado.',[],{source:'TimeDisplay.h · Display.cpp'}),
@@ -177,7 +177,7 @@
 
     graphs.splice(3,0,{
         id:'cooldown',tab:'Ventilador / cooldown',title:'Resistencia y ventilador por separado',
-        summary:'GPIO 4 controla el SSR de la resistencia; GPIO 23 conserva el relé del ventilador. 1.9.1 agrega PI/PID calibrado por ventanas de 2 s y autotune local; sin calibración conserva histéresis.',
+        summary:'GPIO 4 controla el SSR de la resistencia; GPIO 23 conserva el relé del ventilador. Desde 1.9.0 hay PI/PID calibrado por ventanas de 2 s y autotune local; sin calibración conserva histéresis.',
         nodes:[
             node('active',1,0,'Preheat / Running\nventilador ON','active','Ventilación continua durante todo el ciclo, descansos de resistencia y pasos de bajada incluidos.',['GPIO 4: SSR; GPIO 23: relé de ventilador.','El permiso de calor requiere ventilador ordenado ON; no mide giro.'],{source:'Outputs.h · Horno.ino'}),
             node('done',1,1,'Done · ENFRIANDO\nresistencia OFF','wait','Solo fin manual/último paso, incluido acortar horas a lo transcurrido. No suma tiempo al programa ni cambia su contador.',['Cooldown auxiliar en RAM: no agrega Phase ni cambia run-v2.','Done restaurado abre nueva ventana acotada desde el arranque.'],{source:'Oven.h · Ventilation.h'}),
@@ -197,7 +197,7 @@
             node('mode',1,0,'Modo confirmado\nNVS verificada','normal','Lee control-head y su banco activo. Sin marcador usa HISTERESIS. Un registro activo corrupto bloquea StorageFault, sin fallback.',['Dos bancos de 40 bytes; marcador de 24 bytes.','RunStorage y los ocho Phase permanecen intactos.'],{source:'ControlStorage.h'}),
             node('hyst',0,1,'HISTERESIS\n±2 °C · OFF 10 s','active','Conserva demanda en banda y el bloqueo OFF→ON de 10 s anterior.',['Es el modo sin calibración. No instala ganancias artificiales.'],{source:'Oven.h'}),
             node('pid',2,1,'PI / PID calibrado\nventana SSR 2 s','active','Calcula 0–100 % por conversión fresca, anti-windup y derivada filtrada sobre medición. Ventilador continuo.',['Inhibe 10 s al iniciar, cambiar objetivo/paso o reanudar; no entre ventanas.','85 °C, sensor, NVS/watchdog y OTA siempre dominan.'],{source:'SsrControl.h · Outputs.h'}),
-            node('request',1,2,'CFG > SSR\nconfirmar AUTOTUNE','config','Solo local, parado, sin falla/cooldown, lectura estable y reserva Control. Objetivo 30–75 °C y al menos 2 °C por encima de la lectura.',['No inicial; requiere Sí.','Los borradores de modo/objetivo no se aplican por timeout.'],{source:'Display.cpp · ControlActions.h'}),
+            node('request',1,2,'CFG > PID-Autotune\nconfirmar AUTOTUNE','config','Solo local, parado, sin falla/cooldown, lectura estable y reserva Control. Objetivo 30–75 °C y al menos 2 °C por encima de la lectura.',['No inicial; requiere Sí.','Los borradores de modo/objetivo no se aplican por timeout.'],{source:'Display.cpp · ControlActions.h'}),
             node('experiment',1,3,'Ensayo 0 / 100 %\nventilador ON','active','No altera fase/copia/contador/identidad del ciclo preparado. Descarta primer período y exige cuatro oscilaciones estables de amplitud y período.',['Banda ±0,5 °C; amplitud mínima 1 °C.','El permiso es auxiliar RAM: reboot nunca retoma autotune.'],{source:'Autotune.h · Oven.h'}),
             node('abort',2,3,'Abortar / cancelar\nresistencia OFF','wait','Aborta por sensor/hueco, objetivo+8 °C o 83 °C, 3 min sin respuesta de 1 °C, 15 min sin cambiar rama o 45 min totales.',['PARAR o /detener cancelan; cerrar el menú no.','85 °C enclava Overheat. Memoria/sistema conservan sus bloqueos.','Autotune no produce ganancias válidas si no observa respuesta estable.'],{source:'Autotune.h · Oven.h'}),
             node('result',1,4,'LISTO: GUARDAR\nresultado en RAM','normal','Ku/Pu aproximados; PI o PID Tyreus-Luyben. No se aplican hasta Guardar. Terminar el ensayo abre cooldown acotado.',['El resultado sintético no es calibración del horno real.','Un resultado no guardado se pierde al reiniciar.'],{source:'Autotune.h · Display.cpp'}),
@@ -349,7 +349,7 @@
         if(canTry){const link=document.createElement('a');link.className='detail-demo';
             link.href=reading?(document.body.dataset.reading||'lectura.html'):(document.body.dataset.simulator||'./');
             link.textContent=reading?'Probar la temperatura grande ↗':'Abrir el simulador LCD ↗';$('detail-links').append(link);}
-        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 1.9.1.`;
+        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 1.9.2.`;
         if(updateHash) history.replaceState(null,'',`#${current.id}/${n.id}`);
     }
     function applyZoom(value, reset = false) {
@@ -400,7 +400,7 @@
         const css=element('style');
         css.textContent=Array.from(document.styleSheets).flatMap(sheet=>Array.from(sheet.cssRules)).map(rule=>rule.cssText).join('\n');copy.insertBefore(css,copy.firstChild);
         const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml;charset=utf-8'})), link=document.createElement('a');
-        link.href=url;link.download=`horno-1.9.1-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        link.href=url;link.download=`horno-1.9.2-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     });
     let drag;
     viewport.addEventListener('pointerdown',event=>{

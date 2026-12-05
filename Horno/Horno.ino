@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v1.9.1
+// Horno de deshidratacion ESP32 - v1.9.2
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -238,8 +238,8 @@ void reconcile(uint32_t now)
         announcedTune = oven.tune.state;
         char notice[100];
         snprintf(notice, sizeof(notice), "Autotune: %s. %s", tuneName(announcedTune),
-                 announcedTune == TuneState::Ready ? "Revise y GUARDE en CFG > SSR; no inicia ciclo."
-                                                   : "Consulte CFG > SSR; /detener cancela.");
+                 announcedTune == TuneState::Ready ? "Revise y GUARDE en CFG > PID-Autotune; no inicia ciclo."
+                                                   : "Consulte CFG > PID-Autotune; /detener cancela.");
         networkNotice(notice);
         Serial.println(notice);
     }

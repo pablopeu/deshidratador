@@ -51,7 +51,7 @@ se usan para texto, sin título ni pie. Girar desplaza una línea; pulsar vuelve
 al menú y el timeout regresa a la principal. Los nombres de opciones y comandos
 se muestran en video invertido y sus explicaciones en texto normal; el resaltado
 acompaña al texto al desplazarlo. CFG también
-muestra Reloj RTC, WiFi, Tiempo y SSR a la izquierda, sin corchetes; versión,
+muestra Reloj RTC, WiFi, PID-Autotune y Tiempo a la izquierda, sin corchetes; versión,
 Ayuda y Volver alineados a la derecha en filas 2, 3 y 4.
 Su ayuda explica Reloj RTC, WiFi y los modos Pas/Res/Fin.
 
@@ -79,8 +79,8 @@ El mockup también permite comprobar la falla a 85 °C y su RESET local bajo 83 
 El guardado usa localStorage en este navegador y este origen (IP/puerto), con
 la clave `horno.ui.programas.v1`. Otro navegador o una URL distinta tienen su
 propia memoria. Las pantallas de WiFi y reloj son simuladas; CFG abre el menú
-de configuración con la nueva fila Ayuda/Volver. La versión visible 1.9.1 corresponde a la rama de desarrollo `feature/control-ssr`;
-main conserva firmware 1.7.8; por orden del usuario se publica el sitio 1.9.1
+de configuración con la nueva fila Ayuda/Volver. La versión visible 1.9.2 corresponde a la rama de desarrollo `feature/control-ssr`;
+main conserva firmware 1.7.8; por orden del usuario se publica el sitio 1.9.2
 como versión en desarrollo sin fusionar firmware.
 
 La UI está escrita en JavaScript para explorar el diseño sin compilar. No ejecuta
@@ -207,7 +207,7 @@ con el botón de banco **Simular 30 s sin actividad** para adelantar únicamente
 la espera visual. No cambia contador, receta ni fase. Parar, finalizar o simular
 una falla recupera automáticamente la principal; los menús conservan sus timeouts.
 
-large-temperature.js usa exactamente los seis patrones CGRAM 2–7 y la tabla de
+En la versión actual, large-temperature.js usa los cinco patrones CGRAM 2–6 y la tabla de
 diez dígitos de Horno/LargeTemperature.h; una prueba comprueba esa igualdad.
 Los píxeles de los mockups se dibujan dentro de las ochenta celdas, sin agrandar
 una tipografía del navegador. CGRAM 1 queda reservado al WiFi del usuario.
@@ -250,7 +250,7 @@ esta sincronizada. Las pruebas fisicas quedan pendientes.
 Abrir **flujo.html** en el mismo servidor del mockup (por ejemplo,
 http://192.168.68.117:8136/flujo.html). El enlace tambien esta en la portada.
 
-Documenta 1.9.1 en once diagramas, incluidos ventilador/cooldown y PI/PID/autotune: vista general, arranque
+Documenta 1.9.2 en once diagramas, incluidos ventilador/cooldown y PI/PID/autotune: vista general, arranque
 y memoria, ciclo/regulacion, recuperacion automatica del sensor, intervencion
 por Telegram/RESET, configuracion/LCD, programas/biblioteca, red/OTA y fallas.
 Cada nodo tiene condiciones, salidas y archivos fuente; los nodos con enlace
@@ -311,9 +311,10 @@ no verifica niveles eléctricos ni las carreras entre tareas. 1.8.0 solo separab
 
 ## PI/PID y autotune (1.9.0)
 
-Desde 1.9.1, CFG incluye SSR a la izquierda en la cuarta fila; versión en la
+Desde 1.9.2, CFG incluye PID-Autotune a la izquierda en la tercera fila y Tiempo
+en la cuarta; versión en la
 segunda, Ayuda en la tercera y Volver en la cuarta se alinean a la derecha,
-sin corchetes. SSR permite elegir un modo
+sin corchetes. PID-Autotune permite elegir un modo
 como borrador, ajustar objetivo 30–75 °C, confirmar autotune, revisar parámetros
 y Guardar control sin iniciar. El timeout de 5 s descarta borradores y no cancela
 un ensayo iniciado. PARAR confirmado o Cancelar / parar termina el ensayo.
@@ -329,3 +330,8 @@ Un resultado queda en RAM hasta Guardar, sin tocar horas/identidad del ciclo.
 El guardado del navegador no comprueba las transacciones de bancos físicos.
 Reboot no retoma autotune. Sin calibración se usa histéresis; campos de control
 persistidos inválidos bloquean la simulación en vez de inventar ganancias.
+
+Las ilustraciones LCD del README se regeneran desde Display.cpp mediante
+`python3 scripts/render-readme.py`; las filas, CGRAM, cursor y foco se obtienen
+del firmware actual. No dependen de localStorage ni de un ESP32. El editor de
+ayudas es una captura actual de la interfaz HTML.

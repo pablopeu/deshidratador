@@ -290,8 +290,8 @@ int main()
     draw(menu, s);
     assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "Reloj RTC", 9));
     assert(!memcmp(LiquidCrystal_I2C::cells[1] + 1, "WiFi", 4));
-    assert(!memcmp(LiquidCrystal_I2C::cells[2] + 1, "Tiempo", 6));
-    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 1, "SSR", 3));
+    assert(!memcmp(LiquidCrystal_I2C::cells[2] + 1, "PID-Autotune", 12));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 1, "Tiempo", 6));
     assert(!memcmp(LiquidCrystal_I2C::cells[2] + 15, "Ayuda", 5));
     assert(!memcmp(LiquidCrystal_I2C::cells[3] + 14, "Volver", 6));
     char version[32];
@@ -392,7 +392,7 @@ int main()
     s.timeView = TimeView::Elapsed;
     mode.rotate(3, s);
     mode.press(s);
-    mode.rotate(2, s);
+    mode.rotate(3, s);
     mode.press(s);
     draw(mode, s);
     assert(!memcmp(LiquidCrystal_I2C::cells[0], "Transcurrido", 12));
@@ -494,7 +494,7 @@ int main()
     s.phase = Phase::Idle;
     control.rotate(3, s);
     control.press(s);
-    control.rotate(3, s);
+    control.rotate(2, s);
     control.press(s);
     draw(control, s);
     assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "Modo: HISTERESIS", 15));

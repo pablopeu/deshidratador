@@ -51,7 +51,7 @@ constexpr char telegramHelp[] =
     "ventilador hasta 35 C durante 30 s o maximo 20 min. Con sensor invalido completa el limite. "
     "OTA espera el fin del enfriamiento. /iniciar puede comenzar un ciclo nuevo; "
     "/detener apaga ambas salidas.\n\n"
-    "CFG > SSR (solo local): Histeresis, PI o PID calibrado. Sin calibracion usa histeresis. "
+    "CFG > PID-Autotune (solo local): Histeresis, PI o PID calibrado. Sin calibracion usa histeresis. "
     "Autotune local confirmado: 30-75 C, hasta 45 min, sin contar horas de secado. "
     "Al terminar, revisar y Guardar control; no inicia un ciclo. PI/PID usan ventanas SSR de 2 s. "
     "Durante autotune solo consultas y /detener; no hay orden remota para sintonizar o guardar.\n\n"
@@ -104,7 +104,7 @@ String report(const Snapshot& s)
     {
         snprintf(b, sizeof(b), "\nAutotune: %s; objetivo %lu C. %s", tuneName(s.tune),
                  (unsigned long)s.tuneTarget,
-                 s.tune == TuneState::Ready ? "Revisar y Guardar solo en CFG > SSR."
+                 s.tune == TuneState::Ready ? "Revisar y Guardar solo en CFG > PID-Autotune."
                                            : "Inicio y guardado solo locales.");
         result += b;
         if (s.tune == TuneState::Running)

@@ -90,7 +90,7 @@ un resultado válido y Guardar explícito. Las ganancias sintéticas no se insta
 
 ## Etapa 3: autotune explícito y acotado
 
-**Implementada en 1.9.0 y probada en PC.** Entrada local CFG > SSR, confirmación
+**Implementada en 1.9.0 y probada en PC.** Entrada local CFG > PID-Autotune, confirmación
 con No inicial, resultado pendiente de Guardar y posibilidad de elegir PI o PID.
 
 1. Orden local explícita para sintonizar; no iniciar al encender, al recuperar
@@ -165,7 +165,7 @@ con nota en el README principal; esto no integra ni carga firmware.
   un banco suelto sin marcador es un resultado nunca confirmado y no se usa.
   Corrupción del marcador durante el commit bloquea; no se promete recuperar datos
   corruptos. RunStorage, enum Phase y sus migraciones siguen intactos.
-- Desde 1.9.1, CFG: Reloj/WiFi/Tiempo/SSR a la izquierda sin corchetes;
+- Desde 1.9.2, CFG: Reloj/WiFi/PID-Autotune/Tiempo a la izquierda sin corchetes;
   versión/Ayuda/Volver a la derecha en filas 2/3/4.
   El menú SSR y sus borradores vencen a los 5 s y vuelven a CFG en principal.
   Guardar control y comenzar el ensayo excluyen OTA también durante sus escrituras.

@@ -360,9 +360,9 @@ void Display::press(const Snapshot& s, const ProgramLibrary* library)
             wifiWasAP = networkAP();
             navigate(Wifi, 1);
         }
-        else if (focus == 2)
-            navigate(TimeMode, validTimeView((int)s.timeView) ? (int)s.timeView : 0);
         else if (focus == 3)
+            navigate(TimeMode, validTimeView((int)s.timeView) ? (int)s.timeView : 0);
+        else if (focus == 2)
         {
             controlDraftMode = s.tune == TuneState::Ready && s.control.mode == ControlMode::Hysteresis
                                    ? ControlMode::Pi : s.control.mode;
@@ -403,7 +403,7 @@ void Display::press(const Snapshot& s, const ProgramLibrary* library)
         else if (focus == 5)
             navigate(ControlInfo);
         else
-            navigate(Config, 3);
+            navigate(Config, 2);
     }
     else if (page == ControlModes)
     {
@@ -424,7 +424,7 @@ void Display::press(const Snapshot& s, const ProgramLibrary* library)
     {
         if (focus < 3)
             emit(Action::SetTimeView, focus);
-        navigate(Config, 2);
+        navigate(Config, 3);
     }
     else if (page == Wifi)
     {
@@ -662,7 +662,7 @@ void Display::press(const Snapshot& s, const ProgramLibrary* library)
     else if (page == HelpPrograms)
         navigate(Mode, 2);
     else if (page == HelpConfig)
-        navigate(Config, 3);
+        navigate(Config, 4);
     else if (page == Outcome)
         navigate(errorBack, errorFocus);
     else if (page == SlotDelete || page == ProgramDelete)
@@ -1117,8 +1117,8 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
     {
         put(rows[0], 1, 19, s.rtcPresent ? "Reloj RTC" : "Reloj (sin RTC)");
         put(rows[1], 1, 12, "WiFi");
-        put(rows[2], 1, 12, "Tiempo");
-        put(rows[3], 1, 12, "SSR");
+        put(rows[2], 1, 12, "PID-Autotune");
+        put(rows[3], 1, 12, "Tiempo");
         snprintf(b, sizeof(b), "v%s", cfg::VERSION);
         put(rows[1], 20 - strlen(b), strlen(b), b);
         put(rows[2], 15, 5, "Ayuda");

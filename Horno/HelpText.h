@@ -79,7 +79,7 @@ constexpr const char* CONFIG_HELP[] =
     "hasta 35C por 30s;",
     "maximo 20 minutos.",
     "OTA espera ese fin.",
-    "CFG > SSR: control.",
+    "CFG > PID-AUTOTUNE.",
     "Sin calibrar usa",
     "HISTERESIS +/-2C.",
     "PI/PID: ventana 2s.",

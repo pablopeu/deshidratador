@@ -138,7 +138,7 @@ test('LCD de 80 celdas, CONFIG preservado, modo fin y timeout AP independiente',
     assert.equal(model.view().rows[2].slice(18),' -');
     choose(model,'config');
     assert.deepEqual(model.view().rows.map(v=>v.length),[20,20,20,20]);
-    assert.equal(model.view().rows[1].slice(14),'v1.9.1');
+    assert.equal(model.view().rows[1].slice(14),'v1.9.2');
     choose(model,'Tiempo'); choose(model,'Hora de finalizacion');
     model.tick(5); assert.match(model.view().rows[1],/Fin  --:--/);
     choose(model,'config'); choose(model,'WiFi'); choose(model,'[Config.]');
@@ -190,14 +190,14 @@ test('subprogramas primero y ayuda desplazable completa, acotada y sin escritura
 test('CFG ofrece ayuda y Volver a la derecha; volver a manual sigue disponible',()=>{
     const model=selectedExample();
     choose(model,'config');
-    assert.deepEqual(model.view().rows,['>Reloj RTC          ',' WiFi         v1.9.1',' Tiempo        Ayuda',' SSR          Volver']);
+    assert.deepEqual(model.view().rows,['>Reloj RTC          ',' WiFi         v1.9.2',' PID-Autotune  Ayuda',' Tiempo       Volver']);
     choose(model,'Ayuda');
     assert.match(model.view().rows[0],/Reloj RTC:/i);
     let text='';
     for(let i=0;i<60;i++) { text+=model.view().rows.join(' '); model.rotate(1); }
     for(const word of ['Reloj RTC','WiFi','Tiempo','Pas:','Res:','Fin:','5 minutos']) assert.ok(text.toLowerCase().includes(word.toLowerCase()),word);
     model.press();
-    assert.equal(model.page,'config'); assert.equal(model.view().rows[2],' Tiempo       >Ayuda');
+    assert.equal(model.page,'config'); assert.equal(model.view().rows[2],' PID-Autotune >Ayuda');
     choose(model,'Volver');
     choose(model,'mode'); choose(model,'[Biblioteca]'); choose(model,'Programas'); choose(model,'Volver a manual');
     assert.equal(model.state.selected,null);

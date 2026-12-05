@@ -236,6 +236,11 @@ int main()
     ui.choose("[CFG]");
     ui.choose("Ayuda");
     assert(!memcmp(LiquidCrystal_I2C::cells[0], "RELOJ RTC:", 10));
+    ui.tap();
+    assert(LiquidCrystal_I2C::cells[2][14] == '>');
+    assert(!memcmp(LiquidCrystal_I2C::cells[2] + 1, "PID-Autotune", 12));
+    ui.tap();  // Volver a la misma ayuda, no abrir el regulador.
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "RELOJ RTC:", 10));
     fakeMillis += 5000;
     ui.display.render(ui.snapshot(), &ui.lib);
     fakeMillis += 50;

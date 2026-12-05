@@ -1209,3 +1209,63 @@ El párrafo anterior de 1.9.1 sin cargar describe la fase de PC, previa a esta o
 La ayuda compilada ya está instalada. Sigue pendiente la integración térmica real.
 README y registro actualizados; publicación documental según runbook, sin cambiar
 firmware, versión ni tag.
+
+
+## 2026-12-05 — 1.9.2: PID-Autotune, guía y pantallas actuales
+
+El usuario pide renombrar SSR y ordenar CFG como Reloj RTC, WiFi, PID-Autotune y
+Tiempo; conserva versión/Ayuda/Volver a la derecha. También pide regenerar todos
+los mockups del README, explicar elección y ajuste de histéresis/PI/PID y cargar
+el firmware al finalizar. El ESP32 sigue conectado a Debian, en banco sin horno.
+
+- [x] Pausa solicitada al llegar la cuota de cinco horas al 8 %, handoff guardado
+      y timer hasta el reinicio de ventana. Se retomó tras confirmar la cuota nueva.
+- [x] Baseline antes de modificar: 18 ejecutables nativos / 140 grupos PASS y
+      36 pruebas JavaScript. Mismas suites completas aprobadas después del cambio.
+- [x] Focos y retornos de PID-Autotune/Tiempo actualizados. Pulsar para salir de
+      Ayuda conserva su propio foco: la siguiente pulsación abre Ayuda otra vez,
+      sin entrar por error al regulador. Timeout/ciclo/persistencia no cambian.
+- [x] Nombre nuevo sincronizado en ayuda LCD, Telegram, avisos y /estado; no se
+      agregan comandos remotos de sintonía. Líneas LCD ASCII de hasta 20 columnas.
+- [x] 29 SVG regenerados desde Display.cpp con `scripts/render-readme.py` y su
+      harness nativo: todas las pantallas anteriores y ejemplos nuevos de modos,
+      PI*, ensayo en curso y resultado. Filas, caracteres CGRAM, foco y cursor se
+      leen del LCD virtual, sin reconstruir textos a mano. Editor de ayudas PNG
+      capturado de la interfaz HTML actual en Chromium, escritorio.
+- [x] Comprobadas las 27 imágenes referenciadas en README y los 29 SVG completos
+      del directorio; todos corresponden a 1.9.2. Revisión visual del conjunto.
+- [x] Guía de selección, histéresis fija, significado del asterisco, requisitos y
+      procedimiento de autotune, guardado, abortos/cooldown, comparación PI/PID,
+      parámetros y límites. Contrastada con código real y fuentes técnicas enlazadas.
+      Números de las ilustraciones marcados como ejemplo, nunca calibración real.
+- [x] Chromium sobre exportación /deshidratador/: orden/texto exactos de CFG,
+      retornos de Tiempo/PID-Autotune/Ayuda, 80 celdas, borrador/confirmación/No,
+      autotune sintético y Guardar sin iniciar; timeout, 1440/390 px sin desborde,
+      once diagramas y galería 320 celdas. Sin errores JavaScript/HTTP.
+- [x] `make build`: sketch 1.315.171 bytes; aplicación 1.315.312 / 1.966.080
+      (66,90 %), RAM global 61.152 / 327.680. Dos slots OTA verificados.
+- [x] Control térmico, SSR/fan GPIO, NVS y migraciones revisados sin cambios;
+      siguen pasando sus pruebas originales. No se inicia autotune sin horno.
+
+La carga USB y su resultado real se registran a continuación.
+Publicación pre-release en feature/control-ssr, sin integrar firmware en main;
+README principal y gh-pages se actualizan con el runbook y built exacto.
+
+
+### Carga USB real de 1.9.2, 2026-12-05
+
+- [x] Orden explícita del usuario al pedir estos cambios; equipo conectado a Debian.
+      Puerto CP2102 único por by-id y acceso `sg dialout`, sin cambiar permisos.
+- [x] `make usb PORT=...` terminó con código 0; aplicación 1.315.312 bytes,
+      hashes verificados, bootloader/particiones coincidentes, reset RTS propio
+      de la carga. No se borró flash ni región NVS.
+- [x] Serie pasiva a 115200 antes y después: CALENTANDO, 28 C/10 h, contador 0 ms
+      del checkpoint, restante 36.000.000 ms; sensorOK/RTC/NVS/WDT=1, WiFi=0.
+- [x] HISTERESIS, potencia ordenada 100 %, SIN SINTONIZAR; resistencia y ventilador
+      ordenados ON y cooldown=0. No son mediciones de contactos ni de corriente.
+- [x] Sin PARAR, INICIO, autotune ni cambios de ajustes para actualizar. Logs completos
+      privados en `.local/`. Se instala también la ayuda compilada actualizada.
+
+Arranque y carga comprobados; navegación física de CFG, Telegram y OTA no se
+probaron en esta carga. La integración térmica y sintonía del horno real siguen
+pendientes. No se requiere otra prueba del usuario para cerrar esta entrega.
