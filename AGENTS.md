@@ -101,7 +101,7 @@ anticipada. Nuevo INICIO explicito puede interrumpir cooldown con todas las
 protecciones, sin soltar la reserva Control. OTA espera ciclo/cooldown y ambas
 salidas OFF. Cooldown es RAM, sin nuevo enum/layout NVS ni tiempo de mantenimiento;
 Done restaurado abre una nueva ventana acotada desde el arranque, sin calor.
-Contrato PI/PID y autotune en docs/PLAN_CONTROL_SSR.md. 1.9.2 instalado conserva los
+Contrato PI/PID y autotune en docs/PLAN_CONTROL_SSR.md. 1.9.3 instalado conserva los
 modos calibrados en esta rama; sin calibracion conserva histeresis y lockout de 10 s.
 PC y arranque USB verificados; pruebas termicas reales pendientes por cuatro dias.
 Futuras cargas siguen requiriendo orden explicita.
@@ -348,4 +348,4 @@ Orden 2026-12-04/05: renombrar menu SSR a PID-Autotune y ordenar CFG Reloj/WiFi/
 
 Carga USB 1.9.2 ejecutada el 2026-12-05 por esa orden: hashes verificados, CALENTANDO 28 C/10 h y contador 0 ms antes/despues, sensor/RTC/NVS/WDT OK, WiFi0. HISTERESIS sin calibrar; sin PARAR/INICIO/autotune ni borrado de NVS. Navegacion LCD fisica no comprobada. Futuras cargas requieren otra orden.
 
-Desde 1.9.3, PID-Autotune no muestra prefijo Modo ni asterisco: PI/PID Sin Calibrar sin parametros disponibles; Sin Guardar con parametros disponibles y modo/resultado pendiente; Calibrado solo confirmado. Histeresis pendiente se abrevia HIST. Sin Guardar para entrar en 19 columnas. Selector Histeresis/PI/PID. README publico describe uso actual; historial en releases/PRUEBAS, compilacion y compatibilidad en docs/REFERENCIA_TECNICA.md. Esta correccion no autoriza otra carga: ESP32 conserva 1.9.2 hasta nueva orden.
+Desde 1.9.3, PID-Autotune no muestra prefijo Modo ni asterisco: PI/PID Sin Calibrar sin parametros disponibles; Sin Guardar con parametros disponibles y modo/resultado pendiente; Calibrado solo confirmado. Histeresis pendiente se abrevia HIST. Sin Guardar para entrar en 19 columnas. Selector Histeresis/PI/PID. README publico describe uso actual; historial en releases/PRUEBAS, compilacion y compatibilidad en docs/REFERENCIA_TECNICA.md. La orden posterior "subilo/release y al esp32" autorizo y completo la carga USB 1.9.3: CALENTANDO 28 C/10 h, contador 0 ms antes/despues, sensor/RTC/NVS/WDT y WiFi OK. Sin PARAR/INICIO/autotune, cambios de ajustes ni borrado de NVS. Futuras cargas requieren otra orden.

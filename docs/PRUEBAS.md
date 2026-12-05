@@ -1301,6 +1301,28 @@ también quitar la historia del firmware del README público.
 - [x] Control, autotune, persistencia y GPIO revisados sin cambios de comportamiento.
       Se modifican presentación y documentación; ayudas/comandos revisados sin cambios.
 
-Sin carga ni órdenes al equipo en esta entrega. El ESP32 conserva 1.9.2 instalado;
-instalar la corrección 1.9.3 requiere nueva orden de carga. Publicación pre-release,
+Durante la fase de PC no se cargó firmware ni se enviaron órdenes al equipo.
+La carga posterior de 1.9.3 se registra abajo. Publicación pre-release,
 README y Pages según runbook; no se marca ninguna prueba física por simulación.
+
+
+### Carga USB de 1.9.3, 2026-12-05
+
+Por orden explícita «subilo/release y al esp32», con la release ya publicada:
+
+- [x] `make usb PORT=...` por CP2102 único by-id y `sg dialout`, código 0.
+      Aplicación 1.315.424 bytes y RAM global 61.152. Hashes verificados,
+      bootloader/particiones coincidentes, reset RTS final. Sin erase-all ni NVS borrada.
+- [x] Captura serie pasiva antes/después: CALENTANDO, 28 C/10 h, contador 0 ms
+      guardado y restante 36.000.000 ms; sensorOK/RTC/NVS/WDT=1 y WiFi=1.
+- [x] HISTERESIS, potencia ordenada 100 %, SIN SINTONIZAR; ventilador ordenado ON,
+      cooldown=0. Son órdenes GPIO, no medidas de contactos/corriente.
+- [x] Sin PARAR, INICIO, autotune ni cambios de ajustes para actualizar. Logs privados
+      en `.local/`. Firmware idéntico al tag v1.9.3; este registro no cambia el binario.
+- [x] README de uso y README principal revisados sin cambios: ya describen las guías
+      actuales y no se añade una cronología de cargas a la documentación de usuario.
+      Notas de release actualizadas con el resultado y sitio reexportado desde este cierre.
+
+Arranque y carga reales comprobados; navegación física de LCD, bot y OTA no se
+probaron en esta carga. La validación térmica real sigue pendiente de integrar el
+horno. No se inicia autotune en el banco sin horno.
