@@ -1326,3 +1326,40 @@ Por orden explícita «subilo/release y al esp32», con la release ya publicada:
 Arranque y carga reales comprobados; navegación física de LCD, bot y OTA no se
 probaron en esta carga. La validación térmica real sigue pendiente de integrar el
 horno. No se inicia autotune en el banco sin horno.
+
+
+## 2026-12-06 — 1.9.4: FIN grande al completar el ciclo
+
+Solicitud: FIN de la altura de los números grandes, centrado; el primer giro o
+pulsación lo cierra sin otra acción y no reaparece para ese ciclo.
+
+- [x] Baseline antes de modificar: 18 ejecutables / 140 grupos PASS y 36 pruebas JS.
+- [x] Final: 18 ejecutables / 145 grupos PASS y 39 pruebas JS. Cobertura de
+      primer giro/pulsación sin acciones, foco conservado, no repetición por tiempo,
+      segundo gesto normal, rearme con ciclo nuevo y último paso de programa.
+- [x] FIN ocupa filas 2/3, columnas 4..15, sin texto adicional ni cursor. Reutiliza
+      CGRAM 2–5 y agrega solo diagonal 7 al inicializar; WiFi 1 y segmentos 2–6 no
+      se redefinen durante el uso. Fuente nativa y mockup verificadas.
+- [x] Aviso solo por transición activa→Done observada. PARAR, pasos intermedios,
+      autotune y Done restaurado no generan un aviso nuevo. Ninguna marca de UI
+      se guarda en NVS. Cerrar FIN no cambia contador, fase ni cooldown.
+- [x] Menús/borradores no son tapados; interacción allí reconoce el aviso pendiente.
+      Fallas, sensor inválido y OTA tienen prioridad y no reactivan el cartel al salir.
+      Carrera fin/input antes del refresco consume exactamente un gesto.
+- [x] Build real: sketch 1.315.731 bytes; aplicación 1.315.872 / 1.966.080 (66,93 %),
+      RAM global 61.160 / 327.680. Dos slots OTA verificados. El primer proceso de
+      build devolvió SIGTERM tras emitir el resumen completo; repetición terminó
+      con código 0 y los mismos tamaños, sin modificar fuentes.
+- [x] Chromium exportado /deshidratador/: FIN real por finalización simulada,
+      primer gesto y no repetición, relé OFF/ventilador ON, CFG y control previos,
+      escritorio/móvil sin desborde, once grafos y galería 400 celdas con ejemplo FIN.
+      Sin errores JS/HTTP. Revisión visual del rótulo centrado y legible.
+- [x] README, mapa, simulador, galería e ilustraciones actuales: 32 SVG desde
+      Display.cpp, incluidos FIN y principal después de cerrarlo. Ayudas LCD/Telegram
+      revisadas sin cambios: el cartel no agrega órdenes ni acciones de control.
+- [x] Oven, migraciones, NVS, red, watchdog y GPIO revisados sin cambios. Sus pruebas
+      originales permanecen aprobadas. Solo cambian presentación y reconocimiento local.
+
+Sin carga, reset ni órdenes al equipo en esta entrega: ESP32 conserva 1.9.3 hasta
+una nueva orden de carga. La prueba de fin completo es simulada en PC, no en el
+horno real. Publicación pre-release, README y Pages según el runbook.

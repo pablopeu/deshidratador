@@ -15,6 +15,15 @@
         [2,5,2,2,4,2], [2,5,2,4,4,2]
     ];
     const celsius=[4,4,4,2,4,4];
+    const finishDiagonal=[24,24,12,12,6,6,3,3];
+    const finishLetters=[
+        [2,5,5,32,3,2,3,32,2,7,32,2],
+        [2,32,32,32,4,2,4,32,2,32,7,2]
+    ];
+    function drawFinish(rows) {
+        rows.forEach(row=>row.fill(' '));
+        finishLetters.forEach((row,y)=>row.forEach((code,x)=>{rows[y+1][x+4]=String.fromCharCode(code);}));
+    }
     function draw(actual,rows) {
         if(!Number.isFinite(actual) || actual < -55 || actual > 125) return false;
         const text=actual.toFixed(1);
@@ -45,9 +54,9 @@
         const code=char.charCodeAt(0);
         if(cell.dataset.char===String(code)) return;
         cell.dataset.char=code;
-        if((code>=2 && code<=6) || char==='▥') {
+        if((code>=2 && code<=7) || char==='▥') {
             const pixels=document.createElement('span'); pixels.className='glyph-pixels';
-            const bitmap=char==='▥'?[21,21,10,0,29,16,25,17]:glyphs[code-2];
+            const bitmap=char==='▥'?[21,21,10,0,29,16,25,17]:code===7?finishDiagonal:glyphs[code-2];
             for(const row of bitmap) for(let bit=4;bit>=0;bit--) {
                 const dot=document.createElement('i');
                 if(row & (1<<bit)) dot.className='lit';
@@ -56,5 +65,5 @@
             cell.replaceChildren(pixels);
         } else cell.textContent=char;
     }
-    return {glyphs,digits,celsius,draw,paint};
+    return {glyphs,digits,celsius,draw,paint,finishDiagonal,finishLetters,drawFinish};
 }));

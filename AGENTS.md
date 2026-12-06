@@ -56,10 +56,15 @@ carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardwa
   real con un decimal y c minuscula de segmentos en dos filas, sin circulo ni unidad
   de texto normal; su barra superior queda mas baja y la base coincide con los digitos;
   datos restantes abajo. Primer evento completo
-  del encoder solo vuelve a principal conservando foco, sin acciones. Idle/Done,
-  fallas, lectura invalida y OTA recuperan principal; no tapa menus ni borradores.
+  del encoder solo vuelve a principal conservando foco, sin acciones. Idle, fallas, lectura invalida y OTA recuperan principal; Done admite el aviso FIN; no tapa menus ni borradores.
   LargeTemperature.h: cinco segmentos propios CGRAM 2..6, inicializados una vez; no usar 0
-  ni redefinir WiFi en 1. Mismo refresco diferencial, sin cambios de control/NVS.
+  ni redefinir WiFi en 1. LargeFinish.h reutiliza esos segmentos y agrega una diagonal
+  CGRAM 7 inicializada una vez para FIN de dos filas, centrado en filas 2/3 y cols 4..15.
+  Solo una transicion activa->Done lo habilita; no restaura avisos en reboot.
+  Primer giro/pulsacion cierra sin emitir acciones, no reaparece hasta otro ciclo completo.
+  No tapa menus/borradores, fallas, lectura invalida, autotune ni OTA; interactuar
+  con un menu reconoce el aviso pendiente. Sin tocar Oven, NVS, contador ni cooldown.
+  Mismo refresco diferencial, sin cambios de control/NVS.
   Principal adoptada: Real/tiempo a la izquierda y Obj/Dur a la derecha; sin Est.
   PRG lista solo programas guardados con nombre y horas; revision con Elegir Pxx,
   total y pasos. Elegir no inicia; Pxx PARADO identifica la seleccion preparada.
@@ -349,3 +354,5 @@ Orden 2026-12-04/05: renombrar menu SSR a PID-Autotune y ordenar CFG Reloj/WiFi/
 Carga USB 1.9.2 ejecutada el 2026-12-05 por esa orden: hashes verificados, CALENTANDO 28 C/10 h y contador 0 ms antes/despues, sensor/RTC/NVS/WDT OK, WiFi0. HISTERESIS sin calibrar; sin PARAR/INICIO/autotune ni borrado de NVS. Navegacion LCD fisica no comprobada. Futuras cargas requieren otra orden.
 
 Desde 1.9.3, PID-Autotune no muestra prefijo Modo ni asterisco: PI/PID Sin Calibrar sin parametros disponibles; Sin Guardar con parametros disponibles y modo/resultado pendiente; Calibrado solo confirmado. Histeresis pendiente se abrevia HIST. Sin Guardar para entrar en 19 columnas. Selector Histeresis/PI/PID. README publico describe uso actual; historial en releases/PRUEBAS, compilacion y compatibilidad en docs/REFERENCIA_TECNICA.md. La orden posterior "subilo/release y al esp32" autorizo y completo la carga USB 1.9.3: CALENTANDO 28 C/10 h, contador 0 ms antes/despues, sensor/RTC/NVS/WDT y WiFi OK. Sin PARAR/INICIO/autotune, cambios de ajustes ni borrado de NVS. Futuras cargas requieren otra orden.
+
+Entrega 1.9.4: FIN grande al completar manual/ultimo paso, solo visual. El usuario no dio nueva orden de carga; ESP32 conserva 1.9.3 hasta orden explicita.

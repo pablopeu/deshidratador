@@ -79,8 +79,8 @@ El mockup también permite comprobar la falla a 85 °C y su RESET local bajo 83 
 El guardado usa localStorage en este navegador y este origen (IP/puerto), con
 la clave `horno.ui.programas.v1`. Otro navegador o una URL distinta tienen su
 propia memoria. Las pantallas de WiFi y reloj son simuladas; CFG abre el menú
-de configuración con la nueva fila Ayuda/Volver. La versión visible 1.9.3 corresponde a la rama de desarrollo `feature/control-ssr`;
-main conserva firmware 1.7.8; por orden del usuario se publica el sitio 1.9.3
+de configuración con la nueva fila Ayuda/Volver. La versión visible 1.9.4 corresponde a la rama de desarrollo `feature/control-ssr`;
+main conserva firmware 1.7.8; por orden del usuario se publica el sitio 1.9.4
 como versión en desarrollo sin fusionar firmware.
 
 La UI está escrita en JavaScript para explorar el diseño sin compilar. No ejecuta
@@ -250,7 +250,7 @@ esta sincronizada. Las pruebas fisicas quedan pendientes.
 Abrir **flujo.html** en el mismo servidor del mockup (por ejemplo,
 http://192.168.68.117:8136/flujo.html). El enlace tambien esta en la portada.
 
-Documenta 1.9.3 en once diagramas, incluidos ventilador/cooldown y PI/PID/autotune: vista general, arranque
+Documenta 1.9.4 en once diagramas, incluidos ventilador/cooldown y PI/PID/autotune: vista general, arranque
 y memoria, ciclo/regulacion, recuperacion automatica del sensor, intervencion
 por Telegram/RESET, configuracion/LCD, programas/biblioteca, red/OTA y fallas.
 Cada nodo tiene condiciones, salidas y archivos fuente; los nodos con enlace
@@ -340,3 +340,12 @@ La primera opción de PID-Autotune indica Sin Calibrar, Sin Guardar o Calibrado,
 según la disponibilidad de parámetros y la confirmación. No se usa asterisco ni
 prefijo Modo. El selector ofrece Histeresis, PI y PID. Un resultado nuevo del
 ensayo requiere guardar aunque no cambie el modo.
+
+## Aviso FIN
+
+Al completar manual o el último paso aparece FIN grande centrado en las dos filas
+centrales. Primer giro o pulsación lo reconoce sin acciones ni cambios de foco;
+no vuelve para el mismo ciclo, tampoco al restaurar Done. Un ciclo nuevo lo rearma.
+No tapa menús/borradores/fallas y el cooldown sigue independiente. Se reutilizan
+CGRAM 2–5 y se agrega una diagonal en 7, sin redefinir WiFi ni segmentos existentes.
+La galería incluye un ejemplo interactivo de FIN.

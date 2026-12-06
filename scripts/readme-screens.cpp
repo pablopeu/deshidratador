@@ -250,6 +250,18 @@ int main()
     }
     {
         Screen u;
+        u.s.phase = Phase::Running;
+        u.s.actual = 59.4f;
+        u.draw();
+        u.s.phase = Phase::Done;
+        u.s.elapsedMs = 8u * 3600000u;
+        u.s.cooling = u.s.fan = true;
+        u.dump("fin-ciclo");
+        u.press();
+        u.dump("fin-cerrado");
+    }
+    {
+        Screen u;
         u.control();
         u.dump("control-ssr");
         u.choose("Histeresis");

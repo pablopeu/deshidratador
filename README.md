@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión de desarrollo 1.9.3](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.3).
+Esta guía corresponde a la [versión de desarrollo 1.9.4](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.4).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -83,8 +83,8 @@ Pas/Res/Fin y el reloj. **CAL** significa calentando; **MANT**, mantenimiento;
 **El primer giro o pulsación solo vuelve a la principal actual**, conservando el
 foco: no edita, no abre un menú y no para el ciclo. El siguiente gesto funciona
 normalmente. Cada actividad renueva los 30 segundos. Los menús y borradores
-conservan sus plazos; esta vista no los tapa mientras están abiertos. Al parar,
-finalizar o detectar una falla aparece automáticamente la principal normal.
+conservan sus plazos; esta vista no los tapa mientras están abiertos. Al parar o detectar una falla aparece automáticamente la principal normal.
+Al completar todo el ciclo se muestra el aviso FIN descrito más abajo.
 
 Los [mockups navegables](mockup/lectura.html) muestran manual, precalentamiento,
 programa y espera de bajada con los mismos segmentos usados por el firmware.
@@ -127,7 +127,8 @@ Al iniciar, primero aparece el precalentamiento. El contador de mantenimiento
 empieza **cuando la lectura alcanza la temperatura objetivo por primera vez**.
 Por ejemplo, 8 h a 60 °C significa llegar a 60 °C y después contar 8 h. Durante
 esas 8 h el contador sigue avanzando aunque la lectura oscile alrededor del objetivo.
-Al completar el tiempo aparece el estado finalizado y se apaga la salida.
+Al completar el tiempo aparece **FIN grande** y se apaga la resistencia.
+El enfriamiento del ventilador continúa de forma independiente.
 
 Mientras un ciclo manual está activo podés cambiar Obj y Dur con el mismo
 procedimiento. Se conserva el tiempo transcurrido: si llevás las horas a un
@@ -251,9 +252,26 @@ Para consultar el avance general, entrá a **P01 > Ejecución**. Esa opción apa
 un ciclo combinado. Permite recorrer el paso actual y los tiempos de mantenimiento
 del conjunto; las esperas térmicas no se suman como horas de mantenimiento.
 
+### Al completar: FIN grande
+
+Al terminar el ciclo manual o el **último paso** de un programa, aparece **FIN**
+del tamaño de los números grandes, centrado en la pantalla.
+
+![FIN grande centrado al completar el ciclo](docs/imagenes/fin-ciclo.svg)
+
+El **primer giro o pulsación** quita el cartel y vuelve a la principal, conservando
+el foco. Ese gesto no edita, no inicia otro ciclo ni cancela el enfriamiento.
+Después de cerrarlo, **FIN no vuelve a aparecer para ese ciclo**, aunque pase tiempo
+sin interactuar. Solo se habilita otra vez cuando se completa un ciclo nuevo.
+
+No aparece entre pasos, al pulsar PARAR ni al finalizar autotune. No tapa menús,
+borradores, fallas ni OTA; interactuar en un menú también descarta el aviso pendiente.
+Un ciclo ya finalizado que se restaura al reiniciar no vuelve a mostrar este cartel.
+
 ### Enfriamiento al finalizar
 
-Al terminar un ciclo manual o el último paso de un programa aparece **ENFRIANDO**.
+Al terminar un ciclo manual o el último paso de un programa comienza el enfriamiento.
+Después de cerrar FIN, la principal muestra **ENFRIANDO** mientras siga ventilando.
 La resistencia queda apagada y el ventilador continúa hasta medir **35 °C o menos
 durante 30 segundos continuos**, con un máximo de **20 minutos**. No suma tiempo
 al ciclo ni cambia el contador terminado. También se aplica si acortás las horas

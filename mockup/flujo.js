@@ -1,4 +1,4 @@
-/* Mapa documental del firmware 1.9.3. No ejecuta ni simula el controlador. */
+/* Mapa documental del firmware 1.9.4. No ejecuta ni simula el controlador. */
 (() => {
     'use strict';
     const node = (id, col, row, title, type, body, facts = [], extra = {}) =>
@@ -16,7 +16,7 @@
                 node('preheat',1,2,'CALENTANDO / ESPERA\nPreheat','active','Todavía no cuenta el tiempo. Espera el objetivo del paso.',['Manual y subida: comienza al alcanzar o superar el objetivo.','Bajada de programa: resistencia OFF y ventilador ON hasta el objetivo.'],{jump:'ciclo'}),
                 node('running',1,3,'EN MARCHA\nRunning','active','Cuenta el tiempo del paso y regula con el modo confirmado: histéresis ±2 °C o PI/PID calibrado.',['El contador sigue aunque la temperatura oscile o se enfríe.','SSR GPIO 4 regula la resistencia; relé GPIO 23 mantiene el ventilador continuo. El indicador muestra la orden, no los contactos.'],{jump:'ciclo'}),
                 node('stop',0,3,'PARAR / detener','normal','Cancela el ciclo completo. Un inicio posterior vuelve a cero y al primer paso.',['En LCD pide confirmación; /detener se aplica directamente.','Si había falla de sensor, cancela su reanudación pero conserva la falla hasta reconocerla.']),
-                node('done',1,4,'FINALIZADO\nDone','normal','Terminó la duración manual o el último paso. SSR OFF; abre cooldown con ventilador ON.',['No se reactiva solo al cambiar los ajustes.','Un nuevo INICIO comienza un ciclo nuevo.']),
+                node('done',1,4,'FINALIZADO\nDone','normal','Terminó la duración manual o el último paso. SSR OFF; abre cooldown con ventilador ON.',['FIN grande centrado: primer giro/pulsación cierra sin acciones; no reaparece para ese ciclo.','Un nuevo INICIO comienza un ciclo nuevo.']),
                 node('protection',2,2,'¿Se detectó\nuna protección?','wait','Las protecciones se evalúan durante el funcionamiento. La salida se apaga sin esperar al mínimo de OFF.',['Sensor inválido o vencido: SensorFault.','85 °C o más: Overheat. Memoria y sistema tienen prioridad sobre las fallas térmicas.'],{decision:true,jump:'fallas'}),
                 node('sensor',2,3,'ERROR SENSOR\nSensorFault','wait','Guarda el ciclo interrumpido y mantiene OFF. Puede observar una falla breve, reanudar automáticamente o esperar una orden.',['La lectura sigue monitoreándose durante la falla.','REVISANDO/ESPERE es una presentación de SensorFault; no es otro estado persistido.'],{jump:'sensor-auto'}),
                 node('hot',2,4,'SOBRETEMPERATURA\nOverheat','wait','Con 85 °C o más queda enclavada, incluso si ya había falla de sensor.',['Solo RESET local con sensor fresco y menos de 83 °C.','Reconocer deja PARADO; no retoma el ciclo.'],{jump:'fallas'}),
@@ -349,7 +349,7 @@
         if(canTry){const link=document.createElement('a');link.className='detail-demo';
             link.href=reading?(document.body.dataset.reading||'lectura.html'):(document.body.dataset.simulator||'./');
             link.textContent=reading?'Probar la temperatura grande ↗':'Abrir el simulador LCD ↗';$('detail-links').append(link);}
-        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 1.9.3.`;
+        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 1.9.4.`;
         if(updateHash) history.replaceState(null,'',`#${current.id}/${n.id}`);
     }
     function applyZoom(value, reset = false) {
@@ -400,7 +400,7 @@
         const css=element('style');
         css.textContent=Array.from(document.styleSheets).flatMap(sheet=>Array.from(sheet.cssRules)).map(rule=>rule.cssText).join('\n');copy.insertBefore(css,copy.firstChild);
         const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml;charset=utf-8'})), link=document.createElement('a');
-        link.href=url;link.download=`horno-1.9.3-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        link.href=url;link.download=`horno-1.9.4-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     });
     let drag;
     viewport.addEventListener('pointerdown',event=>{

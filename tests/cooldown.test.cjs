@@ -14,6 +14,8 @@ function finishing() {
 test('SSR y ventilador independientes; fin conserva contador y enfria hasta 35 C durante 30 s',()=>{
     const m=finishing(), elapsed=m.state.run.elapsed;
     assert.equal(m.relay,false); assert.equal(m.fan,true); assert.equal(m.cooling,true);
+    assert.equal(m.view().finish,true);
+    m.press();
     assert.match(m.view().rows[3],/ENFRIANDO/);
     m.setTemperature(35);
     for(let i=0;i<29;i++) m.tick(1);

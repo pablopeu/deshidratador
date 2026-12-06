@@ -2,6 +2,7 @@
 #include "Version.h"
 #include "HelpText.h"
 #include "LargeTemperature.h"
+#include "LargeFinish.h"
 #include <stdio.h>  // C/C++ standard library (no Arduino library to install)
 #include <string.h>  // C/C++ standard library (no Arduino library to install)
 
@@ -106,6 +107,9 @@ void Display::begin()
         memcpy(bitmap, largeTemperature::GLYPHS[i], sizeof(bitmap));
         lcd.createChar(largeTemperature::FIRST_GLYPH + i, bitmap);
     }
+    uint8_t diagonal[8];
+    memcpy(diagonal, largeFinish::DIAGONAL, sizeof(diagonal));
+    lcd.createChar(7, diagonal);
     lcd.backlight();
     lcd.clear();
     lcd.noCursor();
@@ -261,6 +265,16 @@ void Display::rotate(int d, const Snapshot& s, const ProgramLibrary* library)
     const ProgramLibrary& lib = library ? *library : emptyLibrary;
     interacted = readingSince = millis();
     force = true;
+    observeFinish(s);
+    const bool dismissFinish = finishView || (finishPending && page == Main && !editing && !awaiting);
+    finishPending = false;
+    if (dismissFinish)
+    {
+        finishView = false;
+        readingView = false;
+        navigate(Main, focus);
+        return;
+    }
     if (readingView)
     {
         readingView = false;
@@ -304,6 +318,16 @@ void Display::press(const Snapshot& s, const ProgramLibrary* library)
     const ProgramLibrary& lib = library ? *library : emptyLibrary;
     interacted = readingSince = millis();
     force = true;
+    observeFinish(s);
+    const bool dismissFinish = finishView || (finishPending && page == Main && !editing && !awaiting);
+    finishPending = false;
+    if (dismissFinish)
+    {
+        finishView = false;
+        readingView = false;
+        navigate(Main, focus);
+        return;
+    }
     if (readingView)
     {
         readingView = false;
@@ -929,11 +953,23 @@ void Display::updateCursor(bool visible, bool blink, int col, int row)
     }
 }
 
+void Display::observeFinish(const Snapshot& s)
+{
+    if (s.phase == Phase::Done && active(previousPhase))
+        finishPending = true;
+    previousPhase = s.phase;
+    // Solo una finalizacion observada; un Done restaurado no repite el cartel.
+    if (s.phase != Phase::Done || !s.sensorOK || !std::isfinite(s.actual) ||
+        s.actual >= cfg::HIGH_LIMIT || s.tune == TuneState::Running || networkOTAUpdating())
+        finishPending = false;
+}
+
 // Refrescar hasta 20 veces/s al interactuar; en reposo cada 200 ms.
 void Display::render(const Snapshot& s, const ProgramLibrary* library)
 {
     const ProgramLibrary& lib = library ? *library : emptyLibrary;
     uint32_t now = millis();
+    observeFinish(s);
     // Las secundarias vuelven a principal: 20 s en PRG, 5 s en CFG.
     // Descartar borradores, sin guardar ni cerrar el portal AP ya abierto.
     if (page != Main &&
@@ -959,12 +995,14 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
                              s.sensorOK && std::isfinite(s.actual) && s.actual >= -55 &&
                              s.actual < cfg::HIGH_LIMIT &&
                              now - readingSince >= cfg::READING_VIEW_MS;
-    if (showReading != readingView)
+    const bool showFinish = finishPending && page == Main && !editing && !awaiting;
+    if (showReading != readingView || showFinish != finishView)
         force = true;
     if (now - lastDraw < (force ? 50u : 200u))
         return;
     // Cambiar modo cuando se puede dibujar: el despertar corresponde a la vista visible.
     readingView = showReading;
+    finishView = showFinish;
     force = false;
     lastDraw = now;
     char rows[4][21];
@@ -984,6 +1022,14 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
         put(rows[1], 0, 20, b);
         put(rows[2], 0, 20, "HORNO BLOQUEADO");
         put(rows[3], 0, 20, "NO DESCONECTAR");
+        writeChanges(rows);
+        updateCursor(false, false, 0, 0);
+        return;
+    }
+
+    if (finishView)
+    {
+        largeFinish::draw(rows);
         writeChanges(rows);
         updateCursor(false, false, 0, 0);
         return;

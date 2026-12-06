@@ -27,7 +27,7 @@
         <div>
             <h2 id="demo-title">Probá la transición</h2>
             <label for="reading-case">Ciclo de ejemplo</label>
-            <select id="reading-case"><option value="manual">Manual · mantenimiento</option><option value="heat">Manual · precalentamiento</option><option value="program">P01 · mantenimiento del paso 2</option><option value="cool">P01 · espera de bajada</option></select>
+            <select id="reading-case"><option value="manual">Manual · mantenimiento</option><option value="heat">Manual · precalentamiento</option><option value="program">P01 · mantenimiento del paso 2</option><option value="cool">P01 · espera de bajada</option><option value="done">Ciclo completo · FIN</option></select>
             <p id="reading-state" role="status" aria-live="polite"></p>
             <div class="simulation-actions"><button id="reading-skip">Simular 30 s sin actividad</button></div>
             <div class="simulation-actions"><button id="reading-turn">Girar encoder</button><button id="reading-press">Pulsar encoder</button></div>
@@ -35,12 +35,12 @@
         </div>
         <div class="device"><div class="device-top"><span>DESHIDRATADOR</span><span>30 s → LECTURA</span></div><div class="lcd-bezel"><div id="reading-lcd" class="lcd" role="img" aria-label="Vista interactiva del LCD"></div></div></div>
     </section>
-    <h2 class="gallery-heading">Así queda durante el ciclo</h2>
+    <h2 class="gallery-heading">Pantallas grandes</h2>
     <div id="reading-gallery" class="reading-gallery"></div>
     <p class="small"><a href="flujo.html#configuracion/read">Ver en el diagrama cuándo aparece esta pantalla y cómo vuelve a la principal</a></p>
-    <p class="small">CAL: calentando. MANT: mantenimiento. SUBE/BAJA: espera de temperatura de un paso. El reloj sigue abajo a la derecha y WiFi en la última columna de la tercera fila. Fallas y fin vuelven a la principal.</p>
+    <p class="small">CAL: calentando. MANT: mantenimiento. SUBE/BAJA: espera de temperatura de un paso. El reloj sigue abajo a la derecha y WiFi en la última columna de la tercera fila. Las fallas recuperan la principal. Al completar el ciclo aparece FIN grande hasta el primer giro o pulsación; después no reaparece.</p>
     <p class="small"><a href="https://forum.arduino.cc/t/large-alphanumeric-on-lcd/8946/10">Técnica de segmentos del hilo de Arduino</a> · Esta fuente usa patrones propios que dejan libre CGRAM 1 para WiFi.</p>
-    <footer><span>Mockups 1.9.3 en desarrollo · datos de ejemplo · sin pruebas físicas</span><a href="./">Volver al simulador completo</a></footer>
+    <footer><span>Mockups 1.9.4 en desarrollo · datos de ejemplo · sin pruebas físicas</span><a href="./">Volver al simulador completo</a></footer>
 </main>
 </body>
 </html>
