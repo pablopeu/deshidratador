@@ -1360,6 +1360,33 @@ pulsación lo cierra sin otra acción y no reaparece para ese ciclo.
 - [x] Oven, migraciones, NVS, red, watchdog y GPIO revisados sin cambios. Sus pruebas
       originales permanecen aprobadas. Solo cambian presentación y reconocimiento local.
 
-Sin carga, reset ni órdenes al equipo en esta entrega: ESP32 conserva 1.9.3 hasta
-una nueva orden de carga. La prueba de fin completo es simulada en PC, no en el
-horno real. Publicación pre-release, README y Pages según el runbook.
+Durante la fase de PC no se cargó firmware ni se enviaron órdenes al equipo.
+La carga posterior de 1.9.4 se registra abajo. La prueba de FIN completo es simulada
+en PC, no en el horno real. Publicación pre-release, README y Pages según runbook.
+
+
+### Carga USB de 1.9.4, 2026-12-06
+
+Por orden explícita «cargalo en el esp32»:
+
+- [x] Puerto CP2102 único por by-id, acceso `sg dialout`; `make usb PORT=...`
+      terminó con código 0. Aplicación 1.315.872 bytes, RAM global 61.160.
+      Hashes verificados, bootloader/particiones coincidentes y reset RTS final.
+      Sin borrado de flash/NVS ni cambios de permisos del dispositivo.
+- [x] Serie pasiva antes/después: FINALIZADO, objetivo 23 C, 10 h, contador
+      36.000.000 ms y restante 0; sensorOK/RTC/NVS/WDT/WiFi=1.
+      Esos ajustes y el fin ya estaban presentes antes de la carga: no se cambiaron.
+- [x] Resistencia ordenada OFF y potencia 0 %, HISTERESIS, SIN SINTONIZAR.
+      Ventilador inicialmente OFF; al restaurar Done se abrió el cooldown previsto.
+      Captura posterior confirma ventilador ordenado OFF y cooldown=0 otra vez,
+      sin enviar PARAR ni otra orden de control. Son órdenes GPIO por telemetría,
+      no una medición de contactos, corriente o flujo.
+- [x] Sin INICIO, autotune, edición de ajustes ni manipulación de fase/contador.
+      Logs completos privados en `.local/`; fuentes Horno idénticas al tag v1.9.4.
+- [x] README de uso/principal y ayudas revisados sin cambios: no se añade una
+      cronología de cargas al README público. Registro y notas de release actualizados,
+      sitio reexportado desde el commit documental y build de Pages verificado.
+
+Carga y arranque reales comprobados; no se forzó una finalización ni se verificó
+FIN físicamente en esta carga. El ciclo restaurado ya estaba finalizado y no debe
+crear un aviso FIN nuevo. Quedan los ensayos térmicos para la integración del horno.
