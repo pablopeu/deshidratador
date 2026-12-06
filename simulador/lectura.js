@@ -18,6 +18,7 @@
         model.observedActive=true;
         model.home('start');
         if(large) model.wall=30;
+        if(kind==='done') { model.view();model.state.run.phase='Done';model.state.run.elapsed=model.state.run.hours*3600;model.beginCooldown(); }
         return model;
     }
     function paint(lcd,model) {
@@ -26,14 +27,15 @@
             const cell=document.createElement('span'); cell.className='cell'; cell.setAttribute('aria-hidden','true'); lcd.append(cell);
         }
         [...view.rows.join('')].forEach((char,i)=>window.HornoLargeTemperature.paint(lcd.children[i],char));
-        lcd.setAttribute('aria-label',view.reading?`${model.actual.toFixed(1)} grados Celsius. ${view.rows.slice(2).join('. ')}`:view.rows.join('. '));
+        lcd.setAttribute('aria-label',view.finish?'FIN. Ciclo completo.':view.reading?`${model.actual.toFixed(1)} grados Celsius. ${view.rows.slice(2).join('. ')}`:view.rows.join('. '));
     }
     const gallery=byId('reading-gallery');
     for(const [kind,title,caption] of [
         ['manual','Manual · 59,4 °C','Objetivo 60 °C, 8 h; quedan 6:42 de mantenimiento.'],
         ['heat','Precalentamiento · 33,0 °C','La lectura grande también aparece antes de empezar a contar.'],
         ['program','P01 · paso B02/04','El programa y el paso quedan visibles junto al objetivo y la duración.'],
-        ['cool','Enfriamiento · 70,0 °C','BAJA identifica la espera hasta 50 °C; el contador del paso aún no comenzó.']
+        ['cool','Enfriamiento · 70,0 °C','BAJA identifica la espera hasta 50 °C; el contador del paso aún no comenzó.'],
+        ['done','Ciclo completo · FIN','Primer giro o pulsación lo cierra sin acciones. No vuelve a aparecer para ese ciclo.']
     ]) {
         const figure=document.createElement('figure');
         const device=document.createElement('div'); device.className='device';
@@ -48,7 +50,7 @@
     let model=example('manual'),previous=performance.now();
     function render() {
         paint(byId('reading-lcd'),model);
-        byId('reading-state').textContent=model.reading?'Lectura grande · tocá el encoder para volver':`Principal · lectura grande en ${Math.max(0,Math.ceil(30-model.wall+model.readingSince))} s sin actividad`;
+        byId('reading-state').textContent=model.finish?'Ciclo completo · FIN, tocá el encoder para cerrar':model.state.run.phase==='Done'?'Finalizado · FIN ya cerrado':model.reading?'Lectura grande · tocá el encoder para volver':`Principal · lectura grande en ${Math.max(0,Math.ceil(30-model.wall+model.readingSince))} s sin actividad`;
     }
     byId('reading-case').addEventListener('change',event=>{model=example(event.target.value);render();});
     byId('reading-skip').addEventListener('click',()=>{model.readingSince=model.wall-30;render();});

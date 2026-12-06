@@ -120,10 +120,10 @@
             if(v.inverse[index]) cells[index].classList.add('inverse');
             if(v.cursor && index===v.cursor.row*20+v.cursor.col) cells[index].classList.add(v.cursor.blink?'blink':'underline');
         });
-        lcd.setAttribute('aria-label',v.reading?`Temperatura real ${model.actual.toFixed(1)} grados Celsius. ${v.rows.slice(2).join('. ')}`:v.rows.join('. '));
+        lcd.setAttribute('aria-label',v.finish?'FIN. Ciclo completo. Girar o pulsar vuelve a la principal.':v.reading?`Temperatura real ${model.actual.toFixed(1)} grados Celsius. ${v.rows.slice(2).join('. ')}`:v.rows.join('. '));
         $('context-title').textContent=v.title;
         $('context-help').textContent=v.description;
-        $('page-number').textContent=v.reading?'LECTURA':model.page==='main'?'PRINCIPAL':'MENÚ';
+        $('page-number').textContent=v.finish?'FIN':v.reading?'LECTURA':model.page==='main'?'PRINCIPAL':'MENÚ';
         $('timeout-label').textContent=model.pauseTimeout?'Timeout pausado':v.timeout?`Vuelve en ${v.remaining.toFixed(1)} s`:'Sin timeout';
         $('timeout-bar').style.width=`${v.timeout?100*v.remaining/v.timeout:0}%`;
         $('draft-state').textContent=model.slotDraft || model.programDraft?'Sin guardar':'';

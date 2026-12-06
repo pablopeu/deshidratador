@@ -153,6 +153,7 @@
             this.page = 'main'; this.focus = 0; this.context = {}; this.stack = [];
             this.wall = 0; this.interacted = 0; this.sim = 0; this.lastOff = 0;
             this.reading=false; this.readingSince=0; this.observedActive=false;
+            this.finish=false; this.finishPending=false; this.finishPreviousPhase='Idle';
             this.actual = 25; this.relay = false; this.demand = false;
             this.fan = false; this.cooling = false; this.cooldownSince = 0;
             this.cooldownLowSince = null; this.lastVentilation = 0;
@@ -306,7 +307,9 @@
         }
         edit(kind,value,low,high) { this.editing = { kind,value,low,high }; }
         rotate(delta) {
-            const waking=this.reading;
+            this.observeFinish();
+            const waking=this.reading || this.finish || (this.finishPending && this.page==='main' && !this.editing);
+            this.finish=this.finishPending=false;
             this.reading=false; this.interacted=this.readingSince=this.wall;
             if(waking) return;
             if(this.page === 'help') { this.context.offset = clamp(this.context.offset + delta,0,Math.max(0,this.helpContent(this.context.topic).length-4)); return; }
@@ -315,7 +318,9 @@
             this.focus = (this.focus + delta % length + length) % length;
         }
         press() {
-            const waking=this.reading;
+            this.observeFinish();
+            const waking=this.reading || this.finish || (this.finishPending && this.page==='main' && !this.editing);
+            this.finish=this.finishPending=false;
             this.reading=false; this.interacted=this.readingSince=this.wall;
             if(waking) return;
             if(this.editing) return this.commitEdit();
@@ -417,6 +422,7 @@
                 this.state.run={phase:'Preheat',kind:'program',temp:steps[0].temp,hours:steps[0].hours,elapsed:0,steps:clone(steps),index:0,source:this.state.selected,wait:null};
             } else this.state.run={phase:'Preheat',kind:'manual',...clone(this.state.manual),elapsed:0,steps:[],index:0,source:null,wait:'up'};
             this.readingSince=this.wall; this.reading=false; this.observedActive=true;
+            this.finish=this.finishPending=false; this.finishPreviousPhase='Preheat';
             this.recovering=false; this.waitDirection();
             if(this.persist()) {
                 this.control(0);
@@ -533,7 +539,15 @@
             }
             this.syncReading();
         }
+        observeFinish() {
+            const phase=this.state.run.phase;
+            if(phase==='Done' && active(this.finishPreviousPhase)) this.finishPending=true;
+            this.finishPreviousPhase=phase;
+            if(phase!=='Done' || !Number.isFinite(this.actual) || this.actual>=85 || this.tuner.running()) this.finishPending=false;
+        }
         syncReading() {
+            this.observeFinish();
+            this.finish=this.finishPending && this.page==='main' && !this.editing;
             const running=active(this.state.run.phase);
             if(!running || !this.observedActive) this.readingSince=this.wall;
             this.observedActive=running;
@@ -586,7 +600,9 @@
             let cursor=null, selected=null;
             const items=this.items(); this.focus=Math.max(0,Math.min(this.focus,items.length-1));
             const s=this.state;
-            if(this.reading) {
+            if(this.finish) {
+                largeTemperature.drawFinish(rows);
+            } else if(this.reading) {
                 const r=s.run, config=this.settings(), time=this.timeText(config);
                 largeTemperature.draw(this.actual,rows);
                 put(2,0,this.isCombined()?`${pname(s.selected)} ${letters[r.steps[r.index].id]}${pad(r.index+1)}/${pad(r.steps.length)} ${pad(config.temp)}C ${pad(config.hours)}h`:`MAN Obj${pad(config.temp)}C ${pad(config.hours)}h`,19);
@@ -628,7 +644,7 @@
                 if(this.editing) cursor={row:this.focus+1,col:14,blink:true};
             } else if(this.page==='config') {
                 put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'PID-Autotune'); put(3,1,'Tiempo');
-                put(1,14,'v1.9.3'); put(2,15,'Ayuda'); put(3,14,'Volver');
+                put(1,14,'v1.9.4'); put(2,15,'Ayuda'); put(3,14,'Volver');
                 selected=[[0,0],[1,0],[2,0],[3,0],[2,14],[3,13]][this.focus];
             } else if(this.page==='controlInfo') {
                 const calibration=this.tuner.state==='Ready'?this.tuner.result:s.control, preview={...calibration,mode:this.controlDraft};
@@ -669,7 +685,7 @@
             }
             if(selected) rows[selected[0]][selected[1]]='>';
             const timeout=this.timeout();
-            return { rows:rows.map(row=>row.join('')),inverse,cursor,reading:this.reading,timeout,remaining:timeout?Math.max(0,timeout-(this.wall-this.interacted)):0,...this.help() };
+            return { rows:rows.map(row=>row.join('')),inverse,cursor,reading:this.reading,finish:this.finish,timeout,remaining:timeout?Math.max(0,timeout-(this.wall-this.interacted)):0,...this.help() };
         }
         help() {
             if(this.reading) return {title:'Temperatura a distancia',description:'Tras 30 segundos sin actividad, la temperatura real ocupa dos filas. El primer giro o pulsación vuelve a la principal sin ejecutar una acción. CAL: calentando; SUBE/BAJA: espera de programa; MANT: mantenimiento.'};
