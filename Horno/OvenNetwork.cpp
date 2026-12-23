@@ -78,6 +78,7 @@ constexpr char telegramHelp[] =
     "Atajos: /sub A 80 2; /programa P01 A-B-A-C; /nombre P01 FRUTAS; /usar P01; "
     "/manual; /borrar P01. Nombres ASCII de hasta 8 caracteres.\n"
     "/cancelar: descarta el borrador.\n"
+    "Los avisos y /estado muestran el diagnostico de fallas. ERROR SISTEMA se reconoce en el LCD.\n\n"
     "Ayuda, /ayuda o /help: muestra este texto sin cerrar el borrador.";
 static_assert(sizeof(telegramHelp) < 4096, "Ayuda dentro del limite de Telegram");
 // Construir texto de estado a partir de una copia recibida de control.
@@ -97,6 +98,11 @@ String report(const Snapshot& s)
              t, s.temp, s.hours, m / 60, m % 60, remaining / 60, remaining % 60,
              s.relay ? "ON" : "OFF", s.fan ? "ON" : "OFF", s.rtcOK ? "OK" : "ERROR");
     String result(b);
+    if (s.diagnostic[0])
+    {
+        result += "\nDiagnostico: ";
+        result += s.diagnostic;
+    }
     snprintf(b, sizeof(b), "\nControl: %s; potencia solicitada %.0f%%; calibracion: %s",
              controlName(s.control.mode), s.power, s.control.calibrated() ? "SI" : "NO");
     result += b;

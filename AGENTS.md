@@ -356,3 +356,12 @@ Carga USB 1.9.2 ejecutada el 2026-12-05 por esa orden: hashes verificados, CALEN
 Desde 1.9.3, PID-Autotune no muestra prefijo Modo ni asterisco: PI/PID Sin Calibrar sin parametros disponibles; Sin Guardar con parametros disponibles y modo/resultado pendiente; Calibrado solo confirmado. Histeresis pendiente se abrevia HIST. Sin Guardar para entrar en 19 columnas. Selector Histeresis/PI/PID. README publico describe uso actual; historial en releases/PRUEBAS, compilacion y compatibilidad en docs/REFERENCIA_TECNICA.md. La orden posterior "subilo/release y al esp32" autorizo y completo la carga USB 1.9.3: CALENTANDO 28 C/10 h, contador 0 ms antes/despues, sensor/RTC/NVS/WDT y WiFi OK. Sin PARAR/INICIO/autotune, cambios de ajustes ni borrado de NVS. Futuras cargas requieren otra orden.
 
 Entrega 1.9.4: FIN grande al completar manual/ultimo paso, solo visual. Por orden "cargalo en el esp32" se cargo por USB el 2026-12-06. Antes/despues FINALIZADO, T23 C/10 h, contador 36000000 ms y restante0; sensor/RTC/NVS/WDT/WiFi OK. SSR OFF. Done restaurado abrio cooldown y luego ventilador OFF/cooldown0 por telemetria, sin enviar PARAR ni modificar ajustes. No genera un FIN nuevo por reinicio. Futuras cargas requieren otra orden.
+
+
+Desde 1.9.5, ERROR SISTEMA admite RESET local con watchdog, tarea de entradas,
+NVS, sensor fresco/estable por debajo de 83 C y reserva de control frente a OTA.
+Guardar/releer Idle antes de liberar el bloqueo. Mantener salidas OFF y exigir
+nuevo INICIO. ERROR MEMORIA permanece bloqueado. Los avisos de falla y /estado
+incluyen diagnóstico disponible, sin credenciales y sin persistir nueva metadata.
+El horno real se integró según el usuario. La instalación de 1.9.5 la hace el
+usuario por OTA. Las vistas previas y enlaces al usuario deben usar la red local.

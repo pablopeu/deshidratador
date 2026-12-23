@@ -701,9 +701,19 @@ void Display::press(const Snapshot& s, const ProgramLibrary* library)
     }
     else
     {
-        if (focus == 1)
-            emit(page == StopConfirm ? Action::Stop : Action::Acknowledge);
-        navigate(Main, 2);
+        if (focus == 1 && page == FaultConfirm &&
+            (s.phase == Phase::SystemFault || s.phase == Phase::StorageFault))
+        {
+            queueLocal(Action::Acknowledge, 0, Main, 2);
+            errorBack = Main;
+            errorFocus = 2;
+        }
+        else
+        {
+            if (focus == 1)
+                emit(page == StopConfirm ? Action::Stop : Action::Acknowledge);
+            navigate(Main, 2);
+        }
     }
 }
 
@@ -1299,6 +1309,7 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
         put(rows[1], 0, 20,
             page == SlotDelete || page == ProgramDelete ? "Se vacia la posicion"
             : page == StopConfirm                       ? "Se cancela el ciclo"
+            : s.phase == Phase::SystemFault             ? "Queda PARADO si OK"
             : s.sensorOK                                ? "Sensor OK. Sin calor"
                                                         : "Sensor sin lectura");
         put(rows[2], 0, 20, "[No]          [Si]");

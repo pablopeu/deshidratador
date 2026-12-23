@@ -545,4 +545,24 @@ int main()
     assert(control.read(action, value) && action == Action::Stop);
     puts("PASS SSR LCD draft mode/temperature, 75 C bound, explicit tune confirmation, progress and protected Stop");
 
+    // El RESET de sistema presenta el motivo que devuelve el controlador.
+    Display system;
+    system.begin();
+    Snapshot blocked = s;
+    blocked.phase = Phase::SystemFault;
+    blocked.tune = TuneState::None;
+    system.rotate(2, blocked);
+    system.press(blocked);
+    system.press(blocked);  // No inicial.
+    assert(!system.read(action, value));
+    system.press(blocked);
+    system.rotate(1, blocked);
+    system.press(blocked);
+    assert(system.read(action, value) && action == Action::Acknowledge);
+    system.result(false, RejectReason::Watchdog);
+    draw(system, blocked);
+    assert(!memcmp(LiquidCrystal_I2C::cells[1], "Watchdog no listo", 17));
+    puts("PASS system RESET confirmation and visible health rejection");
+
+
 }

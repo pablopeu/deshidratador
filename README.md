@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión de desarrollo 1.9.4](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.4).
+Esta guía corresponde a la [versión de desarrollo 1.9.5](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.5).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -680,8 +680,7 @@ Las dos vías de reanudación y el RESET remoto verifican sensor estable, NVS/wa
 y reserva OTA, y guardan/releen el resultado antes de permitir calor. Se conserva
 el bloqueo OFF→ON de 10 s: retomar el contador no significa encendido inmediato.
 **85 °C enclava sobretemperatura inmediata**, incluso durante la observación.
-Sobretemperatura sigue requiriendo RESET local; memoria/sistema no se reconocen
-con estas órdenes. Una falla guardada no vuelve a abrir la ventana automática al
+Sobretemperatura y ERROR SISTEMA requieren RESET local. ERROR MEMORIA requiere resolver la causa. Una falla guardada no vuelve a abrir la ventana automática al
 reiniciar el ESP32: necesita orden explícita.
 
 La ayuda del bot está en **Ayuda**, `/ayuda` o `/help`, incluso durante un borrador.
@@ -808,15 +807,18 @@ no significa que se haya reconocido la falla.
 | `RESET SENSOR`, con lectura normal | El sensor volvió a responder. Durante los primeros 5 s puede retomar automáticamente; después, /reanudar retoma el ciclo guardado. /reset_sensor reconoce y deja parado. |
 | `EXCESO TEMP` | Se alcanzó el límite de protección de 85 °C. Esperar a que la lectura sea válida y menor de 83 °C antes de reconocer. |
 | Error de memoria | Resolver el problema de guardado antes de intentar iniciar. No borrar la memoria para ocultar el error. |
-| Error de sistema tras un reinicio anormal | Revisar la causa del reinicio; un ciclo activo no se retoma automáticamente tras watchdog, panic o una causa desconocida. |
+| `ERROR SISTEMA` | Consultá el diagnóstico en Telegram. Elegí **RESET > Sí** en el LCD. Si las comprobaciones pasan, queda **PARADO** con los ajustes guardados. |
 
 ![Sensor recuperado con RESET pendiente](docs/imagenes/reset-sensor.svg)
 
 Cuando corresponde reconocer la falla y el sensor está fresco y por debajo de
 83 °C, elegí **RESET** en la principal y confirmá **Sí**. El equipo queda parado;
 **no arranca por reconocer el error**. Hace falta un INICIO explícito.
-Si el RESET se rechaza o persiste un error de memoria/sistema, necesitás revisar
-el diagnóstico técnico. Las excepciones remotas son `/reanudar` y `/reset_sensor` para SensorFault
+Para ERROR SISTEMA, el RESET comprueba watchdog, encoder, memoria, sensor
+estable por debajo de 83 °C y disponibilidad del control frente a OTA. Si se rechaza,
+el LCD indica el motivo. Con Telegram configurado, las fallas detectadas generan
+un aviso y su diagnóstico aparece en `/estado`. Un bloqueo guardado por una versión
+anterior puede carecer de causa original. Las excepciones remotas son `/reanudar` y `/reset_sensor` para SensorFault
 recuperado estable; la sobretemperatura sigue siendo exclusivamente local.
 
 ## Diagrama de funcionamiento completo

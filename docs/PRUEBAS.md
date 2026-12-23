@@ -1390,3 +1390,17 @@ Por orden explícita «cargalo en el esp32»:
 Carga y arranque reales comprobados; no se forzó una finalización ni se verificó
 FIN físicamente en esta carga. El ciclo restaurado ya estaba finalizado y no debe
 crear un aviso FIN nuevo. Quedan los ensayos térmicos para la integración del horno.
+
+
+## 2026-12-23 — 1.9.5: recuperación local y diagnóstico por Telegram
+
+- Pruebas nativas aprobadas con 147 bloques PASS. Se verifican confirmación y
+  rechazo visible, exclusión OTA, comprobaciones de salud, guardado antes de
+  liberar la fase y salidas OFF. Una escritura fallida deja ERROR MEMORIA.
+- Las 39 pruebas JavaScript y Chromium sobre la exportación pasaron.
+- Build ESP32 aprobado. Aplicación 1318288 de 1966080 bytes y RAM global 61328 bytes.
+- Telegram recibe los diagnósticos por la cola de avisos y los muestra en /estado.
+  Una falla restaurada sin diagnóstico previo indica que su causa no fue registrada.
+  No se cambia el formato de NVS. La autorización de comandos remotos sigue vigente.
+- Compilación y simulación en PC. El usuario hará la actualización OTA en el
+  horno integrado. Entrega real de Telegram y recuperación física pendientes.

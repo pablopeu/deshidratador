@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v1.9.4
+// Horno de deshidratacion ESP32 - v1.9.5
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -18,6 +18,7 @@
 #include "RtcClock.h"
 #include "Oven.h"
 #include "Outputs.h"
+#include "FaultDiagnostics.h"
 #include "ControlStorage.h"
 #include "ControlActions.h"
 #include "Display.h"
@@ -37,7 +38,9 @@ OneWire ow(cfg::ONE_WIRE);
 DallasTemperature ds(&ow);
 // Indicadores de salud; distinguir RTC ausente, hora invalida, NVS y watchdog.
 bool rtcPresent = false, rtcOK = false, storageOK = false, watchdogOK = false, conversion = false;
-bool rtcManual = false;
+bool rtcManual = false, inputOK = false;
+FaultCause faultCause = FaultCause::None;
+int bootReason = 0;
 TimeView timeView = TimeView::Elapsed;
 // Marcas de tiempo monotono en ms, excepto lastStamp/outageApprox (segundos RTC).
 uint32_t conversionStart = 0, lastRequest = 0, lastSave = 0, lastRTC = 0, lastStamp = 0,
@@ -118,6 +121,9 @@ Snapshot snapshot()
     state.sensorObserving = oven.sensorObserving(now);
     state.sensorRecovered = oven.sensorRestartReady(now);
     state.sensorRestartReady = state.sensorRecovered && active(oven.suspendedPhase);
+    if (fault(oven.phase))
+        describeFault(state.diagnostic, sizeof(state.diagnostic), oven.phase, faultCause,
+                      bootReason, oven.fresh(now), oven.sensorOK, oven.actual);
     state.fan = physical.fan;
     state.cooling = oven.ventilation.cooling();
     state.control = oven.control;
@@ -195,6 +201,7 @@ bool persist(uint32_t now)
     {
         Serial.println("[NVS] ERROR: escritura o lectura de verificacion fallida");
         storageOK = false;
+        faultCause = FaultCause::RunWrite;
         oven.fail(Phase::StorageFault, now);
         applyOutputs();
         return false;
@@ -213,7 +220,11 @@ bool persist(uint32_t now)
 void reconcile(uint32_t now)
 {  // OFF immediately; ON only after durable transition.
     if (oven.tune.running() && (!storageOK || !watchdogOK || networkOTAUpdating()))
+    {
+        if (storageOK)
+            faultCause = watchdogOK ? FaultCause::TuneInterlock : FaultCause::Watchdog;
         oven.fail(!storageOK ? Phase::StorageFault : Phase::SystemFault, now);
+    }
     if (!oven.relay)
         applyOutputs();
     if (oven.dirty || (active(oven.phase) && now - lastSave >= cfg::SAVE_MS))
@@ -267,8 +278,11 @@ void reconcile(uint32_t now)
         announced = oven.phase;
         announcedStep = oven.program.index;
         announcedSerial = oven.program.serial;
-        char b[100];
-        if (oven.program.combined())
+        char b[sizeof(Notice::text)];
+        if (fault(announced))
+            describeFault(b, sizeof(b), announced, faultCause, bootReason,
+                          oven.fresh(now), oven.sensorOK, oven.actual);
+        else if (oven.program.combined())
             snprintf(b, sizeof(b), "P%02ld paso %lu/%lu %c: %s", (long)oven.program.selected + 1,
                      (unsigned long)oven.program.index + 1, (unsigned long)oven.program.count,
                      'A' + (int)oven.program.steps[oven.program.index].slot,
@@ -332,6 +346,7 @@ bool modifyLibrary(const LocalCommand& c, uint32_t now)
         oven.fail(Phase::StorageFault, now);
         applyOutputs();
         commandReject = RejectReason::Storage;
+        faultCause = FaultCause::LibraryWrite;
         Serial.println("[NVS] ERROR al guardar biblioteca");
         return false;
     }
@@ -406,7 +421,10 @@ bool execute(Action a, int v, const LocalCommand* local = nullptr)
                             : result == ControlResult::StorageFailed ? RejectReason::Storage
                                                                       : RejectReason::Active;
             if (result == ControlResult::StorageFailed)
+            {
                 storageOK = false;
+                faultCause = FaultCause::ControlWrite;
+            }
             if (ok)
                 Serial.printf("[CONTROL] Guardado %s Ku=%lu/1000 Pu=%lu ms T=%lu C\n",
                               controlName(oven.control.mode), (unsigned long)oven.control.kuMilli,
@@ -414,7 +432,44 @@ bool execute(Action a, int v, const LocalCommand* local = nullptr)
             break;
         }
         case Action::Acknowledge:
-            ok = oven.acknowledge(now);
+            if (!local)
+                break;
+            if (oven.phase == Phase::SystemFault)
+            {
+                const auto result = acknowledgeSystem(
+                    oven, now, storageOK, watchdogOK, inputOK, physical.heater, physical.fan,
+                    []() { return networkReserveStart(); },
+                    [now](const Oven& candidate)
+                    {
+                        if (!writeRun(storage, runRecord(candidate, lastStamp)))
+                        {
+                            storageOK = false;
+                            faultCause = FaultCause::RunWrite;
+                            return false;
+                        }
+                        lastSave = now;
+                        return true;
+                    });
+                ok = result == SystemReset::Cleared;
+                if (ok)
+                    faultCause = FaultCause::None;
+                else if (result == SystemReset::Watchdog)
+                    commandReject = RejectReason::Watchdog;
+                else if (result == SystemReset::Encoder)
+                    commandReject = RejectReason::Encoder;
+                else if (result == SystemReset::Sensor)
+                    commandReject = RejectReason::SensorNotReady;
+                else if (result == SystemReset::Storage)
+                    commandReject = RejectReason::Storage;
+            }
+            else if (oven.phase == Phase::StorageFault)
+                commandReject = RejectReason::Storage;
+            else
+            {
+                ok = oven.acknowledge(now);
+                if (!ok)
+                    commandReject = RejectReason::SensorNotReady;
+            }
             if (cfg::SERIAL_VERBOSE)
                 Serial.printf("[RESET] aceptado=%d sensorFresco=%d temp=%.2f C\n", ok,
                               oven.fresh(now), oven.actual);
@@ -549,13 +604,18 @@ void setup()
     // Leer registro persistido. Un registro ausente usa defaults; uno corrupto provoca falla, no
     // inicio automatico.
     storageOK = storage.begin("horno", false);
+    if (!storageOK)
+        faultCause = FaultCause::StorageOpen;
     if (storageOK)
     {
         StoredControl savedControl;
         if (loadControl(storage, savedControl))
             oven.control = savedControl.settings;
         else
+        {
             storageOK = false;
+            faultCause = FaultCause::ControlRead;
+        }
     }
     bool resumed = false;
     Phase persistedPhase = Phase::Idle;
@@ -597,6 +657,7 @@ void setup()
         else
         {
             storageOK = false;
+            faultCause = runOK ? FaultCause::LibraryRead : FaultCause::RunRead;
             Serial.println("[NVS] ERROR: registro prioritario corrupto o migracion sin verificar");
             oven.fail(Phase::StorageFault, now);
         }
@@ -632,9 +693,14 @@ void setup()
         default:
             break;
     }
-    Serial.printf("[BOOT] Motivo reset=%d\n", (int)reason);
-    if (recoveryBlocked(persistedPhase, cycleReset, watchdogOK))
+    bootReason = (int)reason;
+    Serial.printf("[BOOT] Motivo reset=%d\n", bootReason);
+    if (storageOK && recoveryBlocked(persistedPhase, cycleReset, watchdogOK))
     {
+        faultCause = !watchdogOK ? FaultCause::Watchdog
+                     : cycleReset == CycleReset::Watchdog ? FaultCause::WatchdogReset
+                     : cycleReset == CycleReset::Panic ? FaultCause::PanicReset
+                                                       : FaultCause::UnexpectedReset;
         oven.fail(Phase::SystemFault, now);
         resumed = false;
     }
@@ -663,10 +729,15 @@ void setup()
     display.begin();
     // La tarea de entrada tiene prioridad superior al loop, y no toca LCD, NVS ni red.
     // El loop conserva la propiedad exclusiva de Oven y Display.
-    if (!inputBegin())
+    inputOK = inputBegin();
+    if (!inputOK)
     {
         Serial.println("[UI] ERROR: no se pudo iniciar la tarea de entradas");
-        oven.fail(Phase::SystemFault, millis());
+        if (storageOK)
+        {
+            faultCause = FaultCause::Encoder;
+            oven.fail(Phase::SystemFault, millis());
+        }
     }
     networkBegin();
     announced = oven.phase;
@@ -685,7 +756,7 @@ void setup()
         networkNotice(b);
     }
     else if (fault(oven.phase))
-        networkNotice(phaseName(oven.phase));
+        networkNotice(snapshot().diagnostic);
     lastSave = millis();
     oven.lastTick = millis();
     reconcile(millis());
@@ -694,8 +765,16 @@ void setup()
 // Orden de cada iteracion: watchdog, sensor, control, encoder, acciones remotas, RTC y LCD.
 void loop()
 {
-    if (watchdogOK)
-        esp_task_wdt_reset();
+    if (watchdogOK && esp_task_wdt_reset() != ESP_OK)
+    {
+        watchdogOK = false;
+        if (storageOK)
+        {
+            faultCause = FaultCause::Watchdog;
+            oven.fail(Phase::SystemFault, millis());
+        }
+        applyOutputs();
+    }
     uint32_t now = millis();
     sensorService(now);
     now = millis();

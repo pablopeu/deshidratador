@@ -67,7 +67,9 @@ enum class RejectReason : uint8_t
     SensorNotReady,
     NoSuspendedCycle,
     Tuning,
-    NoCalibration
+    NoCalibration,
+    Watchdog,
+    Encoder
 };
 inline const char* rejectText(RejectReason reason)
 {
@@ -101,6 +103,10 @@ inline const char* rejectText(RejectReason reason)
             return "Sintonizando SSR";
         case RejectReason::NoCalibration:
             return "Falta calibracion";
+        case RejectReason::Watchdog:
+            return "Watchdog no listo";
+        case RejectReason::Encoder:
+            return "Encoder no listo";
         default:
             return "No disponible";
     }
@@ -139,6 +145,7 @@ struct Snapshot
     uint32_t tuneTarget = 60, tuneElapsed = 0;
     unsigned tuneCycles = 0;
     float power = 0;
+    char diagnostic[160]{};
 };
 // Respuesta de la tarea de control al bot, con estado actualizado.
 struct Reply
@@ -151,7 +158,7 @@ struct Reply
 };
 struct Notice
 {
-    char text[100];
+    char text[160];
 };
 void networkBegin();
 bool networkRead(Command& c);
