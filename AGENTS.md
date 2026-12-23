@@ -377,3 +377,5 @@ La eficacia contra los caracteres aleatorios queda pendiente en el horno real.
 Desde 1.9.8, /pantalla autorizado y fresco solicita la recuperacion del LCD en el loop propietario. La respuesta confirma la solicitud y la cola de avisos informa exito de I2C o fallo. Se admite en ciclo, falla y autotune, incluso si NVS fallo. Durante OTA se rechaza. Sin reiniciar ESP32, RTC, fase ni ensayo. El usuario reporto ERROR SENSOR durante autotune y pidio evaluar los limites; se conservan.
 
 Desde 1.9.9, Telegram informa causa y medicion de SIN ESTABILIDAD. /estado muestra los cuatro periodos y amplitudes evaluados. Datos solo RAM; limites de autotune intactos.
+
+Desde 1.9.10 tambien resincronizar el LCD 300 ms despues de detener/finalizar un ciclo o ensayo y al apagar el ventilador (incluido fin de cooldown). Agrupar eventos cercanos. Observar las salidas ordenadas junto a driveOutputs, sin tratar pulsos SSR como parada.

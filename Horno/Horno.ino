@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v1.9.9
+// Horno de deshidratacion ESP32 - v1.9.10
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -104,6 +104,8 @@ void applyOutputs()
                      digitalWrite(cfg::FAN_RELAY, on != cfg::FAN_ACTIVE_LOW ? HIGH : LOW);
                      Serial.printf("[VENTILADOR] %s\n", on ? "ON" : "OFF");
                  });
+    lcdRecovery.observe(millis(), active(oven.phase) || oven.tune.running(),
+                        physical.fan, physical.heater);
 }
 
 // Copia del estado para LCD y cola de respuestas. No se comparte Oven entre nucleos.
@@ -838,10 +840,7 @@ void loop()
 
     // Actualizar perifericos despues de resolver el control y las ordenes.
     rtcService(millis());
-    const uint32_t displayNow = millis();
-    lcdRecovery.observe(displayNow, active(oven.phase) || oven.tune.running(),
-                        physical.fan, physical.heater);
-    if (lcdRecovery.due(displayNow))
+    if (lcdRecovery.due(millis()))
         display.requestRecovery();
     const auto lcdStatus = display.serviceRecovery();
     if (lcdStatus != Display::Recovery::InProgress)

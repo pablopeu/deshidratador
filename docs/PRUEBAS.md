@@ -1471,3 +1471,16 @@ del ensayo se conservan.
 - Chromium verificó la exportación. Build ESP32 aprobado con aplicación de
   1.320.688 bytes y RAM global de 61.368 bytes. Dos slots OTA verificados.
 - Queda probar la entrega del aviso por el bot real tras actualizar el horno.
+
+## 2026-12-23 — 1.9.10: recuperar el LCD al detener y apagar el ventilador
+
+Se programa la resincronización 300 ms después de una parada o fin de ciclo
+o autotune y después de la orden OFF al ventilador, incluso al final del
+enfriamiento. Las conmutaciones próximas agrupan la recuperación. Los pulsos
+normales del SSR quedan fuera del disparo.
+
+- Pasaron 151 bloques nativos, 39 pruebas JavaScript y Chromium. Se probaron
+  parada simultánea, apagado posterior del ventilador y ausencia de repetición.
+- Build ESP32 aprobado. Aplicación 1.320.752 de 1.966.080 bytes y RAM global
+  de 61.376 bytes. Dos slots OTA verificados.
+- Pendiente probar el comportamiento y los avisos Telegram en el horno real.
