@@ -18,11 +18,13 @@ test('CFG PID-Autotune mantiene borradores, confirma autotune y el timeout no in
     choose(m,'Objetivo tune:'); m.rotate(100); m.press();
     assert.equal(m.tuneTarget,75);
     choose(m,'Iniciar autotune'); choose(m,'[No]'); assert.equal(m.tuner.running(),false);
-    choose(m,'Iniciar autotune'); m.tick(5); assert.equal(m.page,'main'); assert.equal(m.tuner.running(),false);
+    choose(m,'Iniciar autotune'); m.tick(14); assert.equal(m.page,'confirm');
+    m.tick(1); assert.equal(m.page,'main'); assert.equal(m.tuner.running(),false);
     choose(m,'config'); choose(m,'PID-Autotune'); choose(m,'Iniciar autotune'); choose(m,'[Si]');
     assert.equal(m.tuner.running(),true); assert.equal(m.state.run.phase,'Idle'); assert.equal(m.state.run.elapsed,0);
     m.tick(10); assert.equal(m.fan,true); assert.equal(m.relay,true);
-    choose(m,'config'); m.tick(5);
+    choose(m,'config'); choose(m,'PID-Autotune'); choose(m,'Ver parametros');
+    m.tick(14); assert.equal(m.page,'controlInfo'); m.tick(1);
     assert.equal(m.page,'main'); assert.equal(m.tuner.running(),true);
     assert.match(m.view().rows[3],/SINTONIZANDO/);
     choose(m,'start'); choose(m,'[Si]');

@@ -96,6 +96,7 @@ constexpr const char* CONFIG_HELP[] =
     "PARAR cancela todo.",
     "Si falla el sensor,",
     "aborta sin guardar.",
+    "PID: 15s sin uso.",
     "Timeout del menu no",
     "cancela el ensayo."
 };

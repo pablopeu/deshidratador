@@ -79,8 +79,8 @@ El mockup también permite comprobar la falla a 85 °C y su RESET local bajo 83 
 El guardado usa localStorage en este navegador y este origen (IP/puerto), con
 la clave `horno.ui.programas.v1`. Otro navegador o una URL distinta tienen su
 propia memoria. Las pantallas de WiFi y reloj son simuladas; CFG abre el menú
-de configuración con la nueva fila Ayuda/Volver. La versión visible 1.9.6 corresponde a la rama de desarrollo `feature/control-ssr`;
-main conserva firmware 1.7.8; por orden del usuario se publica el sitio 1.9.6
+de configuración con la nueva fila Ayuda/Volver. La versión visible 1.9.7 corresponde a la rama de desarrollo `feature/control-ssr`;
+main conserva firmware 1.7.8; por orden del usuario se publica el sitio 1.9.7
 como versión en desarrollo sin fusionar firmware.
 
 La UI está escrita en JavaScript para explorar el diseño sin compilar. No ejecuta
@@ -250,7 +250,7 @@ esta sincronizada. Las pruebas fisicas quedan pendientes.
 Abrir **flujo.html** en el mismo servidor del mockup (por ejemplo,
 http://192.168.68.117:8136/flujo.html). El enlace tambien esta en la portada.
 
-Documenta 1.9.6 en once diagramas, incluidos ventilador/cooldown y PI/PID/autotune: vista general, arranque
+Documenta 1.9.7 en once diagramas, incluidos ventilador/cooldown y PI/PID/autotune: vista general, arranque
 y memoria, ciclo/regulacion, recuperacion automatica del sensor, intervencion
 por Telegram/RESET, configuracion/LCD, programas/biblioteca, red/OTA y fallas.
 Cada nodo tiene condiciones, salidas y archivos fuente; los nodos con enlace
@@ -316,7 +316,7 @@ en la cuarta; versión en la
 segunda, Ayuda en la tercera y Volver en la cuarta se alinean a la derecha,
 sin corchetes. PID-Autotune permite elegir un modo
 como borrador, ajustar objetivo 30–75 °C, confirmar autotune, revisar parámetros
-y Guardar control sin iniciar. El timeout de 5 s descarta borradores y no cancela
+y Guardar control sin iniciar. En PID-Autotune, el timeout de 15 s descarta borradores y no cancela
 un ensayo iniciado. PARAR confirmado o Cancelar / parar termina el ensayo.
 
 ssr-control.js modela PI/PID y autotune en JavaScript para probar navegación y

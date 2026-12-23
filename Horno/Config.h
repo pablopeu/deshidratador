@@ -69,6 +69,7 @@ constexpr uint32_t PORTAL_MS = 300000;
 
 constexpr uint32_t EDIT_TIMEOUT_MS = 30000;
 constexpr uint32_t MENU_TIMEOUT_MS = 5000;
+constexpr uint32_t CONTROL_MENU_TIMEOUT_MS = 15000;
 constexpr uint32_t PROGRAM_MENU_TIMEOUT_MS = 20000;
 // Vista de lectura durante ciclo activo, sin actividad local del encoder.
 constexpr uint32_t READING_VIEW_MS = 30000;

@@ -1425,3 +1425,20 @@ en marcha. Temporización, salidas y persistencia siguen a cargo del control.
   de PC comprueba la recuperación lógica, sin reproducir la perturbación física.
 - Build ESP32 aprobado. Aplicación 1.318.992 de 1.966.080 bytes y RAM global
   de 61.344 bytes. Dos slots OTA verificados.
+
+## 2026-12-23 — 1.9.7: 15 segundos para PID-Autotune
+
+El usuario confirmó en el horno integrado que los caracteres se alteraron al
+arrancar y el LCD volvió rápidamente a mostrar texto legible por sí solo con
+la 1.9.6. Observación informada por el usuario, sin instrumentación eléctrica.
+
+PID-Autotune y sus subpantallas tienen 15 s de inactividad, incluso la
+confirmación y el rechazo de una operación. CFG conserva 5 s. El vencimiento
+no inicia ni cancela un ensayo. El borrador se descarta sin guardar.
+
+- Pasaron 150 bloques de pruebas nativas y 39 de JavaScript. Se comprobó que
+  la confirmación permanece abierta y vence a los 15 s sin emitir una acción.
+  Los ensayos iniciados siguen activos al vencer la vista de parámetros.
+- Chromium verificó la exportación y la confirmación de autotune.
+- Build ESP32 aprobado. Aplicación 1.319.040 de 1.966.080 bytes y RAM global
+  de 61.344 bytes. La prueba física de esta versión queda pendiente.

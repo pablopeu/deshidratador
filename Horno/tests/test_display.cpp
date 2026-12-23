@@ -596,4 +596,26 @@ int main()
     Wire.error = 0;
     puts("PASS LCD resync uses bounded bus steps, redraws without a control action and stops on NACK");
 
+    Display tuneTimeout;
+    tuneTimeout.begin();
+    Snapshot tuneSetup = running;
+    tuneSetup.phase = Phase::Idle;
+    tuneSetup.tune = TuneState::None;
+    tuneTimeout.rotate(3, tuneSetup);
+    tuneTimeout.press(tuneSetup);
+    tuneTimeout.rotate(2, tuneSetup);
+    tuneTimeout.press(tuneSetup);
+    tuneTimeout.rotate(2, tuneSetup);
+    tuneTimeout.press(tuneSetup);
+    const uint32_t confirmationOpened = fakeMillis;
+    draw(tuneTimeout, tuneSetup);
+    fakeMillis = confirmationOpened + cfg::CONTROL_MENU_TIMEOUT_MS - 200;
+    tuneTimeout.render(tuneSetup);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "AUTOTUNE A ", 11));
+    fakeMillis = confirmationOpened + cfg::CONTROL_MENU_TIMEOUT_MS;
+    tuneTimeout.render(tuneSetup);
+    assert(LiquidCrystal_I2C::cells[2][8] == '>');
+    assert(!tuneTimeout.read(action, value));
+    puts("PASS autotune confirmation has 15 seconds and expires to CFG without starting");
+
 }

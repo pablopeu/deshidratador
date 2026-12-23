@@ -113,6 +113,7 @@
             "PARAR cancela todo.",
             "Si falla el sensor,",
             "aborta sin guardar.",
+            "PID: 15s sin uso.",
             "Timeout del menu no",
             "cancela el ensayo."
         ]
@@ -556,6 +557,7 @@
         }
         timeout() {
             if(this.page==='main') return this.editing?30:0;
+            if(this.page==='ssr' || this.stack.some(entry=>entry.page==='ssr')) return 15;
             const origin=this.stack.find(entry=>entry.page==='main');
             return origin && this.mainItems()[origin.focus]==='mode' ? 20 : 5;
         }
@@ -644,7 +646,7 @@
                 if(this.editing) cursor={row:this.focus+1,col:14,blink:true};
             } else if(this.page==='config') {
                 put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'PID-Autotune'); put(3,1,'Tiempo');
-                put(1,14,'v1.9.6'); put(2,15,'Ayuda'); put(3,14,'Volver');
+                put(1,14,'v1.9.7'); put(2,15,'Ayuda'); put(3,14,'Volver');
                 selected=[[0,0],[1,0],[2,0],[3,0],[2,14],[3,13]][this.focus];
             } else if(this.page==='controlInfo') {
                 const calibration=this.tuner.state==='Ready'?this.tuner.result:s.control, preview={...calibration,mode:this.controlDraft};

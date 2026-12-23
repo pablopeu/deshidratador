@@ -1052,10 +1052,14 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
     const ProgramLibrary& lib = library ? *library : emptyLibrary;
     uint32_t now = millis();
     observeFinish(s);
-    // Las secundarias vuelven a principal: 20 s en PRG, 5 s en CFG.
-    // Descartar borradores, sin guardar ni cerrar el portal AP ya abierto.
-    if (page != Main &&
-        now - interacted >= (origin == 4 ? cfg::PROGRAM_MENU_TIMEOUT_MS : cfg::MENU_TIMEOUT_MS))
+    // Un rechazo conserva el plazo de la pantalla que origino la operacion.
+    const Page timeoutPage = page == Outcome ? errorBack : page;
+    const bool controlMenu = timeoutPage == ControlMenu || timeoutPage == ControlModes ||
+                             timeoutPage == ControlInfo || timeoutPage == TuneConfirm;
+    const uint32_t menuTimeout = controlMenu ? cfg::CONTROL_MENU_TIMEOUT_MS
+                                : origin == 4 ? cfg::PROGRAM_MENU_TIMEOUT_MS
+                                              : cfg::MENU_TIMEOUT_MS;
+    if (page != Main && now - interacted >= menuTimeout)
     {
         programDraft = ProgramDefinition{};
         slotDraft = ProgramSlot{};

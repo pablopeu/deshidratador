@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión de desarrollo 1.9.6](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.6).
+Esta guía corresponde a la [versión de desarrollo 1.9.7](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.7).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -103,7 +103,8 @@ giro o pulsación renueva el tiempo disponible.
 | Pantalla | Sin tocar la perilla durante… | Qué sucede |
 | --- | --- | --- |
 | PRG/Pxx y sus listas, editores, ayudas y ejecución | **20 segundos** | Vuelve a la principal; descarta lo que todavía no guardaste. |
-| CFG y sus pantallas, incluida su ayuda | **5 segundos** | Vuelve a la principal; descarta borradores. |
+| PID-Autotune y sus subpantallas | **15 segundos** | Vuelve a la principal sin aplicar borradores ni cancelar un ensayo iniciado. |
+| CFG, WiFi, Tiempo, Reloj RTC y Ayuda | **5 segundos** | Vuelve a la principal; descarta borradores. |
 | Confirmaciones de parada o RESET | **5 segundos** | Se cancelan sin ejecutar la acción. |
 | Edición de temperatura u horas en la principal | **30 segundos** | Cancela el número que todavía no confirmaste. |
 
@@ -362,7 +363,7 @@ confirmar. El texto indica si hay calibración disponible y si la elección est�
 **Sin calibrar y sin guardar son estados distintos.** Una calibración guardada
 permite cambiar entre PI y PID sin repetir el ensayo; elegir el nuevo modo sigue
 requiriendo Guardar. Un resultado nuevo de autotune también requiere Guardar aunque
-se conserve el mismo modo. Volver o cinco segundos sin interacción descartan la
+se conserve el mismo modo. Volver o 15 segundos sin interacción descartan la
 selección de modo, sin aplicarla; el resultado del ensayo permanece en RAM.
 
 #### Preparar una sintonía real

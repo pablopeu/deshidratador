@@ -50,7 +50,7 @@ carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardwa
   PID-Autotune fila 3 y Tiempo fila 4, todos a la izquierda y sin corchetes;
   version corta a la derecha fila 2, Ayuda fila 3 y Volver fila 4, tambien sin
   corchetes; foco inmediatamente antes del texto. Tiempo conserva cursor subrayado
-  y texto completo en su selector. PID-Autotune tiene timeout 5 s y borradores
+  y texto completo en su selector. PID-Autotune y sus subpantallas tienen timeout de 15 s y borradores
   que solo aplica Guardar; cerrar el menu no cancela autotune.
   Vista de lectura durante Preheat/Running tras 30 s sin actividad local: temperatura
   real con un decimal y c minuscula de segmentos en dos filas, sin circulo ni unidad
@@ -69,7 +69,7 @@ carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardwa
   PRG lista solo programas guardados con nombre y horas; revision con Elegir Pxx,
   total y pasos. Elegir no inicia; Pxx PARADO identifica la seleccion preparada.
   Biblioteca conserva Subprogramas, Programas, Ayuda Programas, Volver; todo PRG tiene
-  timeout de 20 s. CFG y demas secundarias: 5 s. Timeout descarta borradores sin
+  timeout de 20 s. CFG y demas secundarias: 5 s, excepto PID-Autotune y sus subpantallas (15 s). Timeout descarta borradores sin
   acciones y devuelve foco al boton de origen. No cierra AP: 5 min independientes.
   Ayudas: cuatro filas de texto, girar desplaza una linea, pulsar vuelve; nombres
   en mayusculas en LCD (el video invertido es solo del mockup HTML).
