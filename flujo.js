@@ -1,4 +1,4 @@
-/* Mapa documental del firmware 1.9.7. No ejecuta ni simula el controlador. */
+/* Mapa documental del firmware 1.9.8. No ejecuta ni simula el controlador. */
 (() => {
     'use strict';
     const node = (id, col, row, title, type, body, facts = [], extra = {}) =>
@@ -203,7 +203,7 @@
             node('result',1,4,'LISTO: GUARDAR\nresultado en RAM','normal','Ku/Pu aproximados; PI o PID Tyreus-Luyben. No se aplican hasta Guardar. Terminar el ensayo abre cooldown acotado.',['El resultado sintético no es calibración del horno real.','Un resultado no guardado se pierde al reiniciar.'],{source:'Autotune.h · Display.cpp'}),
             node('save',1,5,'GUARDAR CONTROL\nreserva OTA','config','Escribe/relee banco inactivo; después marcador y lectura completa. Solo entonces activa el modo/parámetros en RAM.',['Guardar no inicia. Un fallo de escritura mantiene calor OFF.','Un staging incompleto no sustituye el banco confirmado.','Requiere estar sin ciclo, falla ni autotune activo.'],{source:'ControlStorage.h · ControlActions.h'}),
             node('next',1,6,'Próximo INICIO\nciclo protegido','active','Un INICIO explícito usa el último ajuste confirmado. La copia del programa sigue congelada y cada paso espera objetivo.',['La calibración es global: validar con carga/temperaturas representativas.'],{jump:'ciclo'}),
-            node('remote',0,3,'Telegram\nconsultar / detener','config','No autoriza nuevas acciones de calibración. Durante ensayo solo pasan consultas y detener; ayuda sigue en red sin cambiar borradores.',[],{source:'OvenNetwork.h · OvenNetwork.cpp'})
+            node('remote',0,3,'Telegram\nconsultar / detener','config','No autoriza nuevas acciones de calibración. Durante el ensayo siguen disponibles las consultas, /detener y /pantalla. /pantalla resincroniza solo el LCD.',[],{source:'OvenNetwork.h · OvenNetwork.cpp'})
         ],
         edges:[edge('mode','hyst','Histeresis',{out:'l',into:'t'}),edge('mode','pid','PI/PID',{out:'r',into:'t'}),edge('request','experiment','Sí y protecciones'),edge('experiment','abort','Límite / falla / Stop',{out:'r',into:'l'}),edge('experiment','result','4 períodos válidos'),edge('result','save','GUARDAR local'),edge('save','next','Nuevo inicio explícito')]
     });
@@ -349,7 +349,7 @@
         if(canTry){const link=document.createElement('a');link.className='detail-demo';
             link.href=reading?(document.body.dataset.reading||'lectura.html'):(document.body.dataset.simulator||'./');
             link.textContent=reading?'Probar la temperatura grande ↗':'Abrir el simulador LCD ↗';$('detail-links').append(link);}
-        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 1.9.7.`;
+        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 1.9.8.`;
         if(updateHash) history.replaceState(null,'',`#${current.id}/${n.id}`);
     }
     function applyZoom(value, reset = false) {
@@ -400,7 +400,7 @@
         const css=element('style');
         css.textContent=Array.from(document.styleSheets).flatMap(sheet=>Array.from(sheet.cssRules)).map(rule=>rule.cssText).join('\n');copy.insertBefore(css,copy.firstChild);
         const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml;charset=utf-8'})), link=document.createElement('a');
-        link.href=url;link.download=`horno-1.9.7-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        link.href=url;link.download=`horno-1.9.8-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     });
     let drag;
     viewport.addEventListener('pointerdown',event=>{
