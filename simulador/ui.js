@@ -352,7 +352,7 @@
             if(key === 'mode') this.openPicker();
             if(key === 'start') {
                 if(active(this.state.run.phase) || this.cooling || this.tuner.running()) this.confirm('DETENER EL HORNO?','Se cancela el ciclo',() => this.stop());
-                else if(fault(this.state.run.phase)) this.confirm('RECONOCER ERROR?','Sensor fresco y <83C',() => this.acknowledge());
+                else if(fault(this.state.run.phase)) this.confirm('RECONOCER ERROR?',this.state.run.phase==='SystemFault'?'Queda PARADO si OK':'Sensor fresco y <83C',() => this.acknowledge());
                 else this.start();
             }
         }
@@ -437,8 +437,8 @@
         stop() { this.tuner.abort(); this.regulator.reset(Math.round(this.sim*1000)); if(!fault(this.state.run.phase)) this.state.run.phase='Idle'; this.cooling=false; this.fan=false; this.output(false); if(this.persist()) { this.home('start'); this.note('Ciclo y ventilacion detenidos. Otro INICIO comienza desde el principio.'); } }
         acknowledge() {
             const r=this.state.run;
-            if(!['Overheat','SensorFault'].includes(r.phase) || this.actual>=83) { this.back(); this.note('RESET rechazado: requiere falla térmica y lectura menor a 83 °C.',true); return; }
-            r.phase='Idle'; this.output(false);
+            if(!['Overheat','SensorFault','SystemFault'].includes(r.phase) || !Number.isFinite(this.actual) || this.actual>=83) { this.back(); this.note('RESET rechazado: revisá el diagnóstico y la lectura del sensor.',true); return; }
+            r.phase='Idle'; this.cooling=false; this.fan=false; this.output(false);
             if(this.persist()) { this.home('start'); this.note('Falla reconocida. Queda PARADO; requiere un nuevo INICIO.'); }
         }
         setTemperature(t) { this.actual=t; this.control(0); }
@@ -644,7 +644,7 @@
                 if(this.editing) cursor={row:this.focus+1,col:14,blink:true};
             } else if(this.page==='config') {
                 put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'PID-Autotune'); put(3,1,'Tiempo');
-                put(1,14,'v1.9.4'); put(2,15,'Ayuda'); put(3,14,'Volver');
+                put(1,14,'v1.9.5'); put(2,15,'Ayuda'); put(3,14,'Volver');
                 selected=[[0,0],[1,0],[2,0],[3,0],[2,14],[3,13]][this.focus];
             } else if(this.page==='controlInfo') {
                 const calibration=this.tuner.state==='Ready'?this.tuner.result:s.control, preview={...calibration,mode:this.controlDraft};

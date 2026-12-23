@@ -1,4 +1,4 @@
-/* Mapa documental del firmware 1.9.4. No ejecuta ni simula el controlador. */
+/* Mapa documental del firmware 1.9.5. No ejecuta ni simula el controlador. */
 (() => {
     'use strict';
     const node = (id, col, row, title, type, body, facts = [], extra = {}) =>
@@ -20,7 +20,7 @@
                 node('protection',2,2,'¿Se detectó\nuna protección?','wait','Las protecciones se evalúan durante el funcionamiento. La salida se apaga sin esperar al mínimo de OFF.',['Sensor inválido o vencido: SensorFault.','85 °C o más: Overheat. Memoria y sistema tienen prioridad sobre las fallas térmicas.'],{decision:true,jump:'fallas'}),
                 node('sensor',2,3,'ERROR SENSOR\nSensorFault','wait','Guarda el ciclo interrumpido y mantiene OFF. Puede observar una falla breve, reanudar automáticamente o esperar una orden.',['La lectura sigue monitoreándose durante la falla.','REVISANDO/ESPERE es una presentación de SensorFault; no es otro estado persistido.'],{jump:'sensor-auto'}),
                 node('hot',2,4,'SOBRETEMPERATURA\nOverheat','wait','Con 85 °C o más queda enclavada, incluso si ya había falla de sensor.',['Solo RESET local con sensor fresco y menos de 83 °C.','Reconocer deja PARADO; no retoma el ciclo.'],{jump:'fallas'}),
-                node('blocked',2,5,'ERROR MEMORIA\nERROR SISTEMA','blocked','StorageFault y SystemFault no tienen reconocimiento desde los menús ni Telegram.',['La salida queda apagada. Un reinicio común no reconoce un bloqueo que quedó guardado.','Se necesita diagnosticar y corregir la causa; no hay borrado automático ni rescate de registros corruptos.'],{source:'Oven.h · Horno.ino · RunStorage.h',jump:'fallas'})
+                node('blocked',2,5,'ERROR MEMORIA\nERROR SISTEMA','blocked','StorageFault requiere diagnóstico. SystemFault admite RESET local con las comprobaciones de salud aprobadas.',['La salida queda apagada. Un reinicio común no reconoce un bloqueo que quedó guardado.','Se necesita diagnosticar y corregir la causa; no hay borrado automático ni rescate de registros corruptos.'],{source:'Oven.h · Horno.ino · RunStorage.h',jump:'fallas'})
             ],
             edges:[edge('boot','idle','Sin ciclo activo'),edge('boot','preheat','Preheat guardado',{out:'r',into:'r',via:[[780,80],[780,392]],at:[780,236]}),edge('boot','running','Running guardado',{out:'r',into:'r',via:[[835,80],[835,548]],at:[835,314]}),edge('idle','cfg','CFG / Volver',{out:'l',into:'r',both:true}),edge('idle','prg','PRG',{out:'l',into:'r',via:[[410,236],[410,392]],at:[361,350]}),edge('idle','preheat','INICIO válido'),edge('preheat','running','Alcanza objetivo'),edge('running','done','Último tiempo cumplido'),edge('running','stop','PARAR',{out:'l',into:'r'}),edge('done','preheat','Nuevo INICIO válido',{out:'l',into:'l',via:[[420,704],[420,392]],at:[420,628]}),edge('stop','idle','Queda PARADO',{out:'r',into:'l',via:[[330,548],[330,236]],at:[330,470]}),edge('running','protection','Vigilancia continua',{out:'r',into:'l',via:[[805,548],[805,392]],at:[805,468]}),edge('protection','sensor','Sensor'),edge('protection','hot','≥85 °C',{out:'r',into:'r',via:[[1150,392],[1150,704]],at:[1150,624]}),edge('protection','blocked','NVS / sistema',{out:'l',into:'l',via:[[845,392],[845,860]],at:[845,782]})]
         },
@@ -33,7 +33,7 @@
                 node('valid',1,2,'¿Lectura y\nmigración válidas?','normal','La corrupción existente y la migración sin verificar son bloqueantes. No se borran claves antiguas ni se vuelve a ellas si la prioritaria está corrupta.',[],{decision:true,source:'RunStorage.h · ProgramStorage.h'}),
                 node('memory',0,2,'ERROR MEMORIA\nStorageFault','blocked','Una clave prioritaria vacía, parcial, corrupta o con escritura no verificada mantiene la salida OFF.',['No hay RESET local ni remoto para esta fase.','Diagnosticar y corregir el almacenamiento; no se borra la NVS automáticamente.'],{source:'Horno.ino · RunStorage.h',jump:'fallas'}),
                 node('reset',1,3,'¿Reinicio permitido\ny watchdog listo?','normal','POWERON, brownout, reset externo y reinicio software permiten restaurar un activo. Watchdog, panic y causas desconocidas bloquean un ciclo activo o suspendido.',['La fase previa suspendida también cuenta como activa para esta evaluación.','Watchdog no disponible bloquea incluso si estaba parado.'],{decision:true,source:'CycleStorage.h · Horno.ino'}),
-                node('system',2,3,'ERROR SISTEMA\nSystemFault','blocked','La recuperación queda bloqueada por sistema. Un reinicio no se toma como permiso para saltar esta fase guardada.',['No admite reconocimiento desde LCD ni Telegram.','Requiere diagnóstico de causa, corrección y un procedimiento de recuperación.'],{source:'CycleStorage.h · Oven.h',jump:'fallas'}),
+                node('system',2,3,'ERROR SISTEMA\nSystemFault','blocked','La recuperación queda bloqueada por sistema. Un reinicio no se toma como permiso para saltar esta fase guardada.',['RESET local lleva a PARADO si pasan las comprobaciones de salud.','Requiere diagnóstico de causa, corrección y un procedimiento de recuperación.'],{source:'CycleStorage.h · Oven.h',jump:'fallas'}),
                 node('phase',1,4,'¿Qué fase\nquedó guardada?','normal','Restaura ajustes, selección, copia congelada, índice, fase y contador.',['Sin registros: manual 60 °C / 8 h, parado.','Un activo del record histórico más antiguo importa ajustes y queda parado, contador cero; record-debug y formatos actuales preservan activos.'],{decision:true,source:'RunStorage.h · CycleStorage.h'}),
                 node('savedfault',0,4,'Falla guardada','wait','SensorFault conserva su origen para reanudar, pero no vuelve a abrir la ventana automática. Overheat sigue exigiendo RESET local.',['StorageFault y SystemFault siguen bloqueados.','Una falla de firmware ≤1.7.5 puede carecer de fase suspendida; no se adivina.'],{jump:'fallas',source:'RunStorage.h · Oven.h'}),
                 node('active',2,4,'Preheat o Running\nguardados','active','Conserva el tiempo confirmado sin sumar el apagón ni el arranque.',['Checkpoint cada 30 s: un corte abrupto puede perder hasta ese intervalo no escrito.','La primera evaluación con sensor válido conserva exactamente el contador guardado.'],{source:'Oven.h · Horno.ino'}),
@@ -157,7 +157,7 @@
         },
         {
             id:'fallas',tab:'Fallas y bloqueos',title:'Recuperable no significa lo mismo en todas las fallas',
-            summary:'SensorFault tiene recuperación automática o remota. Overheat exige reconocimiento local. StorageFault y SystemFault no tienen salida desde la interfaz.',
+            summary:'SensorFault tiene recuperación automática o remota. Overheat exige reconocimiento local. SystemFault admite RESET local. StorageFault requiere diagnóstico.',
             nodes:[
                 node('guard',1,0,'Protección detectada\nprioridad al OFF','wait','La salida se inhibe por falla. El retardo de 10 s limita el encendido, nunca demora el apagado.',['El permiso de calor requiere además NVS/watchdog sanos, lectura fresca y ausencia de OTA.'],{source:'Oven.h · Horno.ino'}),
                 node('sensor',0,1,'SensorFault\nERROR / RESET SENSOR','wait','Inválida, desconexión o stale. Observa una falla breve si cumple las condiciones; si no, espera intervención.',[],{jump:'sensor-auto'}),
@@ -168,7 +168,7 @@
                 node('diagnosememory',2,2,'Diagnosticar y corregir\nel almacenamiento','blocked','No hay acción Acknowledge para StorageFault. /iniciar, /reanudar, /reset_sensor o un RESET de menú no lo liberan.',['No existe borrado de NVS automático para facilitar el arranque.','Una falla guardada de memoria sigue bloqueada tras un reinicio común.'],{source:'Oven.h · Horno.ino'}),
                 node('idle',1,3,'Idle\nrequiere nuevo INICIO','normal','Tras reconocer sobretemperatura o sensor, queda parado. Un nuevo inicio vuelve al principio del ciclo.',[],{jump:'ciclo'}),
                 node('system',2,3,'SystemFault\nERROR SISTEMA','blocked','Watchdog no disponible, fallo de entradas o reinicio anormal con un ciclo activo/suspendido generan bloqueo de sistema.',['Watchdog, panic y causas desconocidas no se tratan como un corte recuperable.','Un reinicio software normal no causa este bloqueo por sí mismo.'],{source:'Horno.ino · CycleStorage.h'}),
-                node('diagnosesystem',2,4,'Diagnosticar y corregir\nla causa de sistema','blocked','SystemFault tampoco admite reconocimiento de usuario. No existe un comando remoto para saltarlo.',['Cuando quedó guardado, reiniciar no lo convierte en Idle.','La recuperación requiere corregir la causa y un procedimiento explícito sobre firmware/datos, fuera de los menús actuales.'],{source:'Oven.h · Horno.ino'}),
+                node('diagnosesystem',2,4,'Diagnosticar y corregir\nla causa de sistema','blocked','En RESET > Sí se comprueban watchdog, encoder, memoria, sensor y reserva OTA.',['Cuando quedó guardado, reiniciar no lo convierte en Idle.','El reconocimiento guarda PARADO y conserva los ajustes. Las salidas siguen apagadas.'],{source:'Oven.h · Horno.ino'}),
                 node('network',0,4,'WiFi / RTC / Telegram\nno son fases de falla','config','Sin WiFi, RTC inválido o Telegram no disponible, la regulación local continúa si las protecciones térmicas y del sistema están sanas.',['Fin muestra --:-- sin RTC válido; Telegram exige hora válida de RTC/NTP y TLS.','Un fallo de preferencia de presentación no cambia por sí solo el Record térmico.'],{jump:'red',source:'OvenNetwork.cpp · TimeDisplay.h · Horno.ino'})
             ],
             edges:[edge('guard','sensor','Sensor',{out:'l',into:'t',via:[[165,80]],at:[310,68]}),edge('guard','hot','≥85 °C'),edge('guard','memory','NVS',{out:'r',into:'t',via:[[1005,80]],at:[880,68]}),edge('sensor','sensorreturn'),edge('hot','hotreset','Lectura recuperada'),edge('hotreset','idle','Reconocer'),edge('memory','diagnosememory'),edge('guard','system','Sistema',{out:'r',into:'r',via:[[1153,80],[1153,548]],at:[1153,314]}),edge('system','diagnosesystem')]
@@ -240,7 +240,7 @@
         ['SensorFault · SENSOR','SSR OFF. Ventilador OFF, salvo cooldown previo acotado.','Automática breve si es elegible; /reanudar conserva; RESET local o /reset_sensor deja Idle.','Sin origen no hay reanudación; tras reboot de falla guardada no reabre ventana automática.'],
         ['Overheat · ≥85 °C','OFF. Enclavada.','Solo RESET local, lectura fresca <83 °C → Idle.','No auto-reanuda; Telegram no reconoce esta fase.'],
         ['StorageFault · MEMORIA','OFF. Bloqueo de usuario.','Diagnosticar/corregir memoria o datos; procedimiento explícito fuera de la interfaz.','Sin RESET de menú, /reanudar o /reset_sensor. Un reinicio no reconoce una fase guardada.'],
-        ['SystemFault · SISTEMA','OFF. Bloqueo de usuario.','Diagnosticar/corregir causa de sistema; procedimiento explícito fuera de la interfaz.','Sin RESET de menú ni remoto. No basta un reinicio común si quedó guardada.']
+        ['SystemFault · SISTEMA','Ambas salidas OFF.','RESET local con verificaciones y guardado lleva a PARADO.','Telegram informa el diagnóstico. El siguiente ciclo requiere INICIO explícito.']
     ];
     const NS = 'http://www.w3.org/2000/svg';
     const WIDTH = 1220, NODE_WIDTH = 260, NODE_HEIGHT = 104;
@@ -349,7 +349,7 @@
         if(canTry){const link=document.createElement('a');link.className='detail-demo';
             link.href=reading?(document.body.dataset.reading||'lectura.html'):(document.body.dataset.simulator||'./');
             link.textContent=reading?'Probar la temperatura grande ↗':'Abrir el simulador LCD ↗';$('detail-links').append(link);}
-        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 1.9.4.`;
+        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 1.9.5.`;
         if(updateHash) history.replaceState(null,'',`#${current.id}/${n.id}`);
     }
     function applyZoom(value, reset = false) {
@@ -400,7 +400,7 @@
         const css=element('style');
         css.textContent=Array.from(document.styleSheets).flatMap(sheet=>Array.from(sheet.cssRules)).map(rule=>rule.cssText).join('\n');copy.insertBefore(css,copy.firstChild);
         const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml;charset=utf-8'})), link=document.createElement('a');
-        link.href=url;link.download=`horno-1.9.4-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        link.href=url;link.download=`horno-1.9.5-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     });
     let drag;
     viewport.addEventListener('pointerdown',event=>{
