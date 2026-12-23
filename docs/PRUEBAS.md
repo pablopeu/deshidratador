@@ -1457,3 +1457,17 @@ fase, tiempo, ajustes, salidas ni NVS. Se conserva la política del sensor.
 - Chromium aprobó la exportación. Build ESP32 aprobado con aplicación de
   1.319.424 bytes y RAM global de 61.344 bytes. Dos slots OTA verificados.
 - La ejecución física y la recepción por el bot real quedan pendientes.
+
+## 2026-12-23 — 1.9.9: detalle de SIN ESTABILIDAD en Telegram
+
+El aviso de autotune identifica el criterio que falló y muestra la medición.
+El estado de Telegram conserva las cuatro parejas evaluadas de amplitud y
+período mientras el resultado del ensayo siga en RAM. El primer período
+transitorio queda fuera de esas cuatro parejas. Los umbrales y las protecciones
+del ensayo se conservan.
+
+- Pasaron 151 bloques nativos y 39 pruebas JavaScript. Se comprobaron una
+  oscilación inestable simulada, período variable y promedios fuera de rango.
+- Chromium verificó la exportación. Build ESP32 aprobado con aplicación de
+  1.320.688 bytes y RAM global de 61.368 bytes. Dos slots OTA verificados.
+- Queda probar la entrega del aviso por el bot real tras actualizar el horno.

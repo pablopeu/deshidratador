@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v1.9.8
+// Horno de deshidratacion ESP32 - v1.9.9
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -135,6 +135,7 @@ Snapshot snapshot()
     state.tuneTarget = oven.tune.target;
     state.tuneElapsed = oven.tune.elapsed(now);
     state.tuneCycles = oven.tune.cycles;
+    state.tuneStability = oven.tune.stability;
     state.power = oven.control.enabled() && !oven.tune.running()
                       ? oven.regulator.percent() : physical.heater ? 100 : 0;
     return state;
@@ -250,10 +251,19 @@ void reconcile(uint32_t now)
     if (announcedTune != oven.tune.state)
     {
         announcedTune = oven.tune.state;
-        char notice[100];
-        snprintf(notice, sizeof(notice), "Autotune: %s. %s", tuneName(announcedTune),
-                 announcedTune == TuneState::Ready ? "Revise y GUARDE en CFG > PID-Autotune; no inicia ciclo."
-                                                   : "Consulte CFG > PID-Autotune; /detener cancela.");
+        char notice[sizeof(Notice::text)];
+        if (announcedTune == TuneState::Unstable)
+        {
+            char detail[100];
+            describeTuneInstability(detail, sizeof(detail), oven.tune.stability);
+            snprintf(notice, sizeof(notice), "Autotune a %lu C: %s. %s",
+                     (unsigned long)oven.tune.target, tuneName(announcedTune), detail);
+        }
+        else
+            snprintf(notice, sizeof(notice), "Autotune: %s. %s", tuneName(announcedTune),
+                     announcedTune == TuneState::Ready
+                         ? "Revise y GUARDE en CFG > PID-Autotune; no inicia ciclo."
+                         : "Consulte CFG > PID-Autotune; /detener cancela.");
         networkNotice(notice);
         Serial.println(notice);
     }

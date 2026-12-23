@@ -350,8 +350,26 @@ int main()
         }
         assert(trace.state == (slow ? TuneState::Timeout : TuneState::Unstable));
         assert(!trace.result.calibrated());
+        if (!slow)
+        {
+            assert(trace.stability.reason == TuneInstability::AmplitudeVariation);
+            char diagnostic[100];
+            describeTuneInstability(diagnostic, sizeof(diagnostic), trace.stability);
+            assert(strstr(diagnostic, "Amplitud del ciclo") && strstr(diagnostic, "25%"));
+        }
     }
     puts("PASS autotune rejects changing oscillation amplitude and enforces 45-minute total deadline with fresh readings");
+
+    TuneStability timing{{2, 2, 2, 2}, 0, 0, {40000, 40000, 40000, 80000}};
+    timing.evaluate();
+    assert(timing.reason == TuneInstability::PeriodVariation && timing.outlier == 3);
+    timing = {{0.5f, 0.5f, 0.5f, 0.5f}, 0, 0, {40000, 40000, 40000, 40000}};
+    timing.evaluate();
+    assert(timing.reason == TuneInstability::AmplitudeRange);
+    timing = {{2, 2, 2, 2}, 0, 0, {19000, 19000, 19000, 19000}};
+    timing.evaluate();
+    assert(timing.reason == TuneInstability::PeriodRange);
+    puts("PASS autotune diagnosis distinguishes period variation and mean range failures");
 
     for (const unsigned delay : {12u, 25u})
     {

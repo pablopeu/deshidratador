@@ -114,6 +114,23 @@ String report(const Snapshot& s)
                  s.tune == TuneState::Ready ? "Revisar y Guardar solo en CFG > PID-Autotune."
                                            : "Inicio y guardado solo locales.");
         result += b;
+        if (s.tune == TuneState::Unstable)
+        {
+            describeTuneInstability(b, sizeof(b), s.tuneStability);
+            result += "\n";
+            result += b;
+            const auto& d = s.tuneStability;
+            if (d.reason != TuneInstability::None)
+            {
+                snprintf(b, sizeof(b),
+                         "\n4 ciclos (amplitud C / periodo s): %.2f/%.1f, %.2f/%.1f, %.2f/%.1f, %.2f/%.1f.",
+                         d.amplitudes[0], d.periods[0] / 1000.0f,
+                         d.amplitudes[1], d.periods[1] / 1000.0f,
+                         d.amplitudes[2], d.periods[2] / 1000.0f,
+                         d.amplitudes[3], d.periods[3] / 1000.0f);
+                result += b;
+            }
+        }
         if (s.tune == TuneState::Running)
         {
             snprintf(b, sizeof(b), "\nEnsayo: %lu:%02lu; periodos %u/5, maximo 45 min.",

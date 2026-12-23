@@ -145,8 +145,9 @@ struct Snapshot
     TuneState tune = TuneState::None;
     uint32_t tuneTarget = 60, tuneElapsed = 0;
     unsigned tuneCycles = 0;
+    TuneStability tuneStability{};
     float power = 0;
-    char diagnostic[160]{};
+    char diagnostic[120]{};
 };
 // Respuesta de la tarea de control al bot, con estado actualizado.
 struct Reply

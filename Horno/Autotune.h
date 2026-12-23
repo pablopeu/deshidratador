@@ -1,5 +1,6 @@
 #pragma once
 #include "SsrControl.h"
+#include <stdio.h>  // Biblioteca estandar C++
 
 enum class TuneState : uint8_t
 {
@@ -41,39 +42,98 @@ inline const char* tuneName(TuneState state)
     }
 }
 
+enum class TuneInstability : uint8_t
+{
+    None, AmplitudeRange, PeriodRange, AmplitudeVariation, PeriodVariation, CalibrationRange
+};
+
+struct TuneStability
+{
+    float amplitudes[4]{}, meanAmplitude = 0, meanPeriodMs = 0;
+    uint32_t periods[4]{};
+    TuneInstability reason = TuneInstability::None;
+    unsigned outlier = 0;
+
+    void evaluate()
+    {
+        meanAmplitude = meanPeriodMs = 0;
+        for (unsigned i = 0; i < 4; ++i)
+        {
+            meanAmplitude += amplitudes[i] / 4;
+            meanPeriodMs += periods[i] / 4.0f;
+        }
+        if (!isfinite(meanAmplitude) || meanAmplitude < 1)
+            reason = TuneInstability::AmplitudeRange;
+        else if (meanPeriodMs < 20000 || meanPeriodMs > 1800000)
+            reason = TuneInstability::PeriodRange;
+        else
+        {
+            reason = TuneInstability::None;
+            for (unsigned i = 0; i < 4; ++i)
+            {
+                if (fabsf(amplitudes[i] - meanAmplitude) > meanAmplitude * 0.25f)
+                    reason = TuneInstability::AmplitudeVariation;
+                else if (fabsf(periods[i] - meanPeriodMs) > meanPeriodMs * 0.25f)
+                    reason = TuneInstability::PeriodVariation;
+                if (reason != TuneInstability::None)
+                {
+                    outlier = i;
+                    return;
+                }
+            }
+        }
+    }
+};
+
+inline void describeTuneInstability(char* text, size_t size, const TuneStability& s)
+{
+    switch (s.reason)
+    {
+        case TuneInstability::AmplitudeRange:
+            snprintf(text, size, "Amplitud media %.2f C; minima 1 C.", s.meanAmplitude);
+            break;
+        case TuneInstability::PeriodRange:
+            snprintf(text, size, "Periodo medio %.1f s; rango 20 a 1800 s.", s.meanPeriodMs / 1000.0f);
+            break;
+        case TuneInstability::AmplitudeVariation:
+            snprintf(text, size, "Amplitud del ciclo %u: %.2f C; media %.2f C. Desvio mayor al 25%%.",
+                     s.outlier + 1, s.amplitudes[s.outlier], s.meanAmplitude);
+            break;
+        case TuneInstability::PeriodVariation:
+            snprintf(text, size, "Periodo del ciclo %u: %.1f s; media %.1f s. Desvio mayor al 25%%.",
+                     s.outlier + 1, s.periods[s.outlier] / 1000.0f, s.meanPeriodMs / 1000.0f);
+            break;
+        case TuneInstability::CalibrationRange:
+            snprintf(text, size, "Ku estimado %.3f fuera de rango; amplitud media %.2f C.",
+                     200.0f / (3.141592654f * s.meanAmplitude), s.meanAmplitude);
+            break;
+        default:
+            snprintf(text, size, "Sin mediciones disponibles.");
+            break;
+    }
+}
+
 // Ensayo de rele 0/100 %, con banda de 0,5 C. No usa ni modifica horas de secado.
 class Autotune
 {
     uint32_t since = 0, sampleAt = 0, legAt = 0, cycleAt = 0;
     bool sampled = false, heat = true, reached = false;
     float initial = 0, peak = 0, trough = 0, largest = 0;
-    float amplitudes[4]{};
-    uint32_t periods[4]{};
-
     void finish()
     {
-        float amplitude = 0, period = 0;
-        for (unsigned i = 0; i < 4; ++i)
-        {
-            amplitude += amplitudes[i] / 4;
-            period += periods[i] / 4.0f;
-        }
-        if (!isfinite(amplitude) || amplitude < 1 || period < 20000 || period > 1800000)
+        stability.evaluate();
+        if (stability.reason != TuneInstability::None)
         {
             abort(TuneState::Unstable);
             return;
         }
-        for (unsigned i = 0; i < 4; ++i)
-            if (fabsf(amplitudes[i] - amplitude) > amplitude * 0.25f ||
-                fabsf(periods[i] - period) > period * 0.25f)
-            {
-                abort(TuneState::Unstable);
-                return;
-            }
         // Ku aproximado = 4*d/(pi*a), d=50 puntos porcentuales. Ganancias conservadoras.
-        result = {ControlMode::Pi, (uint32_t)lroundf(200000.0f / (3.141592654f * amplitude)),
-                  (uint32_t)lroundf(period), target};
+        result = {ControlMode::Pi,
+                  (uint32_t)lroundf(200000.0f / (3.141592654f * stability.meanAmplitude)),
+                  (uint32_t)lroundf(stability.meanPeriodMs), target};
         state = result.valid() ? TuneState::Ready : TuneState::Unstable;
+        if (state == TuneState::Unstable)
+            stability.reason = TuneInstability::CalibrationRange;
         heat = false;
     }
 
@@ -82,6 +142,7 @@ class Autotune
     unsigned cycles = 0;
     uint32_t target = 60;
     ControlSettings result;
+    TuneStability stability;
 
     bool running() const
     {
@@ -153,8 +214,8 @@ class Autotune
                     // Descartar primer periodo transitorio; conservar cuatro completos.
                     if (cycles > 0 && cycles <= 4)
                     {
-                        amplitudes[cycles - 1] = (peak - trough) / 2;
-                        periods[cycles - 1] = now - cycleAt;
+                        stability.amplitudes[cycles - 1] = (peak - trough) / 2;
+                        stability.periods[cycles - 1] = now - cycleAt;
                     }
                     ++cycles;
                     if (cycles == 5)

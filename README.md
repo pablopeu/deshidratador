@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión de desarrollo 1.9.8](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.8).
+Esta guía corresponde a la [versión de desarrollo 1.9.9](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.9).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -438,7 +438,7 @@ Estos son criterios del algoritmo, no ajustes accesibles desde el encoder.
 | --- | --- |
 | **SIN RESPUESTA** | No observó una subida de al menos 1 °C en tres minutos desde el inicio. Revisá la respuesta térmica y las conexiones antes de repetir; no se corrige eligiendo PID. |
 | **TIEMPO AGOTADO** | Llegó a 45 minutos totales o a 15 minutos sin cambiar de tramo de calentamiento/enfriamiento. Puede que el sistema no cruce la banda con suficiente rapidez. |
-| **SIN ESTABILIDAD** | Las oscilaciones no cumplen los criterios de amplitud/período. Revisá cambios de carga, corrientes de aire y posición/ruido del sensor. |
+| **SIN ESTABILIDAD** | El aviso de Telegram indica qué criterio falló y el valor medido. En `/estado` se pueden consultar la amplitud y el período de los cuatro ciclos evaluados. |
 | **LIMITE TEMPERATURA** | Alcanzó objetivo+8 °C o 83 °C. Se corta el ensayo; el enclavamiento general de sobretemperatura a 85 °C sigue siendo independiente. |
 | **FALLO DE SENSOR** | Lectura inválida, ausente o discontinuidad de conversiones. No guarda un resultado nuevo; resolver la lectura antes de repetir. |
 | **PARAR** o `/detener` | Cancela el ensayo y las salidas. El botón **Cancelar / parar** del menú también permite cancelarlo. No confirma una calibración. |
