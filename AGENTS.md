@@ -365,3 +365,11 @@ nuevo INICIO. ERROR MEMORIA permanece bloqueado. Los avisos de falla y /estado
 incluyen diagnóstico disponible, sin credenciales y sin persistir nueva metadata.
 El horno real se integró según el usuario. La instalación de 1.9.5 la hace el
 usuario por OTA. Las vistas previas y enlaces al usuario deben usar la red local.
+
+
+Desde 1.9.6 el LCD se resincroniza 300 ms después del primer ON del ventilador
+y del primer ON de la resistencia de cada ciclo/ensayo. Flancos cercanos se
+agrupan. Secuencia HD44780 en transacciones acotadas al PCF8574, restaura CGRAM
+y redibuja. No usar lcd.init() en marcha por su espera de más de un segundo.
+No reiniciar Wire, RTC ni ESP32. No cambia control, persistencia ni salidas.
+La eficacia contra los caracteres aleatorios queda pendiente en el horno real.

@@ -1,4 +1,5 @@
 #include "Display.h"
+#include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
 #include "Version.h"
 #include "HelpText.h"
 #include "LargeTemperature.h"
@@ -115,6 +116,77 @@ void Display::begin()
     lcd.noCursor();
     lcd.noBlink();
     interacted = readingSince = millis();
+}
+
+// Resincronizar solo el HD44780 a traves del PCF8574. No reiniciar Wire: lo usa el RTC.
+void Display::requestRecovery()
+{
+    if (!recoveryStep)
+    {
+        recoveryStep = 1;
+        recoveryAt = millis();
+    }
+}
+
+bool Display::serviceRecovery()
+{
+    if (!recoveryStep)
+        return false;
+    if (millis() - recoveryAt < (recoveryStep <= 3 ? 5u : 2u))
+        return true;
+    recoveryAt = millis();
+    Wire.beginTransmission(cfg::LCD_ADDR);
+    const auto nibble = [](uint8_t value)
+    {
+        value |= 0x08;  // Luz encendida, R/W bajo.
+        Wire.write(value);
+        Wire.write(value | 0x04);
+        Wire.write(value);
+    };
+    const auto byte = [&](uint8_t value, uint8_t rs)
+    {
+        nibble((value & 0xf0) | rs);
+        nibble((uint8_t)(value << 4) | rs);
+    };
+    if (recoveryStep <= 4)
+        nibble(recoveryStep < 4 ? 0x30 : 0x20);
+    else if (recoveryStep <= 8)
+    {
+        const uint8_t commands[] = {
+            0x28, 0x06, 0x01, (uint8_t)(0x0c | (cursorVisible ? 2 : 0) | (cursorBlink ? 1 : 0))
+        };
+        byte(commands[recoveryStep - 5], 0);
+    }
+    else
+    {
+        // Una direccion o fila CGRAM por servicio, con una sola transaccion I2C.
+        const unsigned offset = recoveryStep - 9;
+        const unsigned glyph = offset / 9 + 1, row = offset % 9;
+        if (!row)
+            byte(0x40 | (glyph << 3), 0);
+        else
+        {
+            const uint8_t* bits = glyph == 1 ? wifiConnectedGlyph
+                                  : glyph == 7 ? largeFinish::DIAGONAL
+                                               : largeTemperature::GLYPHS[glyph - 2];
+            byte(bits[row - 1], 1);
+        }
+    }
+    if (Wire.endTransmission() != 0)
+    {
+        recoveryStep = 0;
+        return false;
+    }
+    if (recoveryStep < 71)
+    {
+        ++recoveryStep;
+        return true;
+    }
+    recoveryStep = 0;
+    memset(previous, 0, sizeof(previous));
+    cursorCol = cursorRow = -1;
+    force = true;
+    return false;
 }
 
 int Display::letterAt(int index, const ProgramLibrary& library) const

@@ -8,6 +8,8 @@ class Display
 {
    public:
     void begin();
+    void requestRecovery();
+    bool serviceRecovery();
     void rotate(int d, const Snapshot& s, const ProgramLibrary* library = nullptr);
     void press(const Snapshot& s, const ProgramLibrary* library = nullptr);
     void render(const Snapshot& s, const ProgramLibrary* library = nullptr);
@@ -73,6 +75,8 @@ class Display
     bool cursorVisible = false, cursorBlink = false;
     int cursorRow = -1, cursorCol = -1;
     LiquidCrystal_I2C lcd{cfg::LCD_ADDR, 20, 4};
+    uint8_t recoveryStep = 0;
+    uint32_t recoveryAt = 0;
     void writeChanges(char (&rows)[4][21]);
     void updateCursor(bool visible, bool blink, int col, int row);
     void observeFinish(const Snapshot& s);

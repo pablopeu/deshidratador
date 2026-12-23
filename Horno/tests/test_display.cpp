@@ -1,4 +1,5 @@
 #include "../Display.h"
+#include <Wire.h>  // Doble nativo del bus
 #include "../Version.h"
 #include <cassert>
 #include <cstdio>
@@ -564,5 +565,35 @@ int main()
     assert(!memcmp(LiquidCrystal_I2C::cells[1], "Watchdog no listo", 17));
     puts("PASS system RESET confirmation and visible health rejection");
 
+
+    Display recovery;
+    recovery.begin();
+    Snapshot running = blocked;
+    running.phase = Phase::Running;
+    draw(recovery, running);
+    const unsigned before = Wire.transactions;
+    recovery.requestRecovery();
+    fakeMillis += 5;
+    assert(recovery.serviceRecovery());
+    assert(Wire.address == cfg::LCD_ADDR);
+    assert((Wire.bytes == std::vector<uint8_t>{0x38, 0x3c, 0x38}));
+    for (unsigned step = 2; step <= 71; ++step)
+    {
+        fakeMillis += 5;
+        assert(recovery.serviceRecovery() == (step < 71));
+    }
+    assert(Wire.transactions == before + 71);
+    const int writesBeforeRedraw = LiquidCrystal_I2C::writes;
+    draw(recovery, running);
+    assert(LiquidCrystal_I2C::writes == writesBeforeRedraw + 80);
+    assert(!recovery.read(action, value));
+
+    recovery.requestRecovery();
+    Wire.error = 2;
+    fakeMillis += 5;
+    assert(!recovery.serviceRecovery());
+    assert(!recovery.serviceRecovery() && Wire.transactions == before + 72);
+    Wire.error = 0;
+    puts("PASS LCD resync uses bounded bus steps, redraws without a control action and stops on NACK");
 
 }

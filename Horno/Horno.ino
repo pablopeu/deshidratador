@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v1.9.5
+// Horno de deshidratacion ESP32 - v1.9.6
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -22,6 +22,7 @@
 #include "ControlStorage.h"
 #include "ControlActions.h"
 #include "Display.h"
+#include "LcdRecovery.h"
 #include "Input.h"
 #include "SensorRestart.h"
 #include "OvenNetwork.h"
@@ -29,6 +30,7 @@
 // Instancias de hardware y controlador. Solo setup()/loop() modifican Oven.
 Oven oven;
 Display display;
+LcdRecovery lcdRecovery;
 RTC_DS3231 rtc;
 Preferences storage;
 Preferences programStorage;
@@ -817,7 +819,13 @@ void loop()
 
     // Actualizar perifericos despues de resolver el control y las ordenes.
     rtcService(millis());
-    display.render(snapshot(), &library);
+    const uint32_t displayNow = millis();
+    lcdRecovery.observe(displayNow, active(oven.phase) || oven.tune.running(),
+                        physical.fan, physical.heater);
+    if (lcdRecovery.due(displayNow))
+        display.requestRecovery();
+    if (!display.serviceRecovery())
+        display.render(snapshot(), &library);
     debugReport(millis());
     delay(2);
 }

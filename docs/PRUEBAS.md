@@ -1404,3 +1404,24 @@ crear un aviso FIN nuevo. Quedan los ensayos térmicos para la integración del 
   No se cambia el formato de NVS. La autorización de comandos remotos sigue vigente.
 - Compilación y simulación en PC. El usuario hará la actualización OTA en el
   horno integrado. Entrega real de Telegram y recuperación física pendientes.
+
+## 2026-12-23 — 1.9.6: recuperación del LCD tras la primera conmutación
+
+En el horno integrado el usuario observó caracteres aleatorios al iniciar.
+El control siguió funcionando y aceptó la parada por Telegram. El RTC siguió
+normal y reiniciar el equipo recuperó el LCD.
+
+La recuperación se programa 300 ms después del primer ON del ventilador o
+calefactor del ciclo o autotune. Se agrupan flancos cercanos. Se resincroniza
+el HD44780 por pasos, se repone CGRAM y se redibuja. Si una transacción I²C
+falla, se corta el intento. No se llama a la inicialización de la biblioteca
+en marcha. Temporización, salidas y persistencia siguen a cargo del control.
+
+- 149 bloques nativos y 39 pruebas JavaScript aprobados. Hay cobertura de
+  flancos cercanos y separados, pulsos posteriores, cancelación, rollover,
+  secuencia I²C, redibujado y fallo de comunicación.
+- Chromium aprobado con la exportación 1.9.6.
+- Falta comprobar si el aviso visual desaparece en el horno real. La prueba
+  de PC comprueba la recuperación lógica, sin reproducir la perturbación física.
+- Build ESP32 aprobado. Aplicación 1.318.992 de 1.966.080 bytes y RAM global
+  de 61.344 bytes. Dos slots OTA verificados.
