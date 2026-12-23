@@ -329,6 +329,9 @@ int main()
     unknown.at(13000, 40);
     unknown.at(14000, 40);
     assert(unknown.reset(14000) == SensorRestartResult::Reset && unknown.oven.phase == Phase::Idle);
+    assert(telegramScreenReset("/pantalla") && !telegramScreenReset("/pantalla ahora") &&
+           !telegramScreenReset(nullptr));
+    assert(remoteActionAllowed(Action::ResetDisplay));
     assert(remoteActionAllowed(Action::ResetSensorFault) && !remoteActionAllowed(Action::Acknowledge));
     assert(telegramSensorReset("/reset_sensor") && !telegramSensorReset("/reset"));
     assert(!telegramSensorReset("/reset_sensor ahora") && !telegramSensorReset(nullptr));

@@ -1442,3 +1442,18 @@ no inicia ni cancela un ensayo. El borrador se descarta sin guardar.
 - Chromium verificó la exportación y la confirmación de autotune.
 - Build ESP32 aprobado. Aplicación 1.319.040 de 1.966.080 bytes y RAM global
   de 61.344 bytes. La prueba física de esta versión queda pendiente.
+
+## 2026-12-23 — 1.9.8: recuperación del LCD desde Telegram
+
+El comando exacto /pantalla pasa por la lista permitida y los controles de
+chat, remitente y antigüedad. El loop del ESP32 solicita la resincronización y
+avisa el resultado por la cola de Telegram. Se admite durante ciclos, fallas y
+autotune. Se rechaza durante una transferencia OTA. La solicitud no cambia
+fase, tiempo, ajustes, salidas ni NVS. Se conserva la política del sensor.
+
+- Pasaron 150 bloques nativos y 39 pruebas JavaScript. El comando se verifica
+  en la política de Telegram. El LCD diferencia recuperación completada de un
+  fallo de comunicación y conserva el redibujado en la prueba de I²C.
+- Chromium aprobó la exportación. Build ESP32 aprobado con aplicación de
+  1.319.424 bytes y RAM global de 61.344 bytes. Dos slots OTA verificados.
+- La ejecución física y la recepción por el bot real quedan pendientes.

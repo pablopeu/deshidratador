@@ -54,7 +54,7 @@ constexpr char telegramHelp[] =
     "CFG > PID-Autotune (solo local): Histeresis, PI o PID calibrado. Sin calibracion usa histeresis. "
     "Autotune local confirmado: 30-75 C, hasta 45 min, sin contar horas de secado. "
     "Al terminar, revisar y Guardar control; no inicia un ciclo. PI/PID usan ventanas SSR de 2 s. "
-    "Durante autotune solo consultas y /detener; no hay orden remota para sintonizar o guardar.\n\n"
+    "Durante autotune siguen disponibles las consultas, /detener y /pantalla.\n\n"
     "Sensor y recuperacion:\n"
     "Ante falla, salida OFF inmediata. En un ciclo activo, con una lectura correcta de "
     "hasta 5 s de antiguedad y <83 C, observa hasta 5 s. Si confirma 3 lecturas frescas <83 C durante "
@@ -78,6 +78,7 @@ constexpr char telegramHelp[] =
     "Atajos: /sub A 80 2; /programa P01 A-B-A-C; /nombre P01 FRUTAS; /usar P01; "
     "/manual; /borrar P01. Nombres ASCII de hasta 8 caracteres.\n"
     "/cancelar: descarta el borrador.\n"
+    "/pantalla: resincroniza solo el LCD y redibuja la vista.\n"
     "Los avisos y /estado muestran el diagnostico de fallas. ERROR SISTEMA se reconoce en el LCD.\n\n"
     "Ayuda, /ayuda o /help: muestra este texto sin cerrar el borrador.";
 static_assert(sizeof(telegramHelp) < 4096, "Ayuda dentro del limite de Telegram");
@@ -717,6 +718,8 @@ void task(void*)
                                 c.action = Action::Start;
                             else if (text == "Detener" || text == "/detener")
                                 c.action = Action::Stop;
+                            else if (telegramScreenReset(text.c_str()))
+                                c.action = Action::ResetDisplay;
                             else if (telegramSensorReset(text.c_str()))
                                 c.action = Action::ResetSensorFault;
                             else if (telegramSensorRestart(text.c_str()) &&
@@ -807,7 +810,10 @@ void task(void*)
                                     String out = r.ok ? String("")
                                                       : String("Operacion rechazada: ") +
                                                             rejectText(r.reason) + ".\n";
-                                    out += report(r.state);
+                                    if (c.action == Action::ResetDisplay && r.ok)
+                                        out = "Recuperacion del LCD solicitada.";
+                                    else
+                                        out += report(r.state);
                                     if (c.action == Action::RestartSensorCycle && r.ok)
                                     {
                                         programDialog.reset();

@@ -159,7 +159,7 @@ respuesta de 1 C; 15 min sin cambiar rama; 45 min total. Aborta por sensor/falla
 PARAR o /detener; nunca contar horas, cambiar identidad/copia ni retomar ensayo
 tras reboot. Resultado RAM hasta Guardar, modos PI/PID conservadores Tyreus-Luyben;
 las ganancias sinteticas no se instalan. Guardar no inicia y excluye OTA durante
-escritura/verificacion. Mientras sintoniza, control acepta solo consultas/detener;
+escritura/verificacion. Mientras sintoniza, control acepta consultas, detener y la recuperacion visual /pantalla;
 no hay nuevas ordenes remotas de calibracion. Cooldown auxiliar al terminar ensayo.
 Configuracion en horno: control-a/control-b (40 bytes, LE, generacion, metodo,
 FNV-1a) y control-head (24 bytes, banco/generacion). Escribir/releer banco inactivo,
@@ -373,3 +373,5 @@ agrupan. Secuencia HD44780 en transacciones acotadas al PCF8574, restaura CGRAM
 y redibuja. No usar lcd.init() en marcha por su espera de más de un segundo.
 No reiniciar Wire, RTC ni ESP32. No cambia control, persistencia ni salidas.
 La eficacia contra los caracteres aleatorios queda pendiente en el horno real.
+
+Desde 1.9.8, /pantalla autorizado y fresco solicita la recuperacion del LCD en el loop propietario. La respuesta confirma la solicitud y la cola de avisos informa exito de I2C o fallo. Se admite en ciclo, falla y autotune, incluso si NVS fallo. Durante OTA se rechaza. Sin reiniciar ESP32, RTC, fase ni ensayo. El usuario reporto ERROR SENSOR durante autotune y pidio evaluar los limites; se conservan.

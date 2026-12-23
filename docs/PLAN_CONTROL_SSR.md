@@ -155,7 +155,7 @@ con nota en el README principal; esto no integra ni carga firmware.
   cancelan el ensayo. Reboot nunca retoma una sintonía RAM ni su resultado pendiente.
 - Al completar/abortar por límite del ensayo abre cooldown acotado; fallas
   térmicas/memoria/sistema siguen su política OFF. Guardar confirma la calibración
-  y el modo sin iniciar. Durante el ensayo solo consultas y detener llegan a control;
+  y el modo sin iniciar. Durante el ensayo llegan consultas, detener y la orden visual `/pantalla`;
   ayuda de red sigue independiente. Ninguna acción nueva se acepta desde Telegram.
 - NVS namespace horno: bancos `control-a` / `control-b`, 40 bytes little endian,
   magic/version/generación/modo/Ku/Pu/temperatura/método/FNV-1a; `control-head`,

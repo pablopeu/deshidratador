@@ -28,7 +28,8 @@ enum class Action : uint8_t
     ResetSensorFault,
     StartAutotune,  // Solo local; value contiene objetivo 30..75 C.
     SaveControl,    // Solo local; value contiene ControlMode.
-    CancelAutotune  // Solo local; remoto usa /detener ya autorizado.
+    CancelAutotune,  // Solo local; remoto usa /detener ya autorizado.
+    ResetDisplay   // Recuperacion del LCD desde el chat autorizado.
 };
 
 // Lista positiva: ninguna accion local nueva puede entrar desde Telegram por omision.
@@ -39,7 +40,7 @@ inline bool remoteActionAllowed(Action a)
            a == Action::SaveSlot || a == Action::DeleteSlot || a == Action::SaveProgram ||
            a == Action::DeleteProgram || a == Action::RenameProgram || a == Action::SelectProgram ||
            a == Action::SelectManual || a == Action::RestartSensorCycle ||
-           a == Action::ResetSensorFault;
+           a == Action::ResetSensorFault || a == Action::ResetDisplay;
 }
 
 struct LocalCommand

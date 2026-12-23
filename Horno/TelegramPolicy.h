@@ -13,6 +13,11 @@ inline bool telegramSensorReset(const char* text)
     return text && !strcmp(text, "/reset_sensor");
 }
 
+inline bool telegramScreenReset(const char* text)
+{
+    return text && !strcmp(text, "/pantalla");
+}
+
 // La autorizacion nunca depende de un nombre de usuario editable.
 inline bool telegramAuthorized(int64_t owner, int64_t chat, int64_t sender)
 {

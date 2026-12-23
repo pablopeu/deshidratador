@@ -8,8 +8,9 @@ class Display
 {
    public:
     void begin();
+    enum class Recovery { Idle, InProgress, Completed, Failed };
     void requestRecovery();
-    bool serviceRecovery();
+    Recovery serviceRecovery();
     void rotate(int d, const Snapshot& s, const ProgramLibrary* library = nullptr);
     void press(const Snapshot& s, const ProgramLibrary* library = nullptr);
     void render(const Snapshot& s, const ProgramLibrary* library = nullptr);

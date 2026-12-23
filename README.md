@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión de desarrollo 1.9.7](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.7).
+Esta guía corresponde a la [versión de desarrollo 1.9.8](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.8).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -702,6 +702,7 @@ privado autorizado en la configuración.
 | --- | --- |
 | `/start` | Muestra el estado y el teclado. No inicia el ciclo. |
 | `/estado` o **Estado** | Consulta temperatura, fase, tiempo y, si corresponde, programa y paso. |
+| `/pantalla` | Resincroniza el LCD y redibuja la vista. La respuesta confirma la solicitud y un aviso informa el resultado de la comunicación I²C. |
 | `/iniciar` o **Iniciar** | Arranca el modo que dejaste seleccionado desde el control o Telegram: manual o P01–P10. |
 | `/detener` o **Detener** | Cancela todo el ciclo, incluida una reanudación pendiente por sensor. |
 | `/reanudar` o `/reiniciar` | Tras SensorFault recuperado estable, retoma fase, contador y paso guardados. |

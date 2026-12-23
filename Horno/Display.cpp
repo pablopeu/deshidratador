@@ -128,12 +128,12 @@ void Display::requestRecovery()
     }
 }
 
-bool Display::serviceRecovery()
+Display::Recovery Display::serviceRecovery()
 {
     if (!recoveryStep)
-        return false;
+        return Recovery::Idle;
     if (millis() - recoveryAt < (recoveryStep <= 3 ? 5u : 2u))
-        return true;
+        return Recovery::InProgress;
     recoveryAt = millis();
     Wire.beginTransmission(cfg::LCD_ADDR);
     const auto nibble = [](uint8_t value)
@@ -175,18 +175,18 @@ bool Display::serviceRecovery()
     if (Wire.endTransmission() != 0)
     {
         recoveryStep = 0;
-        return false;
+        return Recovery::Failed;
     }
     if (recoveryStep < 71)
     {
         ++recoveryStep;
-        return true;
+        return Recovery::InProgress;
     }
     recoveryStep = 0;
     memset(previous, 0, sizeof(previous));
     cursorCol = cursorRow = -1;
     force = true;
-    return false;
+    return Recovery::Completed;
 }
 
 int Display::letterAt(int index, const ProgramLibrary& library) const

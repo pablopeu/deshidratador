@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v1.9.7
+// Horno de deshidratacion ESP32 - v1.9.8
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -31,6 +31,7 @@
 Oven oven;
 Display display;
 LcdRecovery lcdRecovery;
+bool lcdReportPending = false;
 RTC_DS3231 rtc;
 Preferences storage;
 Preferences programStorage;
@@ -361,7 +362,8 @@ bool modifyLibrary(const LocalCommand& c, uint32_t now)
 bool execute(Action a, int v, const LocalCommand* local = nullptr)
 {
     uint32_t now = millis();
-    oven.tick(now);
+    if (a != Action::ResetDisplay)
+        oven.tick(now);
     bool ok = false;
     commandReject = RejectReason::Unavailable;
     if (networkOTAUpdating() && a != Action::Status && a != Action::Stop)
@@ -370,7 +372,7 @@ bool execute(Action a, int v, const LocalCommand* local = nullptr)
         return false;
     }
     if (oven.tune.running() && a != Action::Status && a != Action::Stop &&
-        a != Action::CancelAutotune)
+        a != Action::CancelAutotune && a != Action::ResetDisplay)
     {
         commandReject = RejectReason::Tuning;
         reconcile(now);
@@ -378,6 +380,13 @@ bool execute(Action a, int v, const LocalCommand* local = nullptr)
     }
     switch (a)
     {
+        case Action::ResetDisplay:
+            if (lcdReportPending)
+                return false;
+            display.requestRecovery();
+            lcdReportPending = true;
+            commandReject = RejectReason::None;
+            return true;
         case Action::Status:
             ok = true;
             break;
@@ -824,8 +833,17 @@ void loop()
                         physical.fan, physical.heater);
     if (lcdRecovery.due(displayNow))
         display.requestRecovery();
-    if (!display.serviceRecovery())
+    const auto lcdStatus = display.serviceRecovery();
+    if (lcdStatus != Display::Recovery::InProgress)
         display.render(snapshot(), &library);
+    if (lcdReportPending && (lcdStatus == Display::Recovery::Completed ||
+                             lcdStatus == Display::Recovery::Failed))
+    {
+        lcdReportPending = false;
+        networkNotice(lcdStatus == Display::Recovery::Completed
+                          ? "LCD: resincronizacion completada y vista redibujada."
+                          : "LCD: fallo de comunicacion I2C durante la recuperacion.");
+    }
     debugReport(millis());
     delay(2);
 }
