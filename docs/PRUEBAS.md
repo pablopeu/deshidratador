@@ -1509,3 +1509,12 @@ normales del SSR quedan fuera del disparo.
 - La última carga comprobada en el horno fue 1.9.11 por OTA desde Debiandev.
   El ESP32 confirmó la transferencia y volvió a anunciar OTA tras reiniciar.
   La carga de 2.0.0 y su validación en el horno quedan pendientes.
+
+## 2026-12-23 — 2.0.1: estado periódico por Telegram
+
+- 153 bloques C++ y 39 pruebas JavaScript aprobados. Se verificaron comandos
+  válidos e inválidos, vencimiento del intervalo, apagado, reinicio de la espera
+  con otro ciclo y desborde de millis. Chromium verificó el sitio exportado.
+- Build ESP32 aprobado. Aplicación 1.323.504 / 1.966.080 bytes y RAM global de
+  61.384 bytes. Dos slots OTA verificados.
+- Pendiente confirmar la entrega programada en el bot y ESP32 reales.

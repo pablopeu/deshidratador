@@ -18,6 +18,57 @@ inline bool telegramScreenReset(const char* text)
     return text && !strcmp(text, "/pantalla");
 }
 
+// /b0 apaga el reporte; /b1 a /b99 indican horas enteras.
+inline int telegramBeaconCommand(const char* text)
+{
+    if (!text || text[0] != '/' || text[1] != 'b' || text[2] < '0' || text[2] > '9')
+        return -1;
+    const int first = text[2] - '0';
+    if (!text[3])
+        return first;
+    return first && text[3] >= '0' && text[3] <= '9' && !text[4]
+               ? first * 10 + text[3] - '0'
+               : -1;
+}
+
+class StatusBeacon
+{
+    uint8_t hours = 0;
+    uint32_t cycle = 0, since = 0;
+
+public:
+    void configure(uint8_t value, uint32_t now)
+    {
+        hours = value <= 99 ? value : 0;
+        since = now;
+    }
+
+    uint8_t interval() const
+    {
+        return hours;
+    }
+
+    // El contador impar identifica un período activo entre dos transiciones.
+    void observe(uint32_t state, uint32_t now)
+    {
+        if (state != cycle)
+        {
+            cycle = state;
+            since = now;
+        }
+    }
+
+    bool due(uint32_t now) const
+    {
+        return hours && (cycle & 1u) && now - since >= uint32_t(hours) * 3600000u;
+    }
+
+    void attempted(uint32_t now)
+    {
+        since = now;
+    }
+};
+
 // La autorizacion nunca depende de un nombre de usuario editable.
 inline bool telegramAuthorized(int64_t owner, int64_t chat, int64_t sender)
 {

@@ -166,6 +166,7 @@ void networkBegin();
 bool networkRead(Command& c);
 void networkReply(const Reply& r);
 void networkNotice(const char* s);
+void networkCycleActive(bool active);
 void networkPortal(bool on);
 bool networkConnected();
 // IPv4 STA en orden de octetos a.b.c.d, o cero si no hay IP.

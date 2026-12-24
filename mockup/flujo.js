@@ -1,4 +1,4 @@
-/* Mapa documental del firmware 2.0.0. No ejecuta ni simula el controlador. */
+/* Mapa documental del firmware 2.0.1. No ejecuta ni simula el controlador. */
 (() => {
     'use strict';
     const node = (id, col, row, title, type, body, facts = [], extra = {}) =>
@@ -142,7 +142,7 @@
             nodes:[
                 node('network',1,0,'Tarea de red\nindependiente','config','Trabaja con snapshots, colas y atómicos; nunca modifica Oven, LCD ni GPIO directamente.',['Una operación de red bloqueante no pertenece al bucle de control.'],{source:'OvenNetwork.cpp · OvenNetwork.h'}),
                 node('wifi',0,1,'STA conectado\no reintentando','config','WiFi siempre activo y reconexión automática; reintento cada 30 s sin IP.',['Perder WiFi no para ni altera el ciclo.','AP solo local, 5 min, nunca automático.'],{jump:'configuracion',source:'OvenNetwork.cpp · StationRetry.h'}),
-                node('telegram',1,1,'Mensaje Telegram','config','HTTPS con CA, getUpdates con offset y envío con confirmación HTTP; no garantiza entrega de avisos.',['RTC o NTP aportan UTC para validar hora y TLS.','Sin hora válida o sin conexión, Telegram puede no estar disponible; el control local continúa.'],{source:'OvenNetwork.cpp · TelegramPolicy.h'}),
+                node('telegram',1,1,'Mensaje Telegram','config','HTTPS con CA, getUpdates con offset y envío con confirmación HTTP; no garantiza entrega de avisos.',['RTC o NTP aportan UTC para validar hora y TLS.','/b1 a /b99 envían el estado durante un ciclo activo. /b0 desactiva el aviso periódico.','Sin hora válida o sin conexión, Telegram puede no estar disponible; el control local continúa.'],{source:'OvenNetwork.cpp · TelegramPolicy.h'}),
                 node('ota',2,1,'Solicitud OTA','config','ArduinoOTA escucha en horno-esp32.local, UDP 3232, cuando el horno está libre. El nombre local se mantiene durante el ciclo; el puerto OTA se vuelve a anunciar al parar o al terminar el enfriamiento.',['Solo se entrega aplicación; se conservan registros y credenciales.'],{source:'OvenNetwork.cpp · OtaGate.h'}),
                 node('auth',1,2,'¿Autorizado\ncon hora válida\ny reciente?','normal','Exige ID int64 del chat y del remitente autorizado, hora válida y antigüedad ≤90 s; tolera hasta 10 s de adelanto.',['Usuario editable o nombre del bot no reemplazan los IDs.','Si falla la validación no llega una orden al control.'],{decision:true,source:'TelegramPolicy.h · OvenNetwork.cpp'}),
                 node('ignore',0,2,'Descartar / rechazar\nno cambia el horno','normal','No ejecuta mensajes ajenos, viejos o con reloj inválido. Órdenes inválidas o vencidas no saltan las protecciones.',[],{source:'OvenNetwork.cpp · Horno.ino'}),
@@ -349,7 +349,7 @@
         if(canTry){const link=document.createElement('a');link.className='detail-demo';
             link.href=reading?(document.body.dataset.reading||'lectura.html'):(document.body.dataset.simulator||'./');
             link.textContent=reading?'Probar la temperatura grande ↗':'Abrir el simulador LCD ↗';$('detail-links').append(link);}
-        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 2.0.0.`;
+        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 2.0.1.`;
         if(updateHash) history.replaceState(null,'',`#${current.id}/${n.id}`);
     }
     function applyZoom(value, reset = false) {
@@ -400,7 +400,7 @@
         const css=element('style');
         css.textContent=Array.from(document.styleSheets).flatMap(sheet=>Array.from(sheet.cssRules)).map(rule=>rule.cssText).join('\n');copy.insertBefore(css,copy.firstChild);
         const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml;charset=utf-8'})), link=document.createElement('a');
-        link.href=url;link.download=`horno-2.0.0-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        link.href=url;link.download=`horno-2.0.1-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     });
     let drag;
     viewport.addEventListener('pointerdown',event=>{

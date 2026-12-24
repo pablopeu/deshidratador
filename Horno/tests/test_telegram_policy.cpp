@@ -17,4 +17,36 @@ int main()
     assert(!telegramFresh(now, now - 10800));
     assert(!telegramFresh(now, 0));
     puts("PASS Telegram freshness policy and UTC offset rejection");
+
+    assert(telegramBeaconCommand("/b0") == 0 && telegramBeaconCommand("/b1") == 1);
+    assert(telegramBeaconCommand("/b2") == 2 && telegramBeaconCommand("/b3") == 3);
+    assert(telegramBeaconCommand("/b99") == 99);
+    const char* invalidCommands[] = {nullptr, "", "/", "/b", "/beacon", "/b01",
+                                     "/b-1", "/b100", "/b3 ahora"};
+    for (const char* invalid : invalidCommands)
+        assert(telegramBeaconCommand(invalid) == -1);
+    puts("PASS Telegram beacon commands accept only /b0 through /b99");
+
+    constexpr uint32_t hour = 3600000;
+    StatusBeacon beacon;
+    beacon.observe(1, 0);
+    assert(!beacon.due(hour));
+    beacon.configure(2, 100);
+    beacon.observe(1, hour);
+    assert(!beacon.due(2 * hour + 99) && beacon.due(2 * hour + 100));
+    beacon.attempted(2 * hour + 100);
+    assert(!beacon.due(2 * hour + 101));
+    beacon.observe(2, 3 * hour);
+    assert(!beacon.due(8 * hour));
+    beacon.observe(3, 8 * hour);
+    assert(!beacon.due(9 * hour) && beacon.due(10 * hour));
+    beacon.observe(5, 10 * hour);  // La red no llego a observar la parada intermedia.
+    assert(!beacon.due(10 * hour) && beacon.due(12 * hour));
+    beacon.configure(0, 12 * hour);
+    assert(!beacon.due(20 * hour));
+    beacon.configure(255, 20 * hour);  // Preferencia guardada fuera de rango.
+    assert(beacon.interval() == 0);
+    beacon.configure(1, 0xfffffff0u);
+    assert(!beacon.due(hour - 17) && beacon.due(hour - 16));
+    puts("PASS Telegram beacon tracks active cycles, reconfiguration, skipped stops and millis rollover");
 }

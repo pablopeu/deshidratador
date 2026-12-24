@@ -31,6 +31,7 @@ QueueHandle_t commands = nullptr, replies = nullptr, notices = nullptr, portalRe
 std::atomic<bool> connected{false}, ap{false}, botReady{false}, otaUpdating{false};
 std::atomic<unsigned> otaProgress{0};
 std::atomic<uint32_t> stationIP{0};
+std::atomic<uint32_t> cycleTransitions{0};
 std::atomic<int> disconnectReason{-1};
 OtaGate otaGate;
 // Buffers propios de red: evitar sumar varios KB al stack mientras TLS esta activo.
@@ -47,6 +48,7 @@ constexpr char telegramHelp[] =
     "Ayuda del horno\n\n"
     "/start: estado y teclado; no inicia.\n"
     "/estado: temperatura, fase, contador y paso.\n"
+    "/b1, /b2, /b3: estado cada 1, 2 o 3 h durante un ciclo. /b1 a /b99; /b0 apaga.\n"
     "/iniciar: ciclo NUEVO desde cero y primer paso; requiere estar sin falla.\n"
     "/detener: cancela todo, tambien una reanudacion pendiente por sensor.\n\n"
     "Resistencia por SSR y ventilador independiente. Al finalizar, ENFRIANDO: resistencia OFF, "
@@ -342,6 +344,20 @@ void task(void*)
     const bool netStorageOK = p.begin("horno-net", false);
     if (!netStorageOK)
         Serial.println("[NET] ERROR: NVS de red no disponible");
+    constexpr char beaconKey[] = "beacon-hours";
+    StatusBeacon beacon;
+    if (netStorageOK)
+        beacon.configure(p.getUChar(beaconKey, 0), millis());
+    auto beaconStatus = [&]()
+    {
+        const unsigned hours = beacon.interval();
+        char message[90];
+        if (hours)
+            snprintf(message, sizeof(message), "Aviso periodico: cada %u h durante el ciclo.", hours);
+        else
+            snprintf(message, sizeof(message), "Aviso periodico: desactivado.");
+        return String(message);
+    };
     String token = p.getString("token", "");
     String idText = p.getString("chat", "");
     int64_t owner = parseID(idText.c_str());
@@ -803,6 +819,20 @@ void task(void*)
                                 known = false;
                             if (text == "Ayuda" || text == "/ayuda" || text == "/help")
                                 sendReply(telegramHelp, true, recipeKeyboard(programKeys));
+                            else if (const int interval = telegramBeaconCommand(text.c_str()); interval >= 0)
+                            {
+                                const auto hours = static_cast<uint8_t>(interval);
+                                if (!netStorageOK || (hours != beacon.interval() &&
+                                    (p.putUChar(beaconKey, hours) != sizeof(hours) ||
+                                     p.getUChar(beaconKey, 255) != hours)))
+                                    sendReply("No se pudo guardar el intervalo del aviso.", false);
+                                else
+                                {
+                                    if (hours != beacon.interval())
+                                        beacon.configure(hours, millis());
+                                    sendReply(beaconStatus().c_str(), false);
+                                }
+                            }
                             else if (!known)
                             {
                                 Reply& catalog = controlReply;
@@ -864,6 +894,8 @@ void task(void*)
                                         out = "Recuperacion del LCD solicitada.";
                                     else
                                         out += report(r.state);
+                                    if (c.action == Action::Status)
+                                        out += String("\n") + beaconStatus();
                                     if (c.action == Action::RestartSensorCycle && r.ok)
                                     {
                                         programDialog.reset();
@@ -932,6 +964,22 @@ void task(void*)
                 }
             }
         }
+        const uint32_t cycle = cycleTransitions.load();
+        const uint32_t beaconNow = millis();
+        beacon.observe(cycle, beaconNow);
+        if (bot && online && !inAP && beacon.due(beaconNow) && time(nullptr) > 1700000000)
+        {
+            // Consultar un estado nuevo. Un intento fallido no acumula avisos.
+            beacon.attempted(beaconNow);
+            Command query{Action::Status, 0, ++seq, beaconNow};
+            if (requestControl(query, controlReply) && controlReply.ok &&
+                active(controlReply.state.phase) && cycleTransitions.load() == cycle)
+            {
+                const String message = String("Aviso periodico\n") + report(controlReply.state);
+                if (cycleTransitions.load() == cycle)
+                    sendReply(message.c_str(), false);
+            }
+        }
         vTaskDelay(pdMS_TO_TICKS(20));
     }
 }
@@ -977,6 +1025,15 @@ void networkPortal(bool on)
 {
     if (portalRequests)
         xQueueOverwrite(portalRequests, &on);
+}
+
+void networkCycleActive(bool active)
+{
+    // Solo el loop de control escribe. La red puede detectar un cambio de
+    // ciclo aunque no haya observado una parada breve entre dos iteraciones.
+    const uint32_t cycle = cycleTransitions.load();
+    if (active != bool(cycle & 1u))
+        cycleTransitions.store(cycle + 1);
 }
 
 bool networkConnected()

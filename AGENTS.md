@@ -264,6 +264,12 @@ Ayuda, /ayuda y /help explican observacion, reanudacion y nuevo ciclo, sin consu
 control ni alterar borradores. Sin fase suspendida, no adivinar por contador 00:00:
 /reset_sensor deja parado y posterior /iniciar comienza nuevo. No hay /reset generico.
 
+Aviso periódico por Telegram: /b1 a /b99 en horas, /b0 desactiva. Preferencia
+verificada en horno-net/beacon-hours, default OFF. El plazo se cuenta por ciclo
+activo en Preheat/Running y al cambiar el intervalo. Fuera de esas fases no
+envía estados periódicos. La tarea de red consulta un snapshot fresco por la
+cola de Estado y evita acumular avisos durante una desconexión.
+
 ArduinoOTA horno-esp32.local UDP 3232, solamente inactivo y AP cerrado. No detener
 un ciclo para actualizar. Excluir inicio mientras OTA y viceversa; progreso LCD y ambas salidas
 OFF. No comenzar OTA durante cooldown. El nombre mDNS permanece;
