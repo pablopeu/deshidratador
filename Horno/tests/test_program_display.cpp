@@ -310,9 +310,9 @@ int main()
     edge.phase = Phase::SensorFault;
     fakeMillis += 250;
     extremes.render(edge, &named.lib);
-    assert(!memcmp(FakeLcd::cells[3], "RESET SENSOR", 12));
+    assert(!memcmp(FakeLcd::cells[3], "REVISANDO", 9));
     assert(!memcmp(FakeLcd::cells[2] + 13, "[PRG]", 5));
-    puts("PASS last of twenty steps, negative sensor value and full recovered fault label remain visible");
+    puts("PASS last of twenty steps, negative sensor value and REVISANDO label remain visible");
 
     UI deletion;
     deletion.lib.revision = 7;

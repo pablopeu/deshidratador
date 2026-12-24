@@ -78,8 +78,9 @@ const char* mainState(const Snapshot& s)
 {
     if (s.sensorObserving)
         return "REVISANDO";
-    if (s.phase == Phase::SensorFault && s.sensorOK)
-        return "RESET SENSOR";
+    // Sin ciclo suspendido tambien vuelve solo a PARADO: mientras confirma muestra REVISANDO.
+    if (s.phase == Phase::SensorFault)
+        return s.sensorOK ? "REVISANDO" : phaseName(s.phase);
     if (s.phase == Phase::Overheat)
         return "EXCESO TEMP";
     if (s.tune == TuneState::Running && !fault(s.phase))
@@ -446,7 +447,7 @@ void Display::press(const Snapshot& s, const ProgramLibrary* library)
             origin = focus;
             if (focus == 2)
             {
-                if (s.sensorObserving)
+                if (s.sensorObserving || (s.phase == Phase::SensorFault && !s.cooling))
                     return;
                 if (active(s.phase) || s.cooling || s.tune == TuneState::Running)
                     navigate(StopConfirm);
@@ -1218,11 +1219,12 @@ void Display::render(const Snapshot& s, const ProgramLibrary* library)
                      (unsigned long)(s.tuneElapsed / 1000 % 60));
             put(rows[1], 0, 20, b);
         }
-        put(rows[2], 0, 8, s.sensorObserving ? "[ESPERE]"
+        put(rows[2], 0, 8, s.sensorObserving || (s.phase == Phase::SensorFault && !s.cooling)
+                               ? "[ESPERE]"
                            : active(s.phase) || s.cooling || s.tune == TuneState::Running ? "[PARAR ]"
                            : fault(s.phase) ? "[RESET ]" : "[INICIO]");
         rows[2][19] = networkAP() ? 'A' : networkConnected() ? (char)WIFI_CONNECTED_CHAR : '-';
-        // Reservar la esquina para el reloj sin ocultar fallas ni RESET SENSOR.
+        // Reservar la esquina para el reloj sin ocultar fallas ni REVISANDO.
         const char* state = mainState(s);
         if (s.program.combined() && !active(s.phase) && !fault(s.phase) &&
             s.tune != TuneState::Running)

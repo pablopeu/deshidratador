@@ -34,7 +34,7 @@ int main()
            strstr(text, "/detener"));
     s.phase = Phase::SensorFault;
     assert(detail(Action::Start, 0, RejectReason::Active, s, text, sizeof(text)) &&
-           strstr(text, "/reanudar") && strstr(text, "/resumir") && strstr(text, "/reset_sensor"));
+           strstr(text, "se recupera solo") && strstr(text, "/resumir"));
     s.phase = Phase::Overheat;
     assert(detail(Action::Start, 0, RejectReason::Active, s, text, sizeof(text)) &&
            strstr(text, "RESET local"));

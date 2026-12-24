@@ -247,7 +247,7 @@ int main()
         Screen u;
         u.s.phase = Phase::SensorFault;
         u.s.sensorRecovered = true;
-        u.dump("reset-sensor");
+        u.dump("revisando-sensor");
     }
     {
         Screen u;

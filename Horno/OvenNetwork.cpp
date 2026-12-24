@@ -69,8 +69,8 @@ constexpr char telegramHelp[] =
     "3 lecturas frescas <83 C durante al menos 2 s y retoma tiempo y paso automaticamente, "
     "aunque la espera sea larga o haya un reinicio normal. LCD: REVISANDO / ESPERE. "
     "Las fallas recuperadas se cuentan en /estado y el aviso periodico.\n"
-    "Sin un ciclo suspendido, sigue monitoreando y avisa cuando confirma la recuperacion "
-    "del sensor. El LCD muestra RESET SENSOR y espera una orden.\n"
+    "Sin un ciclo suspendido (parado, finalizado o cooldown), sigue monitoreando; al confirmar "
+    "3 lecturas frescas <83 C durante 2 s vuelve solo a PARADO, sin iniciar.\n"
     "/reanudar (alias /reiniciar): retoma el ciclo interrumpido guardado, con su tiempo y "
     "paso. Si llevaba 7 de 8 h, queda 1 h. No suma la espera ni el apagon.\n"
     "Sin ciclo a retomar: no quedo identificado un ciclo interrumpido; puede ser una falla "
@@ -78,8 +78,9 @@ constexpr char telegramHelp[] =
     "/reset_sensor: reconoce SOLO sensor recuperado estable y deja PARADO; no inicia. "
     "Descarta la reanudacion pendiente. Luego /iniciar comienza un ciclo NUEVO desde cero. "
     "Para conservar tiempo y paso usa /reanudar antes de reconocer la falla. "
+    "Sin ciclo suspendido, el horno vuelve solo a PARADO al recuperarse el sensor. "
     "Si /iniciar dice Revisar programa, volve a elegir con /usar P01 o /manual.\n"
-    "RESET local tambien deja parado. Sobretemperatura: RESET exclusivamente local. "
+    "Sobretemperatura: RESET exclusivamente local. "
     "Memoria/sistema no admiten estas ordenes.\n\n"
     "/temp 60: objetivo manual, 20-80 C. /time 8: duracion manual, 1-99 h.\n"
     "Temp +/-1, Temp +/-5 y Horas +/-1: ajustes manuales, tambien con el ciclo en marcha. "
@@ -198,6 +199,14 @@ String report(const Snapshot& s, bool includeCycleFaults = false, const SensorCo
              t, s.temp, s.hours, m / 60, m % 60, remaining / 60, remaining % 60,
              s.relay ? "ON" : "OFF", s.fan ? "ON" : "OFF", s.rtcOK ? "OK" : "ERROR");
     String result(b);
+    if (s.phase == Phase::Preheat)
+    {
+        snprintf(b, sizeof(b), "\n%s: %lu:%02lu (el ciclo aun no empezo a contar).",
+                 s.program.combined() ? "Esperando temperatura" : "Calentando",
+                 (unsigned long)(s.preheatMs / 60000u),
+                 (unsigned long)(s.preheatMs / 1000u % 60u));
+        result += b;
+    }
     if (s.diagnostic[0])
     {
         result += "\nDiagnostico: ";
@@ -266,17 +275,13 @@ String report(const Snapshot& s, bool includeCycleFaults = false, const SensorCo
         if (s.sensorObserving)
             result += "\nREVISANDO SENSOR: resistencia OFF. Retoma tiempo y paso cuando el sensor "
                       "se estabilice. /detener cancela la reanudacion.";
-        else if (s.sensorRestartReady)
-            result += "\nSensor recuperado. /reanudar conserva tiempo y paso del ciclo interrumpido. "
-                      "/reset_sensor descarta esa reanudacion y deja PARADO.";
         else if (s.sensorRecovered)
-            result += s.stoppedCycle
-                ? "\nSensor recuperado. La detencion fue manual."
-                : "\nSensor recuperado, sin ciclo guardado para retomar. /reset_sensor deja "
-                  "PARADO; despues /iniciar empieza nuevo. Envia Ayuda.";
+            result += "\nSensor recuperado. Vuelve a PARADO automaticamente, sin iniciar; "
+                      "/reset_sensor lo reconoce ya.";
         else
-            result += "\nRESET SENSOR: salida OFF; sigue monitoreando. Se requieren 3 lecturas "
-                      "frescas <83 C durante 2 s. Al recuperarse, avisa y espera una orden.";
+            result += "\nFalla de sensor: salida OFF; sigue monitoreando. Se requieren 3 lecturas "
+                      "frescas <83 C durante 2 s; al confirmarse vuelve a PARADO automaticamente, "
+                      "sin iniciar.";
     }
     else if (s.phase == Phase::Overheat)
         result += "\nSobretemperatura enclavada: RESET exclusivamente local.";

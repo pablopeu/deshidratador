@@ -82,6 +82,26 @@ SensorRestartResult recoverSensorAutomatically(Oven& oven, uint32_t now, bool ha
     return restartSensorCycle(oven, now, hardwareOK, reserve, save);
 }
 
+// Falla de sensor sin ciclo suspendido: al confirmar lecturas estables vuelve a Idle.
+// No inicia nada, conserva una parada guardada y verifica NVS y reserva antes de guardar.
+template <typename Reserve, typename Save>
+SensorRestartResult recoverIdleSensorAutomatically(Oven& oven, uint32_t now, bool hardwareOK,
+                                                   Reserve reserve, Save save)
+{
+    if (oven.sensorObserving() || !oven.sensorRestartReady(now))
+        return SensorRestartResult::SensorNotReady;
+    if (!hardwareOK || !reserve())
+        return SensorRestartResult::Interlocked;
+    if (!oven.recoverIdleSensor(now))
+        return SensorRestartResult::SensorNotReady;
+    if (!save())
+    {
+        oven.fail(Phase::StorageFault, now);
+        return SensorRestartResult::StorageFailed;
+    }
+    return SensorRestartResult::Reset;
+}
+
 // Una notificacion por enclavamiento/arranque; lecturas repetidas no generan una tormenta.
 class SensorRecoveryNotice
 {

@@ -139,6 +139,7 @@ class Oven
     SsrControl regulator;
     Autotune tune;
     uint32_t elapsedMs = 0, lastTick = 0, lastOff = 0, lastSample = 0;
+    uint32_t preheatSince = 0;  // Inicio de la espera de temperatura; no cuenta si no es Preheat.
     bool sampled = false;
     bool recovering = false;
     ProgramRun program;
@@ -174,6 +175,7 @@ class Oven
         temp = r.temp;
         hours = r.hours;
         phase = (Phase)r.phase;
+        preheatSince = now;  // Se reancla en el primer tick con lectura fresca tras restaurar.
         ventilation.cancel();
         if (phase == Phase::Done)
             ventilation.start(now);
@@ -222,6 +224,8 @@ class Oven
         {
             if (p == Phase::Overheat)
                 overheatAt = actual;
+            if (p == Phase::Preheat)
+                preheatSince = now;
             if (active(phase) || (phase == Phase::SensorFault && active(suspendedPhase)))
             {
                 switch (p)
@@ -352,6 +356,8 @@ class Oven
             dt = 0;
             if (program.combined() && phase == Phase::Preheat)
                 waitDirection();
+            if (phase == Phase::Preheat)
+                preheatSince = now;  // No sumar apagado ni arranque a la espera.
         }
         if (stepPending)
         {
@@ -565,6 +571,23 @@ class Oven
         if (!sensorRestartReady(now) || !active(suspendedPhase))
             return false;
         resumePhase(suspendedPhase, now);
+        return true;
+    }
+
+    // Tiempo en espera de temperatura (Preheat): el ciclo todavia no cuenta sus horas.
+    // Tras restaurar no corre hasta la primera lectura fresca.
+    uint32_t preheatElapsed(uint32_t now) const
+    {
+        return phase == Phase::Preheat && !recovering ? now - preheatSince : 0;
+    }
+
+    // Falla de sensor sin ciclo suspendido (parado, finalizado o cooldown): al confirmar
+    // lecturas frescas y estables vuelve a Idle, sin iniciar ni tocar una parada guardada.
+    bool recoverIdleSensor(uint32_t now)
+    {
+        if (phase != Phase::SensorFault || active(suspendedPhase) || !sensorRestartReady(now))
+            return false;
+        change(Phase::Idle, now);
         return true;
     }
 

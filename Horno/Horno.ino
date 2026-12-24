@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v2.0.12
+// Horno de deshidratacion ESP32 - v2.0.13
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -158,6 +158,7 @@ Snapshot snapshot()
     state.sensorReport = sensorTelemetry.snapshot();
     state.stoppedCycle = active(oven.stoppedPhase);
     state.ota = networkOTAUpdating();
+    state.preheatMs = oven.preheatElapsed(now);
     state.power = oven.control.enabled() && !oven.tune.running()
                       ? oven.regulator.percent() : physical.heater ? 100 : 0;
     return state;
@@ -268,6 +269,24 @@ void reconcile(uint32_t now)
             Serial.println("Sensor recuperado automaticamente. Ciclo retomado.");
         }
     }
+    else if (!networkOTAUpdating() && oven.phase == Phase::SensorFault && !oven.sensorObserving())
+    {
+        // Sin ciclo suspendido (parado, finalizado o cooldown): vuelve solo a PARADO.
+        const auto result = recoverIdleSensorAutomatically(
+            oven, now, storageOK && watchdogOK,
+            []() { return networkReserveStart(); }, [now]() { return persist(now); });
+        if (result == SensorRestartResult::Reset)
+        {
+            announced = oven.phase;
+            announcedStep = oven.program.index;
+            announcedSerial = oven.program.serial;
+            const char* notice = active(oven.stoppedPhase)
+                ? "Sensor recuperado automaticamente. El horno vuelve a PARADO; /resumir retoma el ciclo detenido."
+                : "Sensor recuperado automaticamente. El horno vuelve a PARADO; /iniciar arranca un ciclo nuevo.";
+            networkNotice(notice);
+            Serial.println(notice);
+        }
+    }
     applyOutputs();
     networkCycleStatus(oven.program.serial, active(oven.phase));
     if (mayReleaseControl(oven, physical))
@@ -356,8 +375,10 @@ void reconcile(uint32_t now)
     if (sensorRecoveryNotice.poll(oven, now))
     {
         const char* b = active(oven.stoppedPhase)
-                            ? "Sensor recuperado. El ciclo quedo detenido. /resumir conserva tiempo y paso."
-                            : "Sensor recuperado sin ciclo a retomar. /reset_sensor deja parado; /iniciar empieza nuevo.";
+                            ? "Sensor recuperado. El horno vuelve a PARADO automaticamente; "
+                              "/resumir retoma el ciclo detenido."
+                            : "Sensor recuperado. El horno vuelve a PARADO automaticamente; "
+                              "/iniciar arranca un ciclo nuevo.";
         networkNotice(b);
         Serial.println(b);
     }

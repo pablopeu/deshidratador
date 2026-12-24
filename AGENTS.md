@@ -60,7 +60,7 @@ carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardwa
   Ayudas: cuatro filas de texto, girar desplaza una linea, pulsar vuelve; nombres
   en mayusculas en LCD (el video invertido es solo del mockup HTML).
   Sin pagina Estado ni ajustes manuales duplicados. Reloj abajo a la derecha,
-  H:MM 24 h sin cero inicial; fallas/RESET SENSOR legibles.
+  H:MM 24 h sin cero inicial; fallas y REVISANDO legibles.
 - `OvenNetwork.cpp`: tarea independiente, snapshots/colas/atomicos; nunca toca Oven,
   LCD ni GPIO. Operaciones bloqueantes de red quedan fuera del control.
 - `OtaGate`: exclusion atomica ciclo/OTA, reservada por control desde el arranque.
@@ -102,6 +102,9 @@ solo sin registros previos. Ajustes durante marcha no reinician tiempo. Contador
 empieza al primer cruce del objetivo, usa resta unsigned de millis() tolerante a
 rollover, sin sumar apagon por RTC. Acortar horas a lo ya transcurrido finaliza;
 alargar extiende. Done no se reactiva solo: requiere inicio explicito.
+Mientras Preheat espera la temperatura, /estado y el aviso informan cuanto lleva
+(Calentando o Esperando temperatura, mm:ss), sin contar paradas, fallas, reinicio
+ni pasos anteriores; se reinicia al retomar, cambiar paso o reanudar el ciclo.
 
 Histeresis +/-2 C, conservar demanda en banda; precalentamiento pide calor por debajo
 del objetivo. OFF inmediato, bloqueo OFF->ON de 10 s incluso al arrancar. Nunca
@@ -114,17 +117,23 @@ vencimiento. Tres conversiones frescas <83 C, separadas >=800 ms y durante
 >=2 s, permiten retomar automaticamente fase, contador, paso, serial y copia
 congelada. Tambien tras un reinicio normal con fase suspendida valida.
 OFF->ON conserva bloqueo de 10 s. Invalida/stale/83 C reinician confirmacion.
-Sin ciclo suspendido, monitorea, notifica recuperacion una vez y espera RESET.
+Sin ciclo suspendido (Idle, Done o cooldown), monitorea y con la misma confirmacion
+vuelve solo a Idle (PARADO) sin iniciar; comprueba NVS/watchdog y reserva OTA,
+guarda/relee el registro y, si falla el guardado, bloquea StorageFault. Conserva
+parada voluntaria y cooldown. Notifica una vez; el LCD no pide RESET: muestra
+ERROR SENSOR sin lectura y REVISANDO/[ESPERE] al confirmar.
 /reanudar (alias /reiniciar) retoma el ciclo identificado;
-/reset_sensor reconoce SOLO SensorFault recuperado estable y deja Idle sin iniciar,
-como RESET local. Descarta fase suspendida, conserva contador hasta un nuevo
-/iniciar explicito. Sin origen no adivinar: reset_sensor y luego iniciar permiten
-ciclo nuevo remoto. PARAR cancela tambien la recuperacion automatica. Conserva el avance como
-parada voluntaria; /resumir requiere recuperacion estable si persiste SensorFault. No valida revision al reanudar la copia congelada; nuevo inicio si.
+/reset_sensor reconoce SOLO SensorFault recuperado estable y deja Idle sin iniciar
+(reconoce en el acto; sin ciclo la recuperacion ya es automatica). Descarta fase
+suspendida, conserva contador hasta un nuevo /iniciar explicito. Sin origen no adivinar:
+reset_sensor y luego iniciar permiten ciclo nuevo remoto. PARAR cancela tambien la
+recuperacion automatica. Conserva el avance como parada voluntaria; /resumir requiere
+recuperacion estable si persiste SensorFault. No valida revision al reanudar la copia
+congelada; nuevo inicio si.
 Reanudaciones automatica/remota y RESET remoto comprueban NVS/watchdog y reserva OTA;
 guardan/releen el resultado antes de permitir GPIO. Las fallas de sobretemperatura,
 memoria y sistema no se reconocen remotamente. NVS/watchdog fallidos mantienen OFF.
-Mostrar RESET SENSOR cuando la lectura vuelva y se requiera intervencion.
+RESET local solo para Overheat y SystemFault; SensorFault no lo ofrece en el LCD.
 
 Control SSR: sin calibracion confirmada usa HISTERESIS; PI/PID solo con
 Ku/Pu validos guardados. Ventana 2 s, integral con anti-windup y derivada filtrada

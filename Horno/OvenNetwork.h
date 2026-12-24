@@ -157,6 +157,7 @@ struct Snapshot
     SensorReport sensorReport{};
     bool stoppedCycle = false;
     bool ota = false;  // Actualizacion OTA en curso al armar la respuesta.
+    uint32_t preheatMs = 0;  // Tiempo en Preheat sin contar el ciclo.
 };
 // Respuesta de la tarea de control al bot, con estado actualizado.
 struct Reply

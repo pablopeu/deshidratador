@@ -1685,3 +1685,28 @@ normales del SSR quedan fuera del disparo.
   cambia.
 - Pendiente verificar en el horno y con el bot real: los textos de rechazo de órdenes
   sueltas (rango, condición y paso siguiente).
+
+## 2026-12-24 — 2.0.13: recuperación del sensor sin ciclo y espera de temperatura
+
+- 180 bloques nativos y 39 pruebas JavaScript aprobados. Bloques nuevos: una falla de
+  sensor estando parado vuelve a Idle sola tras tres lecturas frescas <83 °C durante
+  2 s, con NVS y reserva OTA y guardado verificado; OTA o hardware no sano bloquean
+  sin limpiar la falla; guardado fallido deja StorageFault con salidas OFF; se
+  conserva una parada voluntaria guardada y `/resumir`; en finalizado con
+  enfriamiento el ventilador sigue acotado sin calor; con ciclo suspendido manda la
+  reanudación del ciclo; sobretemperatura sigue enclavada; un SensorFault restaurado
+  se recupera tras confirmar. El LCD comprobó ERROR SENSOR sin lectura, REVISANDO con
+  `[ESPERE]` durante la confirmación y que no ofrece diálogo de RESET para SensorFault
+  (sigue para EXCESO TEMP y ERROR SISTEMA).
+- Tiempo de espera de temperatura: se probó en manual, en programa por paso (subida y
+  bajada), tras parar y retomar, tras reinicio sin sumar apagado/arranque, con
+  desborde de millis, durante SensorFault y sin alterar el contador ni la fase
+  guardados.
+- Compilación ESP32: 1.336.704 / 1.966.080 bytes (67,99 %) y RAM global de 61.896
+  bytes. Dos slots OTA verificados. Chromium comprobó el sitio exportado bajo
+  `/deshidratador/` con `v2.0.13` y la tabla de estados actualizada.
+- Ayuda de Telegram, README, AGENTS, TELEGRAM_PROGRAMAS, mapa y simulador
+  actualizados (el LCD ya no muestra RESET SENSOR; la ilustración pasó a
+  `revisando-sensor.svg`).
+- Pendiente verificar en el horno y con el bot real: la recuperación sola con el
+  horno parado, la línea de tiempo de espera en `/estado` y el aviso de recuperación.

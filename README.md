@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión 2.0.12](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.12).
+Esta guía corresponde a la [versión 2.0.13](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.13).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -679,19 +679,24 @@ reinicio normal. Conserva fase, contador, paso y ajustes congelados. Las lectura
 inválidas, vencidas o de 83 °C o más reinician la confirmación. Los episodios
 recuperados quedan en el aviso periódico y en `/estado`.
 
-Si el registro carece de un ciclo suspendido, el horno sigue monitoreando.
-Cuando confirma la recuperación avisa una vez y el LCD muestra **RESET SENSOR**.
+Si no hay un ciclo suspendido (estaba parado, terminó o en enfriamiento), el horno
+sigue monitoreando y **vuelve solo a PARADO** al confirmar las mismas tres lecturas
+estables, sin iniciar nada. Conserva una parada voluntaria guardada para `/resumir`
+y el enfriamiento en curso. El LCD muestra **ERROR SENSOR** sin lectura válida y
+**REVISANDO / ESPERE** mientras confirma. Avisa una vez por Telegram.
 
 Desde Telegram:
 
 - **`/reanudar`** (alias `/reiniciar`) retoma el ciclo identificado. **Si llevaba
   7 de 8 horas, queda una hora**. En programas sigue el mismo paso con la copia
   congelada, aunque se haya editado la biblioteca. No suma falla, apagado ni arranque.
-- **`/reset_sensor`** reconoce exclusivamente la falla de sensor recuperado
-  estable y deja **PARADO**. Descarta la fase suspendida por la falla. Si el
-  usuario ya había detenido el ciclo, conserva su avance para `/resumir`.
-- **`/iniciar`**, después del RESET, comienza un ciclo **nuevo desde cero** y desde
-  el primer paso. Para conservar el trabajo cumplido, usar `/reanudar`.
+- **`/reset_sensor`** reconoce en el acto la falla de sensor recuperado estable
+  y deja **PARADO**, sin esperar la confirmación automática. Descarta la fase
+  suspendida por la falla; sin ciclo suspendido la recuperación ya es automática.
+  Si el usuario ya había detenido el ciclo, conserva su avance para `/resumir`.
+- **`/iniciar`**, después de la recuperación o del RESET, comienza un ciclo **nuevo
+  desde cero** y desde el primer paso. Para conservar el trabajo cumplido, usar
+  `/reanudar`.
 - **`/detener`** cancela la recuperación automática y guarda el avance como
   parada voluntaria. Si sigue en falla, `/resumir` requiere que el sensor vuelva
   a estar estable.
@@ -699,7 +704,7 @@ Desde Telegram:
 Para el mensaje **Sin ciclo a retomar**, enviar `/reset_sensor` y, cuando confirme
 PARADO, `/iniciar` para empezar de nuevo. `00:00` no prueba que hubiera un ciclo
 activo. Si no existe una fase suspendida identificada, no se puede deducir ni recuperar
-un contador ya borrado. El RESET local también deja parado.
+un contador ya borrado.
 
 Las vías de reanudación y el RESET remoto verifican sensor estable, NVS/watchdog
 y reserva OTA, y guardan/releen el resultado antes de permitir calor. Se conserva
@@ -728,7 +733,7 @@ privado autorizado en la configuración.
 | `/detener` o **Detener** | Apaga las salidas, guarda el avance y cancela la reanudación automática por sensor. |
 | `/resumir` o **Resumir** | Retoma el ciclo detenido con su fase, contador y paso guardados. |
 | `/reanudar` o `/reiniciar` | Tras SensorFault recuperado estable, retoma fase, contador y paso guardados. |
-| `/reset_sensor` | Reconoce el sensor recuperado estable y deja PARADO. Descarta la fase suspendida por la falla. |
+| `/reset_sensor` | Reconoce el sensor recuperado estable y deja PARADO. Descarta la fase suspendida por la falla; sin ciclo suspendido la recuperación es automática. |
 | `/temp 60` | Cambia el objetivo manual a 60 °C; admite 20–80. |
 | `/time 8` | Cambia la duración manual a 8 horas; admite 1–99. |
 | **Temp +5 / Temp -5** | Sube o baja cinco grados en manual. |
@@ -743,10 +748,12 @@ privado autorizado en la configuración.
 | `/borrar A` o `/borrar P01` | Borra una letra o un programa. Pide confirmar con **Guardar**. |
 | `/manual` | Vuelve al modo manual. No inicia el ciclo. |
 | `/cancelar` o **Cancelar** | Descarta el borrador del asistente sin guardar. |
-| **Ayuda**, `/ayuda` o `/help` | Muestra comandos y cómo salir de RESET SENSOR, sin cerrar el borrador. |
+| **Ayuda**, `/ayuda` o `/help` | Muestra comandos y cómo seguir ante una falla de sensor, sin cerrar el borrador. |
 
 Telegram muestra el tiempo transcurrido y restante en horas y minutos, por
-ejemplo `10:30 h` y `05:30 h` para un ciclo de 16 horas.
+ejemplo `10:30 h` y `05:30 h` para un ciclo de 16 horas. Mientras espera la
+temperatura agrega cuánto lleva en esa espera (`Calentando: 12:34` en manual o
+`Esperando temperatura: 0:45` en un programa), que no cuenta para el ciclo.
 
 En modo programado, /temp y /time se rechazan para conservar los pasos
 elegidos. Los botones **Temp** también ajustan un ciclo manual en marcha, como
@@ -906,16 +913,16 @@ no significa que se haya reconocido la falla.
 
 | Mensaje o situación | Qué hacer |
 | --- | --- |
-| Error de sensor o lectura `ERR` | Revisar la lectura y la conexión del sensor. La falla queda retenida. |
-| `REVISANDO / ESPERE` | Hay un ciclo suspendido. El horno lo retoma al confirmar lecturas estables. `/detener` cancela esa reanudación. |
-| `RESET SENSOR`, con lectura normal | El sensor volvió a responder y el horno espera una intervención. `/reset_sensor` reconoce y deja parado. |
+| Error de sensor o lectura `ERR` (`ERROR SENSOR`) | No hay lectura válida. La salida queda apagada y el muestreo continúa; al confirmar lecturas estables se recupera solo. Revisar la lectura y la conexión del sensor. |
+| `REVISANDO` / `[ESPERE]` | El sensor está confirmando tres lecturas frescas menores de 83 °C. Con ciclo suspendido lo retoma; `/detener` cancela esa reanudación. Sin ciclo, vuelve solo a PARADO sin iniciar. |
 | `EXCESO TEMP` | Se alcanzó el límite de protección de 85 °C. Esperar a que la lectura sea válida y menor de 83 °C antes de reconocer. |
 | Error de memoria | Resolver el problema de guardado antes de intentar iniciar. No borrar la memoria para ocultar el error. |
 | `ERROR SISTEMA` | Consultá el diagnóstico en Telegram. Elegí **RESET > Sí** en el LCD. Si las comprobaciones pasan, queda **PARADO** con los ajustes guardados. |
 
-![Sensor recuperado con RESET pendiente](docs/imagenes/reset-sensor.svg)
+![Sensor recuperado confirmando lecturas](docs/imagenes/revisando-sensor.svg)
 
-Cuando corresponde reconocer la falla y el sensor está fresco y por debajo de
+Con una falla de sensor no hace falta tocar RESET: el horno se recupera solo. Para
+**EXCESO TEMP** o **ERROR SISTEMA**, cuando la lectura está fresca y por debajo de
 83 °C, elegí **RESET** en la principal y confirmá **Sí**. El equipo queda parado;
 **no arranca por reconocer el error**. Hace falta un INICIO explícito.
 Para ERROR SISTEMA, el RESET comprueba watchdog, encoder, memoria, sensor
@@ -1005,7 +1012,7 @@ Las instrucciones para iniciarlo están al final, en
 | ¿Por qué el calefactor no se enciende inmediatamente? | Puede estar esperando una lectura válida, el bloqueo de encendido de 10 s o que baje la temperatura. Revisá el estado y la temperatura medida. |
 | Fin muestra `--:--`. | Hace falta reloj válido y mantenimiento en marcha; en combinado también tiene que ser el último paso. |
 | El LCD salió de WiFi, pero Horno-Setup sigue visible. | Es lo previsto: la pantalla vence a los 5 s y la red temporal tiene hasta 5 min. |
-| El sensor volvió a medir y sigue RESET SENSOR. | Si falta un ciclo suspendido, /reset_sensor deja parado para iniciar uno nuevo. REVISANDO / ESPERE indica que el equipo sigue esperando para reanudar automáticamente. |
+| El sensor volvió a medir y aparece REVISANDO. | Está confirmando tres lecturas frescas <83 °C durante 2 s. Con ciclo suspendido lo retoma; sin ciclo vuelve solo a PARADO sin iniciar. |
 | ¿Los cambios del editor HTML ya están en el equipo? | Quedan en el navegador. El archivo exportado requiere una actualización posterior del firmware. |
 
 ---

@@ -156,14 +156,18 @@ suspendido bloquea por sistema. Se conserva el mínimo OFF de 10 segundos y
 el guardado verificado antes de permitir calor. Las fallas recuperadas aparecen
 en el recuento de `/estado` y del aviso periódico.
 
-Sin un ciclo suspendido, el horno sigue monitoreando y avisa una vez cuando
-confirma la recuperación. Se mantienen los comandos del operador:
+Sin un ciclo suspendido (parado, finalizado o en cooldown), el horno sigue
+monitoreando y al confirmar la recuperación vuelve solo a Idle (PARADO), sin
+iniciar, con guardado verificado y reserva OTA; avisa una vez. El LCD muestra
+ERROR SENSOR sin lectura y REVISANDO / ESPERE al confirmar, sin pedir RESET.
+Se mantienen los comandos del operador:
 
 - `/reanudar` y alias `/reiniciar`: conservan fase, contador, indice, serial y pasos
   congelados. Siete horas de ocho dejan una. Running sigue contando aunque enfriara;
   Preheat conserva su direccion de subida/bajada. No consulta una biblioteca editada.
 - `/reset_sensor`: solo SensorFault recuperado estable. Guarda Idle y descarta la
-  fase suspendida; no inicia, ni borra el contador. Luego `/iniciar` comienza un
+  fase suspendida; no inicia, ni borra el contador. Sin ciclo suspendido la
+  recuperación ya es automática y este comando solo la reconoce en el acto. Luego `/iniciar` comienza un
   ciclo NUEVO desde cero y primer paso, sujeto a revision de biblioteca vigente.
   Si cambio, usar `/usar Pxx` o `/manual` tras el reconocimiento antes de iniciar.
 - `/detener`: cancela la recuperacion automatica y guarda el avance como parada
@@ -176,7 +180,7 @@ confirma la recuperación. Se mantienen los comandos del operador:
 **Sin ciclo a retomar** no se deduce de 00:00: puede faltar el origen por migracion
 de una falla de <=1.7.5 o porque ocurrio estando parado. No inventa estado previo.
 /reset_sensor y posterior /iniciar permiten empezar nuevo sin ir al equipo.
-RESET local sigue dejando Idle. Sobretemperatura requiere reconocimiento local;
+Sobretemperatura y ERROR SISTEMA requieren RESET local;
 memoria/sistema no admiten estos comandos.
 
 Un rechazo de Telegram explica el motivo, el rango o la condicion que falta y como

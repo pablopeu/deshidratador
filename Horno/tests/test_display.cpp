@@ -86,8 +86,9 @@ int main()
     puts("PASS UI signed edit and limits");
     puts("PASS fixed focus marker and blinking edit block");
 
-    // Reconocer falla mediante RESET y Si, sin emitir un inicio.
-    s.phase = Phase::SensorFault;
+    // Reconocer falla mediante RESET y Si, sin emitir un inicio (EXCESO TEMP).
+    s.phase = Phase::Overheat;
+    s.sensorOK = true;
     d.rotate(2, s);
     d.press(s);
     d.rotate(1, s);
@@ -95,10 +96,14 @@ int main()
     assert(d.read(action, value) && action == Action::Acknowledge);
     puts("PASS UI fault acknowledge");
 
+    // SensorFault no pide RESET: con lectura valida confirma y muestra REVISANDO.
     // El LCD no debe escribir texto sin cambios y solo una celda cuando cambia un digito.
+    s.phase = Phase::SensorFault;
+    s.sensorOK = true;
     draw(d, s);
-    assert(!memcmp(FakeLcd::cells[3], "RESET SENSOR", 12));
-    puts("PASS recovered sensor shows RESET SENSOR while fault remains latched");
+    assert(!memcmp(FakeLcd::cells[3], "REVISANDO", 9));
+    assert(!memcmp(FakeLcd::cells[2] + 1, "ESPERE]", 7));  // El foco marca > sobre [ESPERE].
+    puts("PASS recovered sensor shows REVISANDO instead of asking for RESET");
     int n = FakeLcd::writes;
     draw(d, s);
     assert(FakeLcd::writes == n);
@@ -205,16 +210,16 @@ int main()
     assert(!memcmp(FakeLcd::cells[3] + 15, " 0:05", 5));
     s.phase = Phase::SensorFault;
     draw(clockView, s);
-    assert(!memcmp(FakeLcd::cells[3], "RESET SENSOR", 12));
+    assert(!memcmp(FakeLcd::cells[3], "REVISANDO", 9));
     assert(!memcmp(FakeLcd::cells[3] + 16, "0:05", 4));
     clockView.rotate(-1, s);
     draw(clockView, s);
     assert(FakeLcd::cells[2][13] == '>');
-    assert(!memcmp(FakeLcd::cells[3], "RESET SENSOR", 12));
+    assert(!memcmp(FakeLcd::cells[3], "REVISANDO", 9));
     s.rtcOK = false;
     draw(clockView, s);
     assert(!memcmp(FakeLcd::cells[3] + 15, "--:--", 5));
-    puts("PASS local 24-hour clock, no zero hour padding, invalid RTC and full fault label");
+    puts("PASS local 24-hour clock, no zero hour padding, invalid RTC and REVISANDO label");
 
     // Editar hora y minutos no toca el hardware hasta elegir Guardar.
     Display clockEdit;
@@ -461,11 +466,16 @@ int main()
     s.sensorObserving = false;
     s.sensorOK = true;
     draw(checking, s);
-    assert(!memcmp(FakeLcd::cells[3], "RESET SENSOR", 12));
+    assert(!memcmp(FakeLcd::cells[3], "REVISANDO", 9));
+    assert(!memcmp(FakeLcd::cells[2] + 1, "ESPERE]", 7));
     checking.press(s);
     draw(checking, s);
-    assert(!memcmp(FakeLcd::cells[0], "RECONOCER ERROR?", 16));
-    puts("PASS sensor observation shows ESPERE/REVISANDO and blocks RESET dialog until manual intervention is required");
+    assert(!checking.read(action, value));
+    assert(!memcmp(FakeLcd::cells[3], "REVISANDO", 9));
+    s.sensorOK = false;
+    draw(checking, s);
+    assert(!memcmp(FakeLcd::cells[3], "ERROR SENSOR", 12));
+    puts("PASS sensor observation shows ESPERE/REVISANDO without local RESET dialog");
 
     Display cooling;
     beginTestDisplay(cooling);
@@ -481,8 +491,10 @@ int main()
     cooling.press(s);
     assert(cooling.read(action, value) && action == Action::Stop);
     s.phase = Phase::SensorFault;
+    s.sensorOK = true;
     draw(cooling, s);
-    assert(!memcmp(FakeLcd::cells[3], "RESET SENSOR", 12));
+    assert(!memcmp(FakeLcd::cells[3], "REVISANDO", 9));
+    assert(!memcmp(FakeLcd::cells[2] + 1, "PARAR ]", 7));
     s.cooling = s.fan = false;
     s.phase = Phase::Done;
     draw(cooling, s);

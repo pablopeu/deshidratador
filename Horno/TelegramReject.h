@@ -96,8 +96,8 @@ inline bool telegramRejectDetail(Action a, int value, RejectReason reason, const
                              "ya hay un ciclo activo; para empezar uno nuevo, primero /detener");
                 else if (phase == Phase::SensorFault)
                     snprintf(out, size,
-                             "hay una falla de sensor pendiente; espera la recuperacion y usa "
-                             "/reanudar, /resumir o /reset_sensor");
+                             "hay una falla de sensor pendiente; al confirmar lecturas estables "
+                             "se recupera solo. /resumir retoma una parada guardada");
                 else if (phase == Phase::Overheat)
                     snprintf(out, size,
                              "hay sobretemperatura enclavada; se reconoce solo con RESET local");
