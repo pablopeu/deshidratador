@@ -1,4 +1,4 @@
-/* Mapa documental del firmware 2.0.3. No ejecuta ni simula el controlador. */
+/* Mapa documental del firmware 2.0.4. No ejecuta ni simula el controlador. */
 (() => {
     'use strict';
     const node = (id, col, row, title, type, body, facts = [], extra = {}) =>
@@ -18,7 +18,7 @@
                 node('stop',0,3,'PARAR / detener','normal','Cancela el ciclo completo. Un inicio posterior vuelve a cero y al primer paso.',['En LCD pide confirmación; /detener se aplica directamente.','Si había falla de sensor, cancela su reanudación pero conserva la falla hasta reconocerla.']),
                 node('done',1,4,'FINALIZADO\nDone','normal','Terminó la duración manual o el último paso. SSR OFF; abre cooldown con ventilador ON.',['FIN grande centrado: primer giro/pulsación cierra sin acciones; no reaparece para ese ciclo.','Un nuevo INICIO comienza un ciclo nuevo.']),
                 node('protection',2,2,'¿Se detectó\nuna protección?','wait','Las protecciones se evalúan durante el funcionamiento. La salida se apaga sin esperar al mínimo de OFF.',['Sensor inválido o vencido: SensorFault.','85 °C o más: Overheat. Memoria y sistema tienen prioridad sobre las fallas térmicas.'],{decision:true,jump:'fallas'}),
-                node('sensor',2,3,'ERROR SENSOR\nSensorFault','wait','Guarda el ciclo interrumpido y mantiene OFF. Reanuda automáticamente si el sensor se estabiliza y hay un ciclo suspendido identificado.',['La lectura sigue monitoreándose durante la falla.','REVISANDO/ESPERE es una presentación de SensorFault; no es otro estado persistido.'],{jump:'sensor-auto'}),
+                node('sensor',2,3,'ERROR SENSOR\nSensorFault','wait','Guarda el ciclo interrumpido y mantiene OFF. Reanuda automáticamente si el sensor se estabiliza y hay un ciclo suspendido identificado.',['La lectura sigue monitoreándose durante la falla. El estado registra el primer síntoma: respuesta del bus, CRC, vencimiento o datos de la sonda.','REVISANDO/ESPERE es una presentación de SensorFault; no es otro estado persistido.'],{jump:'sensor-auto'}),
                 node('hot',2,4,'SOBRETEMPERATURA\nOverheat','wait','Con 85 °C o más queda enclavada, incluso si ya había falla de sensor.',['Solo RESET local con sensor fresco y menos de 83 °C.','Reconocer deja PARADO; no retoma el ciclo.'],{jump:'fallas'}),
                 node('blocked',2,5,'ERROR MEMORIA\nERROR SISTEMA','blocked','StorageFault requiere diagnóstico. SystemFault admite RESET local con las comprobaciones de salud aprobadas.',['La salida queda apagada. Un reinicio común no reconoce un bloqueo que quedó guardado.','Se necesita diagnosticar y corregir la causa; no hay borrado automático ni rescate de registros corruptos.'],{source:'Oven.h · Horno.ino · RunStorage.h',jump:'fallas'})
             ],
@@ -179,7 +179,7 @@
         nodes:[
             node('active',1,0,'Preheat / Running\nventilador ON','active','Ventilación continua durante todo el ciclo, descansos de resistencia y pasos de bajada incluidos.',['GPIO 4: SSR; GPIO 23: relé de ventilador.','El permiso de calor requiere ventilador ordenado ON; no mide giro.'],{source:'Outputs.h · Horno.ino'}),
             node('done',1,1,'Done · ENFRIANDO\nresistencia OFF','wait','Solo fin manual/último paso, incluido acortar horas a lo transcurrido. No suma tiempo al programa ni cambia su contador.',['Cooldown auxiliar en RAM: no agrega Phase ni cambia run-v2.','Done restaurado abre nueva ventana acotada desde el arranque.'],{source:'Oven.h · Ventilation.h'}),
-            node('check',1,2,'¿≤35 °C por 30 s\no 20 min desde fin?','normal','Lecturas frescas continuas a 35 °C o menos permiten terminar antes. Invalidez, >35 °C o hueco reinician estabilidad, no el máximo.',['20 minutos es límite de ventilación, no confirmación de horno frío.','Con sensor inválido la resistencia permanece apagada.'],{decision:true,source:'Ventilation.h'}),
+            node('check',1,2,'¿≤35 °C por 30 s\no 20 min desde fin?','normal','Lecturas frescas continuas a 35 °C o menos permiten terminar antes. Invalidez, >35 °C o hueco reinician estabilidad, no el máximo. El aviso de cierre informa motivo, duración y lectura fresca si existe.',['20 minutos es límite de ventilación, no confirmación de horno frío.','Con sensor inválido la resistencia permanece apagada.'],{decision:true,source:'Ventilation.h'}),
             node('off',1,3,'Ventilador OFF\nDone permanece','normal','Mantiene el ciclo terminado. Un nuevo INICIO explícito puede empezar otro ciclo.',[],{source:'Outputs.h · Horno.ino'}),
             node('fault',2,2,'Falla durante\nenfriamiento','wait','SensorFault conserva ventilación acotada, sin fase para reanudar. Overheat, StorageFault y SystemFault apagan ambas salidas.',['Un sensor fallado durante ciclo activo conserva la política anterior: ambas OFF y recuperación protegida.'],{jump:'fallas',source:'Oven.h · Outputs.h'}),
             node('stop',0,2,'PARAR / detener\ncancela cooldown','normal','Orden explícita: apaga ambas salidas. Una parada anticipada no abre cooldown.',['/iniciar durante cooldown puede comenzar un ciclo nuevo protegido sin soltar la reserva Control.'],{source:'Oven.h · Horno.ino'}),
@@ -347,7 +347,7 @@
         if(canTry){const link=document.createElement('a');link.className='detail-demo';
             link.href=reading?(document.body.dataset.reading||'lectura.html'):(document.body.dataset.simulator||'./');
             link.textContent=reading?'Probar la temperatura grande ↗':'Abrir el simulador LCD ↗';$('detail-links').append(link);}
-        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 2.0.3.`;
+        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 2.0.4.`;
         if(updateHash) history.replaceState(null,'',`#${current.id}/${n.id}`);
     }
     function applyZoom(value, reset = false) {
@@ -398,7 +398,7 @@
         const css=element('style');
         css.textContent=Array.from(document.styleSheets).flatMap(sheet=>Array.from(sheet.cssRules)).map(rule=>rule.cssText).join('\n');copy.insertBefore(css,copy.firstChild);
         const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml;charset=utf-8'})), link=document.createElement('a');
-        link.href=url;link.download=`horno-2.0.3-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        link.href=url;link.download=`horno-2.0.4-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     });
     let drag;
     viewport.addEventListener('pointerdown',event=>{
