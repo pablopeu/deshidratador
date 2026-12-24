@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión 2.0.3](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.3).
+Esta guía corresponde a la [versión 2.0.4](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.4).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -743,6 +743,19 @@ enclavada cuenta una vez. Si el ciclo se reanuda tras una falla de sensor,
 conserva el recuento y el plazo del aviso. Un ciclo nuevo empieza el recuento de cero. Tras reiniciar el ESP32,
 se conserva en el resumen el episodio de sensor que quedó guardado con
 el ciclo suspendido.
+
+Los episodios de sensor se agrupan por el primer síntoma detectado: bus sin
+respuesta, sonda sin identificar, respuesta en ceros, CRC incorrecto, muestra
+vencida, lectura fuera de rango o patrones compatibles con reinicio de la sonda
+o alimentación insuficiente. Un episodio restaurado puede quedar sin clasificar.
+El detalle describe lo que observó el controlador. Para atribuirlo a la sonda,
+al cable o a su alimentación hace falta comprobar el montaje.
+
+Al terminar el enfriamiento, Telegram indica el motivo, cuánto duró y la
+temperatura final si tiene una lectura fresca. En sobretemperatura, el
+diagnóstico distingue la temperatura del disparo de la lectura actual.
+El autotune distingue el límite de 45 minutos del ensayo del límite de
+15 minutos por tramo y, si falta respuesta, muestra la subida máxima medida.
 
 ### Crear letras desde Telegram
 

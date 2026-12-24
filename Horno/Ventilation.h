@@ -23,6 +23,11 @@ class Ventilation
         return pending;
     }
 
+    uint32_t elapsed(uint32_t now) const
+    {
+        return now - since;
+    }
+
     void start(uint32_t now)
     {
         pending = true;

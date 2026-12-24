@@ -31,18 +31,28 @@ inline const char* faultCauseText(FaultCause cause)
 }
 
 inline void describeFault(char* out, size_t size, Phase phase, FaultCause cause, int bootReason,
-                          bool fresh, bool sensorOK, float actual)
+                          bool fresh, float actual, SensorIssue issue = SensorIssue::Unknown,
+                          float trigger = NAN)
 {
     if (phase == Phase::SystemFault || phase == Phase::StorageFault)
         snprintf(out, size, "%s: %s. Motivo del ultimo arranque: %d.", phaseName(phase),
                  faultCauseText(cause == FaultCause::None ? FaultCause::Restored : cause), bootReason);
+    else if (phase == Phase::Overheat && isfinite(trigger))
+    {
+        if (fresh)
+            snprintf(out, size, "EXCESO TEMP: disparo a %.1f C (limite %d C). Lectura actual: %.1f C.",
+                     trigger, (int)cfg::HIGH_LIMIT, actual);
+        else
+            snprintf(out, size, "EXCESO TEMP: disparo a %.1f C (limite %d C). Sin lectura fresca.",
+                     trigger, (int)cfg::HIGH_LIMIT);
+    }
     else if (phase == Phase::Overheat && fresh)
         snprintf(out, size, "EXCESO TEMP: limite alcanzado (%d C). Lectura actual: %.1f C.", (int)cfg::HIGH_LIMIT, actual);
     else if (phase == Phase::Overheat)
         snprintf(out, size, "EXCESO TEMP: limite de %d C alcanzado.", (int)cfg::HIGH_LIMIT);
     else if (phase == Phase::SensorFault)
-        snprintf(out, size, "ERROR SENSOR: %s.", fresh ? "lectura recuperada; fallo enclavado"
-                     : sensorOK ? "sin lectura reciente" : "lectura invalida o sin conversion valida");
+        snprintf(out, size, "ERROR SENSOR: %s%s.", sensorIssueText(issue),
+                 fresh ? "; lectura recuperada" : "");
 }
 
 enum class SystemReset : uint8_t { Unavailable, Storage, Watchdog, Encoder, Sensor, Busy, Cleared };

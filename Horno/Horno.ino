@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v2.0.3
+// Horno de deshidratacion ESP32 - v2.0.4
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -128,7 +128,7 @@ Snapshot snapshot()
     state.sensorRestartReady = state.sensorRecovered && active(oven.suspendedPhase);
     if (fault(oven.phase))
         describeFault(state.diagnostic, sizeof(state.diagnostic), oven.phase, faultCause,
-                      bootReason, oven.fresh(now), oven.sensorOK, oven.actual);
+                      bootReason, oven.fresh(now), oven.actual, oven.sensorFaultIssue, oven.overheatAt);
     state.fan = physical.fan;
     state.cooling = oven.ventilation.cooling();
     state.control = oven.control;
@@ -138,6 +138,8 @@ Snapshot snapshot()
     state.tuneElapsed = oven.tune.elapsed(now);
     state.tuneCycles = oven.tune.cycles;
     state.tuneStability = oven.tune.stability;
+    state.tuneTimeout = oven.tune.timeout;
+    state.tuneRise = oven.tune.temperatureRise();
     state.cycleFaults = oven.cycleFaults;
     state.power = oven.control.enabled() && !oven.tune.running()
                       ? oven.regulator.percent() : physical.heater ? 100 : 0;
@@ -265,10 +267,17 @@ void reconcile(uint32_t now)
                      (unsigned long)oven.tune.target, tuneName(announcedTune), detail);
         }
         else
+        {
+            char detail[80];
+            describeTuneStop(detail, sizeof(detail), announcedTune, oven.tune.timeout,
+                             oven.tune.temperatureRise(), oven.tune.target);
+            if (announcedTune == TuneState::Sensor && oven.phase == Phase::SensorFault)
+                snprintf(detail, sizeof(detail), "Sensor: %s.", sensorIssueText(oven.sensorFaultIssue));
             snprintf(notice, sizeof(notice), "Autotune: %s. %s", tuneName(announcedTune),
-                     announcedTune == TuneState::Ready
+                     detail[0] ? detail : announcedTune == TuneState::Ready
                          ? "Revise y GUARDE en CFG > PID-Autotune; no inicia ciclo."
                          : "Consulte CFG > PID-Autotune; /detener cancela.");
+        }
         networkNotice(notice);
         Serial.println(notice);
     }
@@ -283,9 +292,26 @@ void reconcile(uint32_t now)
                     ? "Enfriamiento: limite de 20 min alcanzado. Ventilador OFF; no confirma temperatura."
                     : active(oven.phase)
                         ? "Nuevo ciclo explicito: termina el enfriamiento y mantiene ventilacion."
-                        : "Enfriamiento cancelado. Salidas OFF.";
-        networkNotice(notice);
-        Serial.println(notice);
+                        : fault(oven.phase) ? "Enfriamiento cancelado por falla. Salidas OFF."
+                                           : "Enfriamiento cancelado. Salidas OFF.";
+        if (announcedCooling)
+        {
+            networkNotice(notice);
+            Serial.println(notice);
+        }
+        else
+        {
+            char measurement[30], message[sizeof(Notice::text)];
+            if (oven.fresh(now))
+                snprintf(measurement, sizeof(measurement), "%.1f C", oven.actual);
+            else
+                snprintf(measurement, sizeof(measurement), "sin lectura fresca");
+            const unsigned long seconds = oven.ventilation.elapsed(now) / 1000u;
+            snprintf(message, sizeof(message), "%s Duracion %lu:%02lu; %s.", notice,
+                     seconds / 60, seconds % 60, measurement);
+            networkNotice(message);
+            Serial.println(message);
+        }
     }
     // Notificar solo transiciones, no en cada vuelta del loop.
     if (!oven.sensorObserving() &&
@@ -299,7 +325,7 @@ void reconcile(uint32_t now)
         char b[sizeof(Notice::text)];
         if (fault(announced))
             describeFault(b, sizeof(b), announced, faultCause, bootReason,
-                          oven.fresh(now), oven.sensorOK, oven.actual);
+                          oven.fresh(now), oven.actual, oven.sensorFaultIssue, oven.overheatAt);
         else if (oven.program.combined())
             snprintf(b, sizeof(b), "P%02ld paso %lu/%lu %c: %s", (long)oven.program.selected + 1,
                      (unsigned long)oven.program.index + 1, (unsigned long)oven.program.count,
@@ -322,19 +348,36 @@ void reconcile(uint32_t now)
 
 // Conversion DS18B20 no bloqueante. A 12 bits se esperan 800 ms antes de leer; el loop sigue
 // atendiendo el control.
+SensorReading readTemperature()
+{
+    DeviceAddress address;
+    if (!ds.getAddress(address, 0))
+        return {NAN, ow.reset() ? SensorIssue::Address : SensorIssue::NoPresence};
+    if (address[0] != DS18B20MODEL)
+    {
+        const float value = ds.getTempC(address);
+        return {value, value == DEVICE_DISCONNECTED_C ? SensorIssue::Unknown : SensorIssue::None};
+    }
+    uint8_t data[9];
+    if (!ds.readScratchPad(address, data))
+        return {NAN, SensorIssue::NoPresence};
+    return decodeDs18b20(data, ow.crc8(data, 8) == data[8]);
+}
+
 void sensorService(uint32_t now)
 {
     if (conversion && now - conversionStart >= cfg::SENSOR_CONVERSION_MS)
     {
         conversion = false;
-        float t = ds.getTempCByIndex(0);
+        const auto reading = readTemperature();
         if (cfg::SERIAL_VERBOSE)
-            Serial.printf("[DS] t=%.2f C espera=%lu ms\n", t,
+            Serial.printf("[DS] t=%.2f C espera=%lu ms\n", reading.temperature,
                           (unsigned long)(now - conversionStart));
         Phase previousPhase = oven.phase;
-        oven.sample(t, millis());
+        oven.sample(reading.temperature, millis(), reading.issue);
         if (oven.phase != previousPhase && fault(oven.phase))
-            Serial.printf("[FALLA NUEVA] %s, lectura=%.2f C\n", phaseName(oven.phase), t);
+            Serial.printf("[FALLA NUEVA] %s, lectura=%.2f C\n", phaseName(oven.phase),
+                          reading.temperature);
         if (!oven.relay)
             applyOutputs();
     }

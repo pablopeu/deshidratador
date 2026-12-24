@@ -37,8 +37,8 @@ OtaGate otaGate;
 // Buffers propios de red: evitar sumar varios KB al stack mientras TLS esta activo.
 Reply controlReply;
 RecipeOutput recipeOutput;
-// Cada respuesta incluye cuatro contadores de fallas de 32 bits.
-static_assert(sizeof(Command) <= 192 && sizeof(Reply) <= 1616, "Presupuesto de colas");
+// La respuesta incluye el desglose de sensor y los datos del ensayo.
+static_assert(sizeof(Command) <= 192 && sizeof(Reply) <= 1664, "Presupuesto de colas");
 
 // Teclado de respuesta de Telegram, no botones inline.
 constexpr char keyboard[] =
@@ -136,6 +136,12 @@ String report(const Snapshot& s, bool includeCycleFaults = false)
                 result += b;
             }
         }
+        describeTuneStop(b, sizeof(b), s.tune, s.tuneTimeout, s.tuneRise, s.tuneTarget);
+        if (b[0])
+        {
+            result += '\n';
+            result += b;
+        }
         if (s.tune == TuneState::Running)
         {
             snprintf(b, sizeof(b), "\nEnsayo: %lu:%02lu; periodos %u/5, maximo 45 min.",
@@ -192,6 +198,16 @@ String report(const Snapshot& s, bool includeCycleFaults = false)
         else
             snprintf(b, sizeof(b), "\nFallas registradas del ciclo: 0");
         result += b;
+        for (unsigned i = 1; i < static_cast<unsigned>(SensorIssue::Count); ++i)
+        {
+            if (counts.sensorByIssue[i])
+            {
+                snprintf(b, sizeof(b), "\n- Sensor / %s: %lu",
+                         sensorIssueText(static_cast<SensorIssue>(i)),
+                         (unsigned long)counts.sensorByIssue[i]);
+                result += b;
+            }
+        }
     }
     return result;
 }

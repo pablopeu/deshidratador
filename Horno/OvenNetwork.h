@@ -149,6 +149,8 @@ struct Snapshot
     float power = 0;
     char diagnostic[120]{};
     CycleFaults cycleFaults{};
+    TuneTimeout tuneTimeout = TuneTimeout::None;
+    float tuneRise = 0;
 };
 // Respuesta de la tarea de control al bot, con estado actualizado.
 struct Reply

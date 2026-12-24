@@ -1541,3 +1541,15 @@ normales del SSR quedan fuera del disparo.
 - Build ESP32 aprobado. Aplicación de 1.323.664 / 1.966.080 bytes (67,33 %) y RAM
   global de 61.400 bytes. Dos slots OTA verificados.
 - Pendiente comprobar el comportamiento en el horno y con el bot real.
+
+## 2026-12-24 — 2.0.4: detalle de fallas y avisos
+
+- Pasaron 155 bloques C++ y 39 pruebas JavaScript. Se verificó el decodificado
+  del DS18B20, distinción de CRC y patrones de diagnóstico, conservación del
+  primer síntoma por episodio, lectura vencida y temperatura de disparo.
+  Las pruebas de autotune distinguen el límite total del límite por tramo.
+- Chromium verificó el sitio exportado. Build ESP32 aprobado con una aplicación
+  de 1.325.696 / 1.966.080 bytes (67,43 %) y RAM global de 61.496 bytes.
+  Dos slots OTA verificados.
+- Queda verificar con la sonda real la clasificación de pérdidas de comunicación
+  y la entrega de los avisos por Telegram.

@@ -16,6 +16,8 @@ enum class TuneState : uint8_t
     Unstable
 };
 
+enum class TuneTimeout : uint8_t { None, Total, Leg };
+
 inline const char* tuneName(TuneState state)
 {
     switch (state)
@@ -145,6 +147,12 @@ class Autotune
     uint32_t target = 60;
     ControlSettings result;
     TuneStability stability;
+    TuneTimeout timeout = TuneTimeout::None;
+
+    float temperatureRise() const
+    {
+        return largest - initial;
+    }
 
     bool running() const
     {
@@ -189,7 +197,10 @@ class Autotune
         else if (actual >= cfg::HIGH_LIMIT - 2 || actual >= target + 8.0f)
             abort(TuneState::Limit);
         else if (now - since >= cfg::TUNE_MAX_MS || now - legAt >= cfg::TUNE_LEG_MS)
+        {
+            timeout = now - since >= cfg::TUNE_MAX_MS ? TuneTimeout::Total : TuneTimeout::Leg;
             abort(TuneState::Timeout);
+        }
         else if (now - since >= cfg::TUNE_RESPONSE_MS && largest - initial < 1.0f)
             abort(TuneState::NoResponse);
         if (!running() || now - since < cfg::MIN_OFF_MS)
@@ -236,3 +247,18 @@ class Autotune
         return running() && heat;
     }
 };
+
+inline void describeTuneStop(char* text, size_t size, TuneState state,
+                             TuneTimeout timeout, float rise, uint32_t target)
+{
+    if (state == TuneState::Timeout)
+        snprintf(text, size, "%s", timeout == TuneTimeout::Total
+                 ? "Alcanzo el limite total de 45 min." : "Paso 15 min sin cambiar de tramo.");
+    else if (state == TuneState::NoResponse)
+        snprintf(text, size, "Subida maxima %.2f C en 3 min (minimo 1 C).", rise);
+    else if (state == TuneState::Limit)
+        snprintf(text, size, "Corte a %lu C durante el ensayo.",
+                 (unsigned long)(target + 8 < cfg::HIGH_LIMIT - 2 ? target + 8 : cfg::HIGH_LIMIT - 2));
+    else
+        text[0] = '\0';
+}

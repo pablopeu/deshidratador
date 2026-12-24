@@ -3,6 +3,7 @@
 #include "ProgramTypes.h"
 #include "Ventilation.h"
 #include "Autotune.h"
+#include "SensorDiagnostics.h"
 #include <stdint.h>  // C/C++ standard library (no Arduino library to install)
 #include <math.h>  // C/C++ standard library (no Arduino library to install)
 #include <stddef.h>  // C/C++ standard library (no Arduino library to install)
@@ -59,6 +60,13 @@ inline const char* phaseName(Phase p)
 struct CycleFaults
 {
     uint32_t sensor = 0, overheat = 0, storage = 0, system = 0;
+    uint32_t sensorByIssue[static_cast<unsigned>(SensorIssue::Count)]{};
+
+    void addSensor(SensorIssue issue)
+    {
+        ++sensor;
+        ++sensorByIssue[static_cast<unsigned>(issue)];
+    }
 };
 
 // Formato binario NVS v1. Conservar orden, tamanos y magic al modificar el firmware.
@@ -110,6 +118,8 @@ class Oven
     int temp = cfg::DEFAULT_TEMP, hours = cfg::DEFAULT_HOURS;
     Phase phase = Phase::Idle;
     CycleFaults cycleFaults;
+    SensorIssue sensorFaultIssue = SensorIssue::Unknown;
+    float overheatAt = NAN;
     float actual = NAN;
     bool sensorOK = false, relay = false, demand = false, dirty = false;
     // relay conserva su nombre interno: ahora solicita solo la resistencia (SSR).
@@ -142,6 +152,8 @@ class Oven
     {
         tune = Autotune{};
         cycleFaults = {};
+        sensorFaultIssue = SensorIssue::Unknown;
+        overheatAt = NAN;
         output(false, now);
         program = ProgramRun{};
         program.manualTemp = r.temp;
@@ -192,11 +204,13 @@ class Oven
             ventilation.cancel();
         if (phase != p)
         {
+            if (p == Phase::Overheat)
+                overheatAt = actual;
             if (active(phase) || (phase == Phase::SensorFault && active(suspendedPhase)))
             {
                 switch (p)
                 {
-                    case Phase::SensorFault: ++cycleFaults.sensor; break;
+                    case Phase::SensorFault: cycleFaults.addSensor(sensorFaultIssue); break;
                     case Phase::Overheat: ++cycleFaults.overheat; break;
                     case Phase::StorageFault: ++cycleFaults.storage; break;
                     case Phase::SystemFault: ++cycleFaults.system; break;
@@ -216,13 +230,17 @@ class Oven
     }
 
     // Enclavar falla; las fallas de memoria/sistema tienen prioridad sobre las termicas.
-    void fail(Phase p, uint32_t now)
+    void fail(Phase p, uint32_t now, SensorIssue issue = SensorIssue::Unknown)
     {
         if (!fault(phase) || p == Phase::StorageFault || p == Phase::SystemFault ||
             (p == Phase::Overheat && phase == Phase::SensorFault))
         {
-            if (p == Phase::SensorFault && active(phase))
-                suspendedPhase = phase;
+            if (p == Phase::SensorFault && phase != p)
+            {
+                sensorFaultIssue = issue;
+                if (active(phase))
+                    suspendedPhase = phase;
+            }
             change(p, now);
         }
     }
@@ -234,7 +252,7 @@ class Oven
     }
 
     // Validar lectura DS18B20 (incluye rechazo de -127 C) y corte absoluto de sobretemperatura.
-    void sample(float t, uint32_t now)
+    void sample(float t, uint32_t now, SensorIssue issue = SensorIssue::None)
     {
         const bool continuous = sampled && fresh(now);
         lastSample = now;
@@ -259,7 +277,8 @@ class Oven
         }
         if (!sensorOK)
         {
-            fail(Phase::SensorFault, now);
+            fail(Phase::SensorFault, now, issue != SensorIssue::None ? issue :
+                 isfinite(t) ? SensorIssue::OutOfRange : SensorIssue::Unknown);
         }
         else if (t >= cfg::HIGH_LIMIT)
         {
@@ -297,7 +316,7 @@ class Oven
             sensorOK = false;
             actual = NAN;
             sensorStableReadings = 0;
-            fail(Phase::SensorFault, now);
+            fail(Phase::SensorFault, now, SensorIssue::Expired);
         }
         if (!fresh(now))
         {

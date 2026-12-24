@@ -317,6 +317,7 @@ int main()
     oven = tuning();
     for (uint32_t now = 3000; now <= cfg::TUNE_RESPONSE_MS + 2000; now += 1000) at(oven, now, 25);
     assert(oven.tune.state == TuneState::NoResponse && !oven.relay);
+    assert(oven.tune.temperatureRise() == 0);
     oven = tuning();
     at(oven, 3000, 68);
     assert(oven.tune.state == TuneState::Limit && !oven.relay);
@@ -331,6 +332,7 @@ int main()
     at(oven, 11000, 61);
     for (uint32_t now = 12000; now <= 912000; now += 1000) at(oven, now, 61);
     assert(oven.tune.state == TuneState::Timeout && !oven.relay);
+    assert(oven.tune.timeout == TuneTimeout::Leg);
     oven = tuning(UINT32_MAX - 5000);
     for (uint32_t dt = 3000; dt <= cfg::TUNE_RESPONSE_MS + 2000; dt += 1000)
         at(oven, UINT32_MAX - 5000 + dt, 25);
@@ -349,6 +351,7 @@ int main()
             trace.update(ms, ms, 60 + amplitude * cos(2 * 3.141592654 * seconds / period), true);
         }
         assert(trace.state == (slow ? TuneState::Timeout : TuneState::Unstable));
+        assert(trace.timeout == (slow ? TuneTimeout::Total : TuneTimeout::None));
         assert(!trace.result.calibrated());
         if (!slow)
         {

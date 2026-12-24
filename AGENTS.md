@@ -272,6 +272,13 @@ y se reinician con INICIO nuevo. Al arrancar el ESP32 se conserva del resumen
 solo el episodio de sensor pendiente identificado en el registro. Reanudar el ciclo
 tras una falla de sensor conserva esos contadores y el plazo del aviso. El
 episodio recuperado se muestra en el resumen sin aviso individual de Telegram.
+El reporte conserva el primer síntoma de cada episodio: presencia/identificación
+1-Wire, respuesta en ceros, CRC, lectura vencida o fuera de rango y patrones
+de reinicio o alimentación. Los detalles viven en RAM y no identifican por sí
+solos una pieza averiada. Una falla de sensor restaurada cuenta sin subtipo.
+Los avisos de enfriamiento muestran motivo, duración y lectura fresca si existe.
+Sobretemperatura separa lectura de disparo y actual. Autotune distingue plazo
+total, plazo de tramo y subida insuficiente sin cambiar los límites.
 
 ArduinoOTA horno-esp32.local UDP 3232, solamente inactivo y AP cerrado. No detener
 un ciclo para actualizar. Excluir inicio mientras OTA y viceversa; progreso LCD y ambas salidas

@@ -307,20 +307,25 @@ int main()
         Oven o;
         at(o, 0, 60);
         assert(o.start(0));
-        at(o, 1000, -127);
-        at(o, 2000, -127);
+        o.sample(NAN, 1000, SensorIssue::Crc);
+        o.sample(NAN, 2000, SensorIssue::NoPresence);
+        o.tick(2000);
         assert(o.cycleFaults.sensor == 1);
+        assert(o.sensorFaultIssue == SensorIssue::Crc);
+        assert(o.cycleFaults.sensorByIssue[static_cast<unsigned>(SensorIssue::Crc)] == 1);
         at(o, 3000, 60);
         at(o, 4000, 60);
         at(o, 5000, 60);
         assert(o.resumeSensorCycle(5000) && o.cycleFaults.sensor == 1);
-        at(o, 6000, -127);
+        o.tick(8001);
         assert(o.cycleFaults.sensor == 2);
-        at(o, 7000, 85);
-        assert(o.cycleFaults.overheat == 1);
-        at(o, 8000, 60);
-        assert(o.acknowledge(8000) && o.cycleFaults.sensor == 2);
-        assert(o.start(8000) && o.cycleFaults.sensor == 0 && o.cycleFaults.overheat == 0);
+        assert(o.cycleFaults.sensorByIssue[static_cast<unsigned>(SensorIssue::Expired)] == 1);
+        at(o, 8500, 87);
+        assert(o.cycleFaults.overheat == 1 && o.overheatAt == 87);
+        at(o, 8600, 60);
+        assert(o.overheatAt == 87);
+        assert(o.acknowledge(8600) && o.cycleFaults.sensor == 2);
+        assert(o.start(8600) && o.cycleFaults.sensor == 0 && o.cycleFaults.overheat == 0);
         o.fail(Phase::SystemFault, 9000);
         o.fail(Phase::SystemFault, 9100);
         assert(o.cycleFaults.system == 1 && o.cycleFaults.storage == 0);
@@ -332,5 +337,22 @@ int main()
         storage.fail(Phase::StorageFault, 1000);
         assert(storage.cycleFaults.storage == 1 && storage.cycleFaults.system == 0);
         puts("PASS cycle fault counts track distinct incidents, resume, restart and fault types");
+    }
+    {
+        uint8_t data[9]{};
+        assert(decodeDs18b20(data, true).issue == SensorIssue::Empty);
+        data[0] = 0x50;
+        data[1] = 0x05;
+        assert(decodeDs18b20(data, false).issue == SensorIssue::Crc);
+        assert(decodeDs18b20(data, true).temperature == 85);
+        data[6] = 0x0c;
+        assert(decodeDs18b20(data, true).issue == SensorIssue::ResetPattern);
+        data[0] = 0xff;
+        data[1] = 0x07;
+        assert(decodeDs18b20(data, true).issue == SensorIssue::PowerPattern);
+        data[0] = 0x58;
+        data[1] = 0xff;
+        assert(decodeDs18b20(data, true).temperature == -10.5f);
+        puts("PASS DS18B20 scratchpad decoding distinguishes transport and status patterns from valid readings");
     }
 }

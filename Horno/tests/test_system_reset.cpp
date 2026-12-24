@@ -49,9 +49,9 @@ int main()
     assert(acknowledgeSystem(oven, 3200, true, true, true, false, false, reserve, save) == SystemReset::Storage);
     assert(oven.phase == Phase::StorageFault && !oven.relay);
     char text[160]{};
-    describeFault(text, sizeof(text), Phase::SystemFault, FaultCause::Restored, 3, true, true, 25);
+    describeFault(text, sizeof(text), Phase::SystemFault, FaultCause::Restored, 3, true, 25);
     assert(strstr(text, "causa original no registrada") && strstr(text, "arranque: 3"));
-    describeFault(text, sizeof(text), Phase::SystemFault, FaultCause::WatchdogReset, 6, true, true, 25);
+    describeFault(text, sizeof(text), Phase::SystemFault, FaultCause::WatchdogReset, 6, true, 25);
     assert(strstr(text, "watchdog con ciclo activo") && strstr(text, "arranque: 6"));
     puts("PASS local system recovery verifies health, OTA exclusion, durable Idle and safe outputs");
 }

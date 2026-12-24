@@ -28,7 +28,7 @@ Debiandev y que exista `Horno/Secrets.h` con las claves del equipo.
 ```bash
 cd /home/pablo/horno
 ota_repo=$(pwd)
-ota_tag=v2.0.3
+ota_tag=v2.0.4
 ota_host=horno-esp32.local
 ota_debian_ip=192.168.68.117
 

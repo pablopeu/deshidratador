@@ -1,0 +1,50 @@
+#pragma once
+#include <math.h>  // Biblioteca estandar C++
+#include <stdint.h>  // Biblioteca estandar C++
+
+enum class SensorIssue : uint8_t
+{
+    None, NoPresence, Address, Empty, Crc, Expired, OutOfRange, ResetPattern, PowerPattern,
+    Unknown, Count
+};
+
+inline const char* sensorIssueText(SensorIssue issue)
+{
+    switch (issue)
+    {
+        case SensorIssue::NoPresence: return "bus sin respuesta";
+        case SensorIssue::Address: return "sonda no identificada";
+        case SensorIssue::Empty: return "respuesta en ceros";
+        case SensorIssue::Crc: return "CRC incorrecto";
+        case SensorIssue::Expired: return "lectura vencida";
+        case SensorIssue::OutOfRange: return "lectura fuera de rango";
+        case SensorIssue::ResetPattern: return "patron de reinicio de sonda";
+        case SensorIssue::PowerPattern: return "patron de alimentacion insuficiente";
+        default: return "causa sin clasificar";
+    }
+}
+
+struct SensorReading
+{
+    float temperature;
+    SensorIssue issue = SensorIssue::None;
+};
+
+// El llamador comprueba la presencia y el CRC con la biblioteca OneWire.
+inline SensorReading decodeDs18b20(const uint8_t (&data)[9], bool crcOK)
+{
+    bool nonzero = false;
+    for (uint8_t byte : data)
+        nonzero |= byte != 0;
+    if (!nonzero)
+        return {NAN, SensorIssue::Empty};
+    if (!crcOK)
+        return {NAN, SensorIssue::Crc};
+    // Mismos patrones que reconoce la versión fijada de DallasTemperature.
+    const int raw = (int(data[1]) << 8) | data[0];
+    if (raw == 0x0550 && data[6] == 0x0c)
+        return {NAN, SensorIssue::ResetPattern};
+    if (raw == 0x07ff)
+        return {NAN, SensorIssue::PowerPattern};
+    return {(raw < 0x8000 ? raw : raw - 0x10000) / 16.0f};
+}
