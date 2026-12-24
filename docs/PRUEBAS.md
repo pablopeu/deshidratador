@@ -1529,3 +1529,15 @@ normales del SSR quedan fuera del disparo.
   1.323.888 / 1.966.080 bytes (67,34 %) y RAM global de 61.416 bytes. Dos slots OTA
   verificados.
 - Pendiente confirmar el resumen en el bot y ESP32 reales.
+
+## 2026-12-23 — 2.0.3: reanudación automática tras fallas de sensor prolongadas
+
+- Pasaron 154 bloques C++ y 39 pruebas JavaScript. Se simularon desconexiones de
+  30 segundos y una hora, lecturas intermitentes, reinicio normal y por watchdog
+  con una pausa guardada, cancelación por PARAR y errores de guardado al retomar.
+  El ciclo recuperó su fase, paso y tiempo tras confirmar lecturas estables.
+- El estado periódico conserva la cuenta de episodios sin generar un aviso
+  individual de recuperación. Chromium verificó el sitio exportado.
+- Build ESP32 aprobado. Aplicación de 1.323.664 / 1.966.080 bytes (67,33 %) y RAM
+  global de 61.400 bytes. Dos slots OTA verificados.
+- Pendiente comprobar el comportamiento en el horno y con el bot real.

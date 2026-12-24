@@ -73,7 +73,7 @@ struct Bench
         oven.output(true, start);
         physical = true;
         at(start + 1000, NAN);
-        assert(oven.phase == Phase::SensorFault && !physical && oven.sensorObserving(start + 1000));
+        assert(oven.phase == Phase::SensorFault && !physical && oven.sensorObserving());
         assert(memory.writes == 1);
     }
     bool save(uint32_t now)
@@ -135,7 +135,7 @@ int main()
         }
         bench.at(14000, 40);
         assert(bench.result == SensorRestartResult::Started && bench.autoResumes == 1);
-        assert(bench.oven.phase == Phase::Running && !bench.oven.sensorAutoPending);
+        assert(bench.oven.phase == Phase::Running && !bench.oven.sensorObserving());
         assert(bench.oven.cycleFaults.sensor == 1);
         assert(bench.oven.elapsedMs == 7u * 3600000u && bench.memory.writes == 2);
         assert(bench.oven.program.index == original.index && bench.oven.program.serial == original.serial);
@@ -154,66 +154,45 @@ int main()
     }
     puts("PASS automatic resume preserves seven of eight hours and frozen step, saves before GPIO, excludes OTA and keeps ten-second OFF lockout");
 
-    for (uint32_t last : {15999u, 16000u, 16001u})
+    for (uint32_t outage : {30000u, 3600000u})
     {
-        Bench bench;
-        bench.at(last - 2000, 40);
-        bench.at(last - 1000, 40);
-        bench.at(last, 40);
-        assert(bench.autoResumes == (last < 16000 ? 1u : 0u));
-        assert(bench.notices == (last < 16000 ? 0u : 1u));
-        if (last >= 16000)
-        {
-            bench.at(last + 1000, 40);
-            assert(!bench.physical && bench.oven.phase == Phase::SensorFault && bench.notices == 1);
-            assert(restartSensorCycle(bench.oven, last + 1000, true,
-                [&bench]() { return bench.gate.takeControl(); },
-                [&bench, last]() { return bench.save(last + 1000); }) == SensorRestartResult::Started);
-            assert(bench.oven.elapsedMs == 7u * 3600000u);
-        }
+        Bench bench(true);
+        const uint32_t recovered = 11000 + outage;
+        bench.at(recovered - 1000, NAN);
+        assert(bench.oven.sensorObserving() && !bench.physical && bench.notices == 0);
+        bench.at(recovered, 40);
+        bench.at(recovered + 1000, 40);
+        assert(!bench.autoResumes && !bench.physical);
+        bench.at(recovered + 2000, 40);
+        assert(bench.autoResumes == 1 && bench.notices == 0);
+        assert(bench.oven.elapsedMs == 7u * 3600000u && bench.oven.program.index == 2);
+        assert(bench.oven.cycleFaults.sensor == 1);
     }
-    puts("PASS five-second boundary is strict; late recovery notifies once and waits for explicit resume without losing time");
+    puts("PASS automatic resume after 30 seconds or one hour preserves the cycle and sends no recovery notice");
 
     Bench flaky;
-    flaky.at(12000, 40);
-    flaky.at(13000, NAN);
-    flaky.at(14000, 40);
-    flaky.at(15000, 40);
-    flaky.at(16000, 40);
-    assert(!flaky.autoResumes && flaky.notices == 1 && !flaky.oven.sensorAutoPending);
-    assert(flaky.oven.sensorFaultSince == 11000);
-    puts("PASS intermittent invalid readings reset confirmation but never extend the original observation window");
+    flaky.at(42000, 40);
+    flaky.at(43000, NAN);
+    flaky.at(44000, 40);
+    flaky.at(45000, 40);
+    assert(!flaky.autoResumes && !flaky.physical);
+    flaky.at(46000, 40);
+    assert(flaky.autoResumes == 1 && flaky.notices == 0 && flaky.oven.cycleFaults.sensor == 1);
+    puts("PASS intermittent invalid readings reset confirmation without cancelling automatic recovery");
 
     Bench stale;
-    stale.oven.acknowledge(11000); // Invalido: no modifica el enclavamiento.
     stale.oven.phase = Phase::Running;
-    stale.oven.sensorAutoPending = false;
     stale.oven.sensorOK = true;
-    stale.oven.actual = stale.oven.lastGoodActual = 40;
-    stale.oven.lastSample = stale.oven.lastGoodSample = 10000;
-    stale.oven.tick(13001);
-    stale.reconcile(13001);
-    assert(stale.oven.sensorObserving(13001));
-    stale.at(14000, 40);
-    stale.at(15000, 40);
-    stale.at(16000, 40);
-    assert(stale.autoResumes == 1);
-
-    for (float previous : {40.0f, 83.0f})
-    {
-        Bench old;
-        old.oven.phase = Phase::Running;
-        old.oven.sensorAutoPending = false;
-        old.oven.lastGoodActual = previous;
-        old.oven.lastGoodSample = previous == 40 ? 0 : 10000;
-        old.at(11000, NAN);
-        assert(!old.oven.sensorObserving(11000));
-        old.at(12000, 40);
-        old.at(13000, 40);
-        old.at(14000, 40);
-        assert(!old.autoResumes && old.notices == 1);
-    }
-    puts("PASS stale detection can recover briefly; missing/old/hot last-good reading never authorizes automatic resume");
+    stale.oven.actual = 40;
+    stale.oven.lastSample = 10000;
+    stale.oven.tick(40001);
+    stale.reconcile(40001);
+    assert(stale.oven.sensorObserving());
+    stale.at(41000, 40);
+    stale.at(42000, 40);
+    stale.at(43000, 40);
+    assert(stale.autoResumes == 1 && stale.notices == 0);
+    puts("PASS stale reading stops heat and permits recovery only after fresh stable samples");
 
     Bench ota;
     assert(ota.gate.takeOta());
@@ -224,21 +203,24 @@ int main()
     ota.at(16000, 40);
     ota.gate.giveOta();
     ota.at(17000, 40);
-    assert(!ota.autoResumes && ota.notices == 1);
+    assert(ota.autoResumes == 1 && ota.notices == 0);
     for (bool reset : {false, true})
         for (int failure : {1, 2, 3, 4})
         {
             Bench bench;
-            bench.memory.failOn = 2;
-            bench.memory.failure = failure;
             if (reset)
-                bench.oven.sensorAutoPending = false;
+            {
+                assert(bench.oven.stop(11500));
+                bench.reconcile(11500);
+            }
+            bench.memory.failOn = bench.memory.writes + 1;
+            bench.memory.failure = failure;
             bench.at(12000, 40);
             bench.at(13000, 40);
             bench.at(14000, 40);
             const auto result = reset ? bench.reset(14000) : bench.result;
             assert(result == SensorRestartResult::StorageFailed && !bench.physical);
-            assert(bench.oven.phase == Phase::StorageFault && !bench.oven.sensorAutoPending);
+            assert(bench.oven.phase == Phase::StorageFault && !bench.oven.sensorObserving());
         }
     puts("PASS OTA blocks resumption; automatic resume and remote reset fail OFF on failed/partial/stale/corrupt writes");
 
@@ -294,10 +276,21 @@ int main()
     reboot.at(1000, 40);
     reboot.at(2000, 40);
     reboot.at(3000, 40);
-    assert(!reboot.autoResumes && reboot.notices == 1 && reboot.oven.phase == Phase::SensorFault);
-    assert(reboot.oven.suspendedPhase == Phase::Running && reboot.oven.program.index == 2);
+    assert(reboot.autoResumes == 1 && reboot.notices == 0 && reboot.oven.phase == Phase::Running);
+    assert(reboot.oven.program.index == 2 && reboot.oven.elapsedMs == 7u * 3600000u);
+    assert(reboot.oven.cycleFaults.sensor == 1);
+
+    Bench abnormal(true);
+    restoreRun(abnormal.oven, saved, 0);
+    CycleLoad source;
+    if (recoveryBlocked(storedPhaseForRecovery(saved, source), CycleReset::Watchdog, true))
+        abnormal.oven.fail(Phase::SystemFault, 0);
+    abnormal.at(1000, 40);
+    abnormal.at(2000, 40);
+    abnormal.at(3000, 40);
+    assert(!abnormal.autoResumes && !abnormal.physical && abnormal.oven.phase == Phase::SystemFault);
     Bench resetProgram(true);
-    resetProgram.oven.sensorAutoPending = false;
+    assert(resetProgram.oven.stop(11500));
     resetProgram.at(12000, 40);
     resetProgram.at(13000, 40);
     resetProgram.at(14000, 40);
@@ -311,7 +304,7 @@ int main()
     wrap.at(wrap.base + 3000, 40);
     wrap.at(wrap.base + 4000, 40);
     assert(wrap.autoResumes == 1 && wrap.oven.elapsedMs == 7u * 3600000u);
-    puts("PASS reboot retains cycle but never reopens automatic window; observation and confirmation work across millis rollover");
+    puts("PASS normal reboot resumes a saved sensor interruption; watchdog blocks; fresh confirmation handles millis rollover");
 
     for (Phase phase : {Phase::Idle, Phase::Preheat, Phase::Running, Phase::Done,
                         Phase::Overheat, Phase::StorageFault, Phase::SystemFault})
@@ -325,7 +318,6 @@ int main()
     }
     Bench unknown;
     unknown.oven.suspendedPhase = Phase::Idle;
-    unknown.oven.sensorAutoPending = false;
     unknown.at(12000, 40);
     unknown.at(13000, 40);
     unknown.at(14000, 40);

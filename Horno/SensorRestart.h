@@ -52,12 +52,12 @@ SensorRestartResult resetSensorFault(Oven& oven, uint32_t now, bool hardwareOK,
     return SensorRestartResult::Reset;
 }
 
-// La ventana solo vive en RAM: un reboot de una falla nunca habilita autoarranque.
+// Retomar solo el ciclo identificado, incluso si la pausa por sensor fue larga.
 template <typename Reserve, typename Save>
 SensorRestartResult recoverSensorAutomatically(Oven& oven, uint32_t now, bool hardwareOK,
                                              Reserve reserve, Save save)
 {
-    if (!oven.sensorObserving(now))
+    if (!oven.sensorObserving())
         return SensorRestartResult::SensorNotReady;
     return restartSensorCycle(oven, now, hardwareOK, reserve, save);
 }
@@ -72,7 +72,7 @@ class SensorRecoveryNotice
     {
         if (oven.phase != Phase::SensorFault)
             announced = false;
-        if (announced || oven.sensorObserving(now) || !oven.sensorRestartReady(now))
+        if (announced || oven.sensorObserving() || !oven.sensorRestartReady(now))
             return false;
         announced = true;
         return true;

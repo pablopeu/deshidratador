@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v2.0.2
+// Horno de deshidratacion ESP32 - v2.0.3
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -123,7 +123,7 @@ Snapshot snapshot()
         memcpy(state.programName, library.programs[oven.program.selected].name,
                sizeof(state.programName));
     const uint32_t now = millis();
-    state.sensorObserving = oven.sensorObserving(now);
+    state.sensorObserving = oven.sensorObserving();
     state.sensorRecovered = oven.sensorRestartReady(now);
     state.sensorRestartReady = state.sensorRecovered && active(oven.suspendedPhase);
     if (fault(oven.phase))
@@ -236,16 +236,17 @@ void reconcile(uint32_t now)
         applyOutputs();
     if (oven.dirty || (active(oven.phase) && now - lastSave >= cfg::SAVE_MS))
         persist(now);
-    if (!networkOTAUpdating() && oven.sensorObserving(now))
+    if (!networkOTAUpdating() && oven.sensorObserving())
     {
         const auto result = recoverSensorAutomatically(
             oven, now, storageOK && watchdogOK,
             []() { return networkReserveStart(); }, [now]() { return persist(now); });
         if (result == SensorRestartResult::Started)
         {
-            const char* b = "Sensor recuperado automaticamente. Ciclo retomado con tiempo y paso guardados.";
-            networkNotice(b);
-            Serial.println(b);
+            announced = oven.phase;
+            announcedStep = oven.program.index;
+            announcedSerial = oven.program.serial;
+            Serial.println("Sensor recuperado automaticamente. Ciclo retomado.");
         }
     }
     applyOutputs();
@@ -287,7 +288,7 @@ void reconcile(uint32_t now)
         Serial.println(notice);
     }
     // Notificar solo transiciones, no en cada vuelta del loop.
-    if (!oven.sensorObserving(now) &&
+    if (!oven.sensorObserving() &&
         (announced != oven.phase ||
          (oven.program.combined() &&
           (announcedStep != oven.program.index || announcedSerial != oven.program.serial))))
@@ -781,7 +782,7 @@ void setup()
             snprintf(b, sizeof(b), "Alimentacion recuperada. Ciclo retomado sin contar el corte.");
         networkNotice(b);
     }
-    else if (fault(oven.phase))
+    else if (fault(oven.phase) && !oven.sensorObserving())
         networkNotice(snapshot().diagnostic);
     lastSave = millis();
     oven.lastTick = millis();

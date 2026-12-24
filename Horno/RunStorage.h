@@ -146,6 +146,8 @@ inline void restoreRun(Oven& oven, const RunRecord& r, uint32_t now)
     oven.restore(r.cycle, now);
     oven.program = r.program;
     oven.suspendedPhase = (Phase)r.suspendedPhase;
+    if (oven.sensorObserving())
+        oven.cycleFaults.sensor = 1;
 }
 
 // Evaluar el estado guardado aunque restore haya terminado o parado un legado.

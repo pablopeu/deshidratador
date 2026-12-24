@@ -79,7 +79,7 @@ El mockup también permite comprobar la falla a 85 °C y su RESET local bajo 83 
 El guardado usa localStorage en este navegador y este origen (IP/puerto), con
 la clave `horno.ui.programas.v1`. Otro navegador o una URL distinta tienen su
 propia memoria. Las pantallas de WiFi y reloj son simuladas; CFG abre el menú
-de configuración y muestra la versión 2.0.2.
+de configuración y muestra la versión 2.0.3.
 
 La UI está escrita en JavaScript para explorar el diseño sin compilar. No ejecuta
 Display.cpp/Oven.h ni implementa las transacciones binarias de NVS, lectura física
@@ -176,16 +176,11 @@ patrones existentes. La galería y el simulador muestran la misma forma del firm
 
 ## Sensor y Telegram
 
-El firmware recupera automaticamente una falla breve del sensor durante un ciclo
-activo, dentro de una ventana de 5 s y tras confirmar tres conversiones frescas
-<83 C durante >=2 s. Si vence, espera /reanudar para conservar el ciclo o
-/reset_sensor para quedar parado; despues /iniciar comienza un ciclo nuevo.
-No cambia el contador al reanudar ni permite reconocer otras fallas remotamente.
-
-Este mockup conserva las simulaciones anteriores de fallas y RESET local; no
-emula la ventana de cinco segundos, /reset_sensor ni el transporte Telegram.
-El mapa describe el aviso periódico de Telegram y el resumen de fallas por tipo.
-Ambos requieren el firmware y el bot.
+El firmware recupera automáticamente un ciclo suspendido por falla de sensor
+al confirmar tres conversiones frescas <83 °C durante al menos dos segundos.
+Sin un ciclo identificado, el horno espera el RESET del operador. La web
+permite explorar los mensajes y el RESET local sin emular la reanudación del
+sensor ni el transporte de Telegram.
 Los estados REVISANDO/ESPERE y RESET se comprueban con Display.cpp nativo; la
 recuperacion, persistencia, tiempos y OTA se prueban en C++. La version visible
 esta sincronizada. Las pruebas fisicas quedan pendientes.
@@ -195,7 +190,7 @@ esta sincronizada. Las pruebas fisicas quedan pendientes.
 Abrir **flujo.html** en el mismo servidor del mockup (por ejemplo,
 http://192.168.68.117:8136/flujo.html). El enlace tambien esta en la portada.
 
-Documenta 2.0.2 en once diagramas, incluidos ventilador/cooldown y PI/PID/autotune: vista general, arranque
+Documenta 2.0.3 en once diagramas, incluidos ventilador/cooldown y PI/PID/autotune: vista general, arranque
 y memoria, ciclo/regulacion, recuperacion automatica del sensor, intervencion
 por Telegram/RESET, configuracion/LCD, programas/biblioteca, red/OTA y fallas.
 Cada nodo tiene condiciones, salidas y archivos fuente; los nodos con enlace

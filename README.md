@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión 2.0.2](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.2).
+Esta guía corresponde a la [versión 2.0.3](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.3).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -661,19 +661,16 @@ Ante una lectura inválida o vencida, la salida se apaga inmediatamente y se gua
 la falla con el contador y el paso interrumpidos. La última lectura correcta
 **nunca se usa para permitir calor**.
 
-Si había un ciclo activo y una lectura correcta menor de 83 °C de hasta 5 segundos
-de antigüedad, se abre una ventana de **5 segundos desde el primer fallo**.
-El LCD muestra **REVISANDO** y **ESPERE**, con la salida OFF. Si dentro de ese plazo
-se obtienen **tres conversiones válidas y frescas, menores de 83 °C**, separadas
-al menos 800 ms y durante al menos dos segundos, el ciclo **se retoma solo**.
-Conserva fase, contador, paso y ajustes congelados. El tiempo en falla no se suma.
-Se genera un aviso de recuperación automática, sin garantizar entrega.
+Si había un ciclo activo identificado, el LCD muestra **REVISANDO / ESPERE**
+y el horno sigue tomando muestras. Cuando confirma **tres conversiones frescas,
+menores de 83 °C**, separadas al menos 800 ms y durante al menos dos segundos,
+**retoma el mismo ciclo automáticamente**, incluso tras una espera larga o un
+reinicio normal. Conserva fase, contador, paso y ajustes congelados. Las lecturas
+inválidas, vencidas o de 83 °C o más reinician la confirmación. Los episodios
+recuperados quedan en el aviso periódico y en `/estado`.
 
-Si vence la ventana, no había una lectura correcta reciente o la falla estaba
-ya guardada al reiniciar, queda esperando al operador. Sigue monitoreando al
-sensor; al confirmar su recuperación envía un aviso una vez por enclavamiento/
-arranque, sin iniciar el ciclo. En el LCD queda RESET SENSOR al volver la lectura.
-Una nueva lectura inválida reinicia la confirmación, pero no extiende los 5 segundos.
+Si el registro carece de un ciclo suspendido, el horno sigue monitoreando.
+Cuando confirma la recuperación avisa una vez y el LCD muestra **RESET SENSOR**.
 
 Desde Telegram:
 
@@ -697,8 +694,8 @@ Las dos vías de reanudación y el RESET remoto verifican sensor estable, NVS/wa
 y reserva OTA, y guardan/releen el resultado antes de permitir calor. Se conserva
 el bloqueo OFF→ON de 10 s: retomar el contador no significa encendido inmediato.
 **85 °C enclava sobretemperatura inmediata**, incluso durante la observación.
-Sobretemperatura y ERROR SISTEMA requieren RESET local. ERROR MEMORIA requiere resolver la causa. Una falla guardada no vuelve a abrir la ventana automática al
-reiniciar el ESP32: necesita orden explícita.
+Sobretemperatura y ERROR SISTEMA requieren RESET local. ERROR MEMORIA requiere resolver la causa. Tras un reinicio anormal con un ciclo activo o suspendido, ERROR SISTEMA
+bloquea también la reanudación automática.
 
 La ayuda del bot está en **Ayuda**, `/ayuda` o `/help`, incluso durante un borrador.
 
@@ -743,8 +740,9 @@ si el ciclo sigue activo.
 El aviso periódico y `/estado` muestran el total de fallas del ciclo y la
 cantidad por tipo: sensor, sobretemperatura, memoria y sistema. Una falla
 enclavada cuenta una vez. Si el ciclo se reanuda tras una falla de sensor,
-conserva el recuento y el plazo del aviso. El recuento empieza de cero en
-un ciclo nuevo o al reiniciar el ESP32.
+conserva el recuento y el plazo del aviso. Un ciclo nuevo empieza el recuento de cero. Tras reiniciar el ESP32,
+se conserva en el resumen el episodio de sensor que quedó guardado con
+el ciclo suspendido.
 
 ### Crear letras desde Telegram
 
@@ -827,17 +825,20 @@ Durante la marcha se guarda un punto de recuperación cada 30 segundos y tambié
 al cambiar de fase o de paso. Un corte repentino puede hacer perder hasta esos
 30 segundos no guardados. Si estaba contando mantenimiento, recupera ese contador
 aunque se haya enfriado; si estaba esperando la temperatura, sigue esperando.
-Un ciclo finalizado no vuelve a empezar solo.
+Un ciclo finalizado sigue **FINALIZADO** y puede repetir el enfriamiento con
+la resistencia apagada. Un reinicio por watchdog, excepción o causa desconocida
+con ciclo activo o suspendido queda en **ERROR SISTEMA**.
 
 ### Entender los mensajes de error
 
-Una falla deja la salida apagada. Que vuelva a aparecer una lectura de temperatura
+Una falla apaga la resistencia. Que vuelva a aparecer una lectura de temperatura
 no significa que se haya reconocido la falla.
 
 | Mensaje o situación | Qué hacer |
 | --- | --- |
 | Error de sensor o lectura `ERR` | Revisar la lectura y la conexión del sensor. La falla queda retenida. |
-| `RESET SENSOR`, con lectura normal | El sensor volvió a responder. Durante los primeros 5 s puede retomar automáticamente; después, /reanudar retoma el ciclo guardado. /reset_sensor reconoce y deja parado. |
+| `REVISANDO / ESPERE` | Hay un ciclo suspendido. El horno lo retoma al confirmar lecturas estables. `/detener` cancela esa reanudación. |
+| `RESET SENSOR`, con lectura normal | El sensor volvió a responder y el horno espera una intervención. `/reset_sensor` reconoce y deja parado. |
 | `EXCESO TEMP` | Se alcanzó el límite de protección de 85 °C. Esperar a que la lectura sea válida y menor de 83 °C antes de reconocer. |
 | Error de memoria | Resolver el problema de guardado antes de intentar iniciar. No borrar la memoria para ocultar el error. |
 | `ERROR SISTEMA` | Consultá el diagnóstico en Telegram. Elegí **RESET > Sí** en el LCD. Si las comprobaciones pasan, queda **PARADO** con los ajustes guardados. |
@@ -849,10 +850,12 @@ Cuando corresponde reconocer la falla y el sensor está fresco y por debajo de
 **no arranca por reconocer el error**. Hace falta un INICIO explícito.
 Para ERROR SISTEMA, el RESET comprueba watchdog, encoder, memoria, sensor
 estable por debajo de 83 °C y disponibilidad del control frente a OTA. Si se rechaza,
-el LCD indica el motivo. Con Telegram configurado, las fallas detectadas generan
-un aviso y su diagnóstico aparece en `/estado`. Un bloqueo guardado por una versión
-anterior puede carecer de causa original. Las excepciones remotas son `/reanudar` y `/reset_sensor` para SensorFault
-recuperado estable; la sobretemperatura sigue siendo exclusivamente local.
+el LCD indica el motivo. Con Telegram configurado, los bloqueos que requieren
+intervención generan un aviso y su diagnóstico aparece en `/estado`. Una falla
+de sensor recuperada automáticamente figura en el recuento del ciclo. Un bloqueo
+guardado por una versión anterior puede carecer de causa original. Las excepciones
+remotas son `/reanudar` y `/reset_sensor` para SensorFault recuperado estable; la
+sobretemperatura se reconoce desde el LCD.
 
 ## Diagrama de funcionamiento completo
 
@@ -932,7 +935,7 @@ Las instrucciones para iniciarlo están al final, en
 | ¿Por qué el calefactor no se enciende inmediatamente? | Puede estar esperando una lectura válida, el bloqueo de encendido de 10 s o que baje la temperatura. Revisá el estado y la temperatura medida. |
 | Fin muestra `--:--`. | Hace falta reloj válido y mantenimiento en marcha; en combinado también tiene que ser el último paso. |
 | El LCD salió de WiFi, pero Horno-Setup sigue visible. | Es lo previsto: la pantalla vence a los 5 s y la red temporal tiene hasta 5 min. |
-| El sensor volvió a medir y sigue RESET SENSOR. | Tras vencer la ventana automática, /reanudar conserva el ciclo; /reset_sensor deja parado para iniciar uno nuevo. |
+| El sensor volvió a medir y sigue RESET SENSOR. | Si falta un ciclo suspendido, /reset_sensor deja parado para iniciar uno nuevo. REVISANDO / ESPERE indica que el equipo sigue esperando para reanudar automáticamente. |
 | ¿Los cambios del editor HTML ya están en el equipo? | Quedan en el navegador. El archivo exportado requiere una actualización posterior del firmware. |
 
 ---

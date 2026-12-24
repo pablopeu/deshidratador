@@ -135,18 +135,21 @@ se afirma una prueba de Telegram/hardware a partir del parser o del navegador.
 
 ## Recuperación automática y reactivación remota
 
-La falla invalida/stale corta y se persiste inmediatamente con fase suspendida,
-contador e indice. Con ciclo activo y lectura correcta <83 C de antiguedad <=5 s,
-abre observacion RAM durante 5 s desde el primer fallo. Tres conversiones frescas
-<83 C, separadas >=800 ms y durante >=2 s, deben confirmarse ANTES de vencer.
-Entonces retoma automaticamente fase/contador/paso/serial/copia congelada, sin
-sumar espera ni apagon. El LCD muestra REVISANDO/ESPERE; no ofrece confirmacion de
-RESET durante esa ventana. No usa la temperatura anterior para permitir calor.
-Invalida/stale/83 C reinician confirmacion sin extender el plazo. >=85 C enclava
-Overheat inmediatamente. Se conserva el bloqueo OFF->ON de 10 s.
+La falla inválida o vencida corta la resistencia y se guarda con la fase
+suspendida, el contador y el índice. Si el registro identifica el ciclo, tres
+conversiones frescas por debajo de 83 °C, separadas al menos 800 ms durante al
+menos dos segundos, habilitan reanudar automáticamente. El tiempo en falla y
+apagado queda fuera del contador. El LCD muestra REVISANDO / ESPERE. Esto
+también aplica después de un reinicio normal con un ciclo suspendido válido.
 
-Fuera de la ventana, o tras restaurar una falla guardada, sigue monitoreando y
-notifica una vez cuando confirma recuperacion; queda esperando al operador:
+Una lectura inválida, vencida o de 83 °C o más reinicia la confirmación.
+A 85 °C se enclava sobretemperatura. Un reinicio anormal con ciclo activo o
+suspendido bloquea por sistema. Se conserva el mínimo OFF de 10 segundos y
+el guardado verificado antes de permitir calor. Las fallas recuperadas aparecen
+en el recuento de `/estado` y del aviso periódico.
+
+Sin un ciclo suspendido, el horno sigue monitoreando y avisa una vez cuando
+confirma la recuperación. Se mantienen los comandos del operador:
 
 - `/reanudar` y alias `/reiniciar`: conservan fase, contador, indice, serial y pasos
   congelados. Siete horas de ocho dejan una. Running sigue contando aunque enfriara;
@@ -170,10 +173,9 @@ el guardado, StorageFault/OFF. Mensajes privados autorizados, fecha valida/90 s 
 vencimiento en cola siguen obligatorios; ninguna accion general Acknowledge entra
 en la lista remota. Orden duplicada fuera de SensorFault se rechaza.
 
-La observacion no genera aviso de RESET transitorio: si recupera, avisa reanudacion
-automatica; si vence, notifica falla y luego recuperacion una vez por enclavamiento/
-arranque, sin garantizar entrega. /estado distingue observacion, bloqueo y sensor
-recuperado con o sin ciclo guardado.
+Una recuperación automática queda en el recuento de `/estado` y del aviso
+periódico. Cuando no hay ciclo suspendido, se conserva el aviso de sensor
+recuperado una vez por enclavamiento.
 
 **Ayuda**, `/ayuda` y `/help` explican todo el flujo. Responden desde red sin esperar
 consulta a control ni modificar borrador/teclado. Comandos explicitos de sensor
@@ -186,6 +188,6 @@ Record v1, enum y magic intactos. Migracion formato 2 con escritura/relectura e
 idempotencia, sin rescate de legados si la clave esta corrupta. Falla anterior sin
 fase guardada no se adivina; activos anteriores conservan sus datos al migrar.
 Firmware <=1.7.5 rechaza formato 3: no degradar sin preparar datos compatibles.
-Reinicio normal de falla conserva origen pero no reabre ventana automatica;
+Reinicio normal de falla conserva el origen para retomar automáticamente;
 watchdog/panic con ciclo suspendido bloquea SystemFault. No recupera un contador
 ya borrado por un inicio nuevo anterior.

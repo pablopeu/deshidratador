@@ -58,8 +58,6 @@ constexpr uint32_t SENSOR_TIMEOUT_MS = 3000;
 // Recuperacion confirmada para retomar automaticamente o por orden explicita.
 constexpr unsigned SENSOR_RECOVERY_READINGS = 3;
 constexpr uint32_t SENSOR_RECOVERY_MS = 2000;
-constexpr uint32_t SENSOR_AUTO_WINDOW_MS = 5000;
-constexpr uint32_t SENSOR_LAST_GOOD_MS = 5000;
 
 // Reintento explicito de STA si la reconexion automatica no recupera una IP.
 constexpr uint32_t WIFI_RETRY_MS = 30000;

@@ -109,16 +109,13 @@ forzar GPIO ni quitar protecciones para diagnosticar. DS18B20 12 bits, conversio
 asincrona 800 ms, periodo 1000 ms, timeout 3000 ms. Lectura invalida/desconectada/stale
 => SensorFault y OFF inmediatos, guardando contador/paso y fase suspendida.
 >=85 C => Overheat enclavada, tambien durante SensorFault/observacion.
-Orden del usuario 2026-12-02: implementar recuperacion automatica y reactivacion
-remota completas. Con ciclo activo y ultima lectura correcta <83 C de hasta 5 s,
-se abre observacion de 5 s desde el primer fallo (REVISANDO/ESPERE en LCD). Tres
-conversiones frescas <83 C, separadas >=800 ms y durante >=2 s, antes de vencer,
-retoman automaticamente fase, contador, paso, serial y copia congelada. OFF->ON
-sigue bloqueado 10 s. La lectura anterior nunca habilita calor. Invalida/stale/83 C
-reinician confirmacion, nunca extienden ventana. La ventana es solo RAM; reboot
-de una falla guardada exige orden explicita, aunque conserve la fase suspendida.
-Vencida/no elegible: monitorea, notifica recuperacion una vez por enclavamiento/
-arranque y espera orden. /reanudar (alias /reiniciar) retoma el ciclo identificado;
+Con ciclo suspendido identificado, REVISANDO/ESPERE monitorea sin plazo de
+vencimiento. Tres conversiones frescas <83 C, separadas >=800 ms y durante
+>=2 s, permiten retomar automaticamente fase, contador, paso, serial y copia
+congelada. Tambien tras un reinicio normal con fase suspendida valida.
+OFF->ON conserva bloqueo de 10 s. Invalida/stale/83 C reinician confirmacion.
+Sin ciclo suspendido, monitorea, notifica recuperacion una vez y espera RESET.
+/reanudar (alias /reiniciar) retoma el ciclo identificado;
 /reset_sensor reconoce SOLO SensorFault recuperado estable y deja Idle sin iniciar,
 como RESET local. Descarta fase suspendida, conserva contador hasta un nuevo
 /iniciar explicito. Sin origen no adivinar: reset_sensor y luego iniciar permiten
@@ -183,7 +180,7 @@ SensorFault. Record y enum intactos. Migrar formato 2 con escritura/relectura
 verificada, sin fallback ante corrupcion; idempotente. Falla antigua sin origen
 no admite reanudacion: no adivinar. Firmware <=1.7.5 rechaza formato 3, no degradar
 sin preparar datos compatibles. Watchdog/panic con fase suspendida activa bloquea
-SystemFault; reinicio normal conserva SensorFault hasta orden explicita.
+SystemFault; tras un reinicio normal SensorFault espera confirmacion fresca del sensor.
 Biblioteca `horno-prog/library-v2`: 1020 bytes con revision, diez letras, diez
 secuencias y nombres ASCII de hasta ocho caracteres. Prioridad por existencia
 v2 > v1 (940 bytes) > vacia. Migrar v1 conservando revision y verificando escritura
@@ -271,8 +268,10 @@ envía estados periódicos. La tarea de red consulta un snapshot fresco por la
 cola de Estado y evita acumular avisos durante una desconexión.
 El resumen de ciclo informa episodios por tipo (sensor, sobretemperatura,
 memoria y sistema), una vez por entrada en falla. Los contadores son RAM
-y se reinician con INICIO nuevo o al arrancar el ESP32. Reanudar el ciclo
-tras una falla de sensor conserva esos contadores y el plazo del aviso.
+y se reinician con INICIO nuevo. Al arrancar el ESP32 se conserva del resumen
+solo el episodio de sensor pendiente identificado en el registro. Reanudar el ciclo
+tras una falla de sensor conserva esos contadores y el plazo del aviso. El
+episodio recuperado se muestra en el resumen sin aviso individual de Telegram.
 
 ArduinoOTA horno-esp32.local UDP 3232, solamente inactivo y AP cerrado. No detener
 un ciclo para actualizar. Excluir inicio mientras OTA y viceversa; progreso LCD y ambas salidas

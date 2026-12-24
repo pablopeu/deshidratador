@@ -61,12 +61,12 @@ constexpr char telegramHelp[] =
     "Al terminar, revisar y Guardar control; no inicia un ciclo. PI/PID usan ventanas SSR de 2 s. "
     "Durante autotune siguen disponibles las consultas, /detener y /pantalla.\n\n"
     "Sensor y recuperacion:\n"
-    "Ante falla, salida OFF inmediata. En un ciclo activo, con una lectura correcta de "
-    "hasta 5 s de antiguedad y <83 C, observa hasta 5 s. Si confirma 3 lecturas frescas <83 C durante "
-    "al menos 2 s antes de vencer, retoma automaticamente tiempo y paso; no suma la espera. "
-    "LCD: REVISANDO / ESPERE. No usa la lectura anterior para encender.\n"
-    "Si vence el plazo o la falla estaba guardada al arrancar, queda en RESET. Sigue "
-    "monitoreando y avisa al recuperar esas 3 lecturas; espera una orden.\n"
+    "Ante falla, resistencia OFF inmediata. Si hay un ciclo suspendido, espera "
+    "3 lecturas frescas <83 C durante al menos 2 s y retoma tiempo y paso automaticamente, "
+    "aunque la espera sea larga o haya un reinicio normal. LCD: REVISANDO / ESPERE. "
+    "Las fallas recuperadas se cuentan en /estado y el aviso periodico.\n"
+    "Sin un ciclo suspendido, sigue monitoreando y avisa cuando confirma la recuperacion "
+    "del sensor. El LCD muestra RESET SENSOR y espera una orden.\n"
     "/reanudar (alias /reiniciar): retoma el ciclo interrumpido guardado, con su tiempo y "
     "paso. Si llevaba 7 de 8 h, queda 1 h. No suma la espera ni el apagon.\n"
     "Sin ciclo a retomar: no quedo identificado un ciclo interrumpido; puede ser una falla "
@@ -164,8 +164,8 @@ String report(const Snapshot& s, bool includeCycleFaults = false)
     if (s.phase == Phase::SensorFault)
     {
         if (s.sensorObserving)
-            result += "\nREVISANDO SENSOR: salida OFF. Hasta 5 s para recuperar y retomar "
-                      "automaticamente tiempo y paso. /detener cancela la reanudacion.";
+            result += "\nREVISANDO SENSOR: resistencia OFF. Retoma tiempo y paso cuando el sensor "
+                      "se estabilice. /detener cancela la reanudacion.";
         else if (s.sensorRestartReady)
             result += "\nSensor recuperado. /reanudar conserva tiempo y paso del ciclo interrumpido. "
                       "/reset_sensor descarta esa reanudacion y deja PARADO.";
@@ -185,12 +185,12 @@ String report(const Snapshot& s, bool includeCycleFaults = false)
                                     counts.storage + counts.system;
         if (total)
             snprintf(b, sizeof(b),
-                     "\nFallas del ciclo desde el arranque: %lu\n"
+                     "\nFallas registradas del ciclo: %lu\n"
                      "Sensor: %lu | Sobretemperatura: %lu | Memoria: %lu | Sistema: %lu",
                      total, (unsigned long)counts.sensor, (unsigned long)counts.overheat,
                      (unsigned long)counts.storage, (unsigned long)counts.system);
         else
-            snprintf(b, sizeof(b), "\nFallas del ciclo desde el arranque: 0");
+            snprintf(b, sizeof(b), "\nFallas registradas del ciclo: 0");
         result += b;
     }
     return result;

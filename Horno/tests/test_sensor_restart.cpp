@@ -111,6 +111,7 @@ int main()
 {
     Bench stable;
     SensorRecoveryNotice notice;
+    assert(stable.oven.stop(11000));
     assert(!notice.poll(stable.oven, 11000));
     stable.sample(12000);
     stable.sample(13000);
