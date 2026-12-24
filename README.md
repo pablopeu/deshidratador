@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión 2.0.5](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.5).
+Esta guía corresponde a la [versión 2.0.6](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.6).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -753,6 +753,11 @@ vencida, lectura fuera de rango o patrones compatibles con reinicio de la sonda
 o alimentación insuficiente. Un episodio restaurado puede quedar sin clasificar.
 El detalle describe lo que observó el controlador. Para atribuirlo a la sonda,
 al cable o a su alimentación hace falta comprobar el montaje.
+
+Un CRC incorrecto admite una sola relectura de la misma conversión antes de
+considerarla inválida. El beacon y `/estado` muestran esos CRC recuperados en
+un contador aparte, sin contarlos como pausas del ciclo. El ESP32 recuerda la
+dirección de la sonda y la vuelve a buscar si pierde la comunicación.
 
 Al terminar el enfriamiento, Telegram indica el motivo, cuánto duró y la
 temperatura final si tiene una lectura fresca. En sobretemperatura, el

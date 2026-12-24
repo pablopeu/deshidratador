@@ -38,7 +38,7 @@ OtaGate otaGate;
 Reply controlReply;
 RecipeOutput recipeOutput;
 // La respuesta incluye el desglose de sensor y los datos del ensayo.
-static_assert(sizeof(Command) <= 192 && sizeof(Reply) <= 1664, "Presupuesto de colas");
+static_assert(sizeof(Command) <= 192 && sizeof(Reply) <= 1668, "Presupuesto de colas");
 
 // Teclado de respuesta de Telegram, no botones inline.
 constexpr char keyboard[] =
@@ -208,6 +208,9 @@ String report(const Snapshot& s, bool includeCycleFaults = false)
                 result += b;
             }
         }
+        snprintf(b, sizeof(b), "\nCRC recuperados por relectura: %lu",
+                 (unsigned long)counts.crcRecovered);
+        result += b;
     }
     return result;
 }

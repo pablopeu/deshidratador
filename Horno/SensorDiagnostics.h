@@ -28,6 +28,38 @@ struct SensorReading
 {
     float temperature;
     SensorIssue issue = SensorIssue::None;
+    bool crcRecovered = false;
+};
+
+// La dirección es la ROM que validó la búsqueda 1-Wire.
+class SensorReader
+{
+    uint8_t address[8]{};
+    bool identified = false;
+
+public:
+    template <typename Find, typename Read>
+    SensorReading read(Find find, Read readScratchpad)
+    {
+        if (!identified)
+        {
+            const auto issue = find(address);
+            if (issue != SensorIssue::None)
+                return {NAN, issue};
+            identified = true;
+        }
+        auto reading = readScratchpad(address);
+        if (reading.issue == SensorIssue::Crc)
+        {
+            const auto retry = readScratchpad(address);
+            if (retry.issue == SensorIssue::None)
+                return {retry.temperature, SensorIssue::None, true};
+        }
+        if (reading.issue == SensorIssue::NoPresence || reading.issue == SensorIssue::Empty ||
+            reading.issue == SensorIssue::Crc || reading.issue == SensorIssue::Unknown)
+            identified = false;
+        return reading;
+    }
 };
 
 // El llamador comprueba la presencia y el CRC con la biblioteca OneWire.

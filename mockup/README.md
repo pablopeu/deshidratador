@@ -79,7 +79,7 @@ El mockup también permite comprobar la falla a 85 °C y su RESET local bajo 83 
 El guardado usa localStorage en este navegador y este origen (IP/puerto), con
 la clave `horno.ui.programas.v1`. Otro navegador o una URL distinta tienen su
 propia memoria. Las pantallas de WiFi y reloj son simuladas; CFG abre el menú
-de configuración y muestra la versión 2.0.5.
+de configuración y muestra la versión 2.0.6.
 
 La UI está escrita en JavaScript para explorar el diseño sin compilar. No ejecuta
 Display.cpp/Oven.h ni implementa las transacciones binarias de NVS, lectura física
@@ -190,7 +190,7 @@ esta sincronizada. Las pruebas fisicas quedan pendientes.
 Abrir **flujo.html** en el mismo servidor del mockup (por ejemplo,
 http://192.168.68.117:8136/flujo.html). El enlace tambien esta en la portada.
 
-Documenta 2.0.5 en once diagramas, incluidos ventilador/cooldown y PI/PID/autotune: vista general, arranque
+Documenta 2.0.6 en once diagramas, incluidos ventilador/cooldown y PI/PID/autotune: vista general, arranque
 y memoria, ciclo/regulacion, recuperacion automatica del sensor, intervencion
 por Telegram/RESET, configuracion/LCD, programas/biblioteca, red/OTA y fallas.
 Cada nodo tiene condiciones, salidas y archivos fuente; los nodos con enlace

@@ -19,7 +19,28 @@ consultá la IP actual en **CFG > WiFi**. En la carga verificada, el ESP32 usó
 `192.168.68.125` y Debiandev usó `192.168.68.117` por Ethernet. Confirmá la
 dirección de origen con `ip -4 route get IP_DEL_ESP32` antes de usar esos valores.
 
-## 2. Compilar y cargar el tag elegido
+## 2. Cargar la última release estable
+
+Con la CLI `gh` disponible y el toolchain local preparado, desde el repositorio:
+
+```bash
+cd /home/pablo/horno
+./scripts/ota-latest.sh
+```
+
+El script consulta la última release estable en GitHub, compila su tag en un
+worktree temporal y carga la aplicación por OTA. Usa `horno-esp32.local` por
+defecto y pide la clave en forma oculta, salvo que ya esté en el entorno mediante
+`OTA_PASSWORD`. También admite una IP como argumento. Por ejemplo:
+
+```bash
+OTA_LOCAL_IP=192.168.68.117 ./scripts/ota-latest.sh 192.168.68.125
+```
+
+Para comprobar la descarga y la compilación sin contactar al ESP32, usá
+`./scripts/ota-latest.sh --build-only`.
+
+### Cargar un tag específico
 
 Usá un worktree temporal para que la compilación corresponda al tag aunque haya
 ediciones locales. Requiere que `make setup` ya haya preparado el toolchain en
@@ -28,7 +49,7 @@ Debiandev y que exista `Horno/Secrets.h` con las claves del equipo.
 ```bash
 cd /home/pablo/horno
 ota_repo=$(pwd)
-ota_tag=v2.0.5
+ota_tag=v2.0.6
 ota_host=horno-esp32.local
 ota_debian_ip=192.168.68.117
 

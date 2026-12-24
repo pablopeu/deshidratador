@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v2.0.5
+// Horno de deshidratacion ESP32 - v2.0.6
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -39,6 +39,7 @@ ProgramLibrary library;
 RejectReason commandReject = RejectReason::Unavailable;
 OneWire ow(cfg::ONE_WIRE);
 DallasTemperature ds(&ow);
+SensorReader sensorReader;
 // Indicadores de salud; distinguir RTC ausente, hora invalida, NVS y watchdog.
 bool rtcPresent = false, rtcOK = false, storageOK = false, watchdogOK = false, conversion = false;
 bool rtcManual = false, inputOK = false;
@@ -348,11 +349,10 @@ void reconcile(uint32_t now)
 
 // Conversion DS18B20 no bloqueante. A 12 bits se esperan 800 ms antes de leer; el loop sigue
 // atendiendo el control.
-SensorReading readTemperature()
+SensorReading readTemperature(const uint8_t* address)
 {
-    DeviceAddress address;
-    if (!ds.getAddress(address, 0))
-        return {NAN, ow.reset() ? SensorIssue::Address : SensorIssue::NoPresence};
+    if (millis() - conversionStart > cfg::SENSOR_TIMEOUT_MS)
+        return {NAN, SensorIssue::Expired};
     if (address[0] != DS18B20MODEL)
     {
         const float value = ds.getTempC(address);
@@ -369,12 +369,24 @@ void sensorService(uint32_t now)
     if (conversion && now - conversionStart >= cfg::SENSOR_CONVERSION_MS)
     {
         conversion = false;
-        const auto reading = readTemperature();
+        auto reading = sensorReader.read(
+            [](uint8_t* address)
+            {
+                if (ds.getAddress(address, 0))
+                    return SensorIssue::None;
+                return ow.reset() ? SensorIssue::Address : SensorIssue::NoPresence;
+            }, readTemperature);
+        const uint32_t readAt = millis();
+        if (readAt - conversionStart > cfg::SENSOR_TIMEOUT_MS ||
+            (oven.sensorOK && !oven.fresh(readAt)))
+            reading = {NAN, SensorIssue::Expired};
         if (cfg::SERIAL_VERBOSE)
             Serial.printf("[DS] t=%.2f C espera=%lu ms\n", reading.temperature,
                           (unsigned long)(now - conversionStart));
         Phase previousPhase = oven.phase;
-        oven.sample(reading.temperature, millis(), reading.issue);
+        oven.sample(reading.temperature, readAt, reading.issue);
+        if (reading.crcRecovered && oven.sensorOK && (active(oven.phase) || oven.sensorObserving()))
+            ++oven.cycleFaults.crcRecovered;
         if (oven.phase != previousPhase && fault(oven.phase))
             Serial.printf("[FALLA NUEVA] %s, lectura=%.2f C\n", phaseName(oven.phase),
                           reading.temperature);

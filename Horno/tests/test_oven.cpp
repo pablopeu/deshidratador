@@ -355,4 +355,28 @@ int main()
         assert(decodeDs18b20(data, true).temperature == -10.5f);
         puts("PASS DS18B20 scratchpad decoding distinguishes transport and status patterns from valid readings");
     }
+    {
+        SensorReader reader;
+        unsigned searches = 0, reads = 0;
+        const auto find = [&searches](uint8_t* address)
+        {
+            address[0] = static_cast<uint8_t>(++searches);
+            return SensorIssue::None;
+        };
+        const auto read = [&reads, &searches](const uint8_t* address) -> SensorReading
+        {
+            assert(address[0] == searches);
+            if (++reads == 1 || reads == 4 || reads == 5)
+                return {NAN, SensorIssue::Crc};
+            return {55};
+        };
+        auto reading = reader.read(find, read);
+        assert(reading.crcRecovered && reading.temperature == 55 && searches == 1 && reads == 2);
+        reading = reader.read(find, read);
+        assert(!reading.crcRecovered && searches == 1 && reads == 3);
+        reading = reader.read(find, read);
+        assert(reading.issue == SensorIssue::Crc && searches == 1 && reads == 5);
+        assert(reader.read(find, read).issue == SensorIssue::None && searches == 2 && reads == 6);
+        puts("PASS cached sensor address survives valid readings and a single CRC retry; repeated failure rediscovers");
+    }
 }

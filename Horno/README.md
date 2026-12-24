@@ -1,6 +1,6 @@
 # Sketch Horno
 
-El firmware 2.0.5 usa el relé del ventilador en GPIO 23 y el SSR de la
+El firmware 2.0.6 usa el relé del ventilador en GPIO 23 y el SSR de la
 resistencia en GPIO 4. El enfriamiento termina a 35 °C o menos durante
 30 segundos continuos, o tras un máximo de 20 minutos. La histéresis se usa
 hasta confirmar una calibración para PI o PID.

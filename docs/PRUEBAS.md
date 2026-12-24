@@ -1562,3 +1562,12 @@ normales del SSR quedan fuera del disparo.
 - Pasaron 155 bloques C++, 39 pruebas JavaScript y la revisión de la web
   exportada en Chromium. Build ESP32 aprobado. Aplicación de 1.325.712 bytes
   y RAM global de 61.496 bytes. Dos slots OTA verificados.
+
+## 2026-12-24 — 2.0.6: relectura de CRC y carga OTA de la última versión
+
+- Pasaron 156 bloques C++ y 39 pruebas JavaScript. Se verificaron la reutilización
+  de la ROM, la relectura única por CRC, la redetección tras fallar ambos intentos
+  y la protección existente ante muestras vencidas. Chromium verificó el sitio
+  exportado.
+- Build ESP32 aprobado con aplicación de 1.326.016 bytes y RAM global de 61.528
+  bytes. Ambos slots OTA verificados. La carga y la prueba física quedan pendientes.

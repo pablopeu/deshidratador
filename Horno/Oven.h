@@ -60,6 +60,7 @@ inline const char* phaseName(Phase p)
 struct CycleFaults
 {
     uint32_t sensor = 0, overheat = 0, storage = 0, system = 0;
+    uint32_t crcRecovered = 0;
     uint32_t sensorByIssue[static_cast<unsigned>(SensorIssue::Count)]{};
 
     void addSensor(SensorIssue issue)
