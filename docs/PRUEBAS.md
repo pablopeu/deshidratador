@@ -1553,3 +1553,12 @@ normales del SSR quedan fuera del disparo.
   Dos slots OTA verificados.
 - Queda verificar con la sonda real la clasificación de pérdidas de comunicación
   y la entrega de los avisos por Telegram.
+
+## 2026-12-24 — 2.0.5: unidad de tiempo en Telegram
+
+- Estado y aviso periódico muestran `h` tras el tiempo transcurrido y restante,
+  conservando horas:minutos. El mantenimiento pendiente de programas usa la
+  misma unidad.
+- Pasaron 155 bloques C++, 39 pruebas JavaScript y la revisión de la web
+  exportada en Chromium. Build ESP32 aprobado. Aplicación de 1.325.712 bytes
+  y RAM global de 61.496 bytes. Dos slots OTA verificados.

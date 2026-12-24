@@ -99,7 +99,7 @@ String report(const Snapshot& s, bool includeCycleFaults = false)
                   remaining = (uint32_t)s.hours * 60u > m ? (uint32_t)s.hours * 60u - m : 0;
     snprintf(b, sizeof(b),
              "Estado: %s\nTemperatura: %s / %d C\nTiempo: %d h\nTranscurrido: "
-             "%02lu:%02lu\nRestante: %02lu:%02lu\nResistencia SSR: %s\nVentilador: %s\nRTC: %s",
+             "%02lu:%02lu h\nRestante: %02lu:%02lu h\nResistencia SSR: %s\nVentilador: %s\nRTC: %s",
              s.program.combined() && s.phase == Phase::Preheat ? "ESPERA TEMP" : phaseName(s.phase),
              t, s.temp, s.hours, m / 60, m % 60, remaining / 60, remaining % 60,
              s.relay ? "ON" : "OFF", s.fan ? "ON" : "OFF", s.rtcOK ? "OK" : "ERROR");
@@ -159,7 +159,7 @@ String report(const Snapshot& s, bool includeCycleFaults = false)
         snprintf(
             b, sizeof(b),
             "\nPrograma: P%02ld%s%.8s, paso %lu/%lu (%c)\n%s\n"
-            "Mantenimiento pendiente: %llu:%02u (sin esperas termicas)",
+            "Mantenimiento pendiente: %llu:%02u h (sin esperas termicas)",
             (long)s.program.selected + 1, *s.programName ? " " : "", s.programName,
             (unsigned long)s.program.index + 1,
             (unsigned long)s.program.count, 'A' + (int)s.program.steps[s.program.index].slot,

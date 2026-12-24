@@ -8,7 +8,7 @@ El sitio se publica con GitHub Pages desde la rama **gh-pages**, carpeta raíz:
 - [Simulador LCD y editor de ayudas](https://pablopeu.github.io/deshidratador/simulador/).
 - [Temperatura grande](https://pablopeu.github.io/deshidratador/simulador/lectura.html).
 
-La portada documenta el firmware 2.0.4. Tiene enlaces desde los nodos al simulador
+La portada documenta el firmware 2.0.5. Tiene enlaces desde los nodos al simulador
 y a la vista grande. El mockup enlaza a las secciones de ciclo, biblioteca y
 protecciones; la galería vuelve a la explicación de la pantalla de lectura.
 No se envían acciones al controlador ni a Telegram. Las recetas y borradores

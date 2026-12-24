@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión 2.0.4](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.4).
+Esta guía corresponde a la [versión 2.0.5](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.5).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -723,6 +723,9 @@ privado autorizado en la configuración.
 | **Horas +1 / Horas -1** | Sube o baja una hora en manual. |
 | **Subprogramas** / **Programas** | Abren el asistente para consultar y configurar recetas. |
 | **Ayuda**, `/ayuda` o `/help` | Muestra comandos y cómo salir de RESET SENSOR, sin cerrar el borrador. |
+
+Telegram muestra el tiempo transcurrido y restante en horas y minutos, por
+ejemplo `10:30 h` y `05:30 h` para un ciclo de 16 horas.
 
 En modo programado, /temp y /time se rechazan para conservar los pasos
 elegidos. Las letras, secuencias y selección se pueden preparar con la perilla
