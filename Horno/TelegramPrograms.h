@@ -195,7 +195,8 @@ class TelegramPrograms
             text[--length] = 0;
         if (recipeEqual(text, "Estado") || recipeEqual(text, "Detener") ||
             recipeEqual(text, "Ayuda") || recipeEqual(text, "Temp +1") ||
-            recipeEqual(text, "Temp -1") || recipeEqual(text, "Horas +1") ||
+            recipeEqual(text, "Temp -1") || recipeEqual(text, "Temp +5") ||
+            recipeEqual(text, "Temp -5") || recipeEqual(text, "Horas +1") ||
             recipeEqual(text, "Horas -1"))
             return false;
         const bool expired = stage != Idle && now - touched >= 300000u;
@@ -319,7 +320,8 @@ class TelegramPrograms
         }
         else if (recipeEqual(text, "Estado") || recipeEqual(text, "Detener") ||
                  recipeEqual(text, "Ayuda") || recipeEqual(text, "Temp +1") ||
-                 recipeEqual(text, "Temp -1") || recipeEqual(text, "Horas +1") ||
+                 recipeEqual(text, "Temp -1") || recipeEqual(text, "Temp +5") ||
+                 recipeEqual(text, "Temp -5") || recipeEqual(text, "Horas +1") ||
                  recipeEqual(text, "Horas -1"))
             return false;
         else if (stage != SlotPick && stage != ProgramPick && pending.revision != library.revision)

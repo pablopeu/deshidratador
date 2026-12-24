@@ -43,8 +43,9 @@ static_assert(sizeof(Command) <= 192 && sizeof(Reply) <= 1888, "Presupuesto de c
 
 // Teclado de respuesta de Telegram, no botones inline.
 constexpr char keyboard[] =
-    "{\"keyboard\":[[\"Estado\",\"Iniciar\",\"Detener\"],[\"Temp -1\",\"Temp +1\"],[\"Horas "
-    "-1\",\"Horas +1\"],[\"Subprogramas\",\"Programas\"],[\"Ayuda\"]],\"resize_keyboard\":true}";
+    "{\"keyboard\":[[\"Estado\",\"Iniciar\",\"Detener\",\"Resumir\"],[\"Temp -5\",\"Temp -1\","
+    "\"Temp +1\",\"Temp +5\"],[\"Horas -1\",\"Horas +1\"],[\"Subprogramas\",\"Programas\"],"
+    "[\"Ayuda\"]],\"resize_keyboard\":true}";
 // Ayuda accesible tambien durante un borrador, sin consultar ni modificar control.
 constexpr char telegramHelp[] =
     "Ayuda del horno\n\n"
@@ -80,7 +81,8 @@ constexpr char telegramHelp[] =
     "RESET local tambien deja parado. Sobretemperatura: RESET exclusivamente local. "
     "Memoria/sistema no admiten estas ordenes.\n\n"
     "/temp 60: objetivo manual, 20-80 C. /time 8: duracion manual, 1-99 h.\n"
-    "Temp +/-1 y Horas +/-1: ajustes manuales. En programas se rechazan.\n"
+    "Temp +/-1, Temp +/-5 y Horas +/-1: ajustes manuales, tambien con el ciclo en marcha. "
+    "En programas se rechazan.\n"
     "Subprogramas y Programas: asistente. Guardar no inicia.\n"
     "Atajos: /sub A 80 2; /programa P01 A-B-A-C; /nombre P01 FRUTAS; /usar P01; "
     "/manual; /borrar P01. Nombres ASCII de hasta 8 caracteres.\n"
@@ -918,15 +920,18 @@ void task(void*)
                                 c.action = Action::ResetDisplay;
                             else if (telegramSensorReset(text.c_str()))
                                 c.action = Action::ResetSensorFault;
-                            else if (telegramResumeStopped(text.c_str()))
+                            // Resumir y Reanudar ciclo solo actuan como texto suelto fuera de un
+                            // borrador; con barra siempre. Asi pueden usarse como nombre.
+                            else if (telegramResumeStopped(text.c_str()) &&
+                                     (text == "/resumir" || !programDialog.active()))
                                 c.action = Action::ResumeStopped;
                             else if (telegramSensorRestart(text.c_str()) &&
                                      (text == "/reanudar" || text == "/reiniciar" || !programDialog.active()))
                                 c.action = Action::RestartSensorCycle;
-                            else if (text == "Temp +1" || text == "Temp -1")
+                            else if (const int step = telegramTempStep(text.c_str()))
                             {
                                 c.action = Action::TempDelta;
-                                c.value = text.endsWith("+1") ? 1 : -1;
+                                c.value = step;
                             }
                             else if (text == "Horas +1" || text == "Horas -1")
                             {

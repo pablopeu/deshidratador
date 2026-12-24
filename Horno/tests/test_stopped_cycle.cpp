@@ -69,7 +69,9 @@ Oven makeCycle(bool combined)
 
 int main()
 {
-    assert(telegramResumeStopped("/resumir") && !telegramResumeStopped("/resumir 1"));
+    assert(telegramResumeStopped("/resumir") && telegramResumeStopped("Resumir"));
+    assert(!telegramResumeStopped("/resumir 1") && !telegramResumeStopped("Resumir ciclo") &&
+           !telegramResumeStopped(nullptr));
     assert(remoteActionAllowed(Action::ResumeStopped));
 
     for (bool combined : {false, true})

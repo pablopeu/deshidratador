@@ -256,10 +256,11 @@ Bot existente @deshidratabot: conservar HTTPS getUpdates con offset, diagnostico
 webhook/conflicto y AsyncTelegram2 para identificacion/envio confirmado. TLS con CA,
 nunca setInsecure(). Autorizar usuario y remitente del chat privado por ID int64_t;
 rechazar antiguedad >90 s y reloj invalido, UTC RTC/NTP. Mantener /start, /estado,
-/iniciar, /detener, /resumir, /temp N, /time N y teclado Estado/Iniciar/Detener/Temp +/-1/Horas
-+/-1/Ayuda. Inicio remoto directo sujeto a protecciones. TelegramPrograms implementa asistentes
-y atajos para biblioteca/seleccion; borrador 5 min, revision validada en control.
-Guardar no inicia; durante un borrador Iniciar suelto no arranca, /iniciar explicito si. Responder exito/rechazo;
+/iniciar, /detener, /resumir, /temp N, /time N y teclado Estado/Iniciar/Detener/Resumir/
+Temp +/-1 y +/-5/Horas +/-1/Ayuda. Inicio remoto directo sujeto a protecciones. TelegramPrograms
+implementa asistentes y atajos para biblioteca/seleccion; borrador 5 min, revision validada
+en control. Guardar no inicia; durante un borrador Iniciar o Resumir sueltos no actuan,
+/iniciar y /resumir explicitos si. Responder exito/rechazo;
 notificar fases/fin sin repetir cada tick ni prometer entrega. Timeouts de red reintentan
 sin bloquear control. Portal y reconocimiento general siguen locales. /reanudar
 (alias /reiniciar) y /reset_sensor son las excepciones explicitas para SensorFault

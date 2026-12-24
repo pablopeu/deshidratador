@@ -27,6 +27,14 @@ int main()
         assert(telegramBeaconCommand(invalid) == -1);
     puts("PASS Telegram beacon commands accept only /b0 through /b99");
 
+    assert(telegramTempStep("Temp +1") == 1 && telegramTempStep("Temp -1") == -1);
+    assert(telegramTempStep("Temp +5") == 5 && telegramTempStep("Temp -5") == -5);
+    const char* notSteps[] = {nullptr, "", "Temp", "Temp +", "Temp +2", "Temp +10",
+                              "Temp +5 ahora", "Temp+5", "temp +5", "Horas +1", "/temp 65"};
+    for (const char* text : notSteps)
+        assert(telegramTempStep(text) == 0);
+    puts("PASS Telegram temperature buttons accept only Temp +/-1 and Temp +/-5");
+
     constexpr uint32_t hour = 3600000;
     StatusBeacon beacon;
     beacon.observe(3, 0);

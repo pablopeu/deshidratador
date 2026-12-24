@@ -257,6 +257,10 @@ int main()
         assert(c.say("60") && strstr(c.out.text, "Duracion"));
         assert(c.say("Cancelar"));
         assert(c.say("/sub D 70 4"));
+        // Los botones de temperatura no entran al borrador: los atiende el parser general.
+        assert(!c.say("Temp +5") && !c.say("Temp -5") && !c.say("Temp +1") && !c.out.emit);
+        c.save();  // El borrador llega intacto hasta Guardar.
+        assert(c.lib.slots[3].temp == 70 && c.lib.slots[3].hours == 4);
         assert(c.say("Cancelar") && !c.out.emit);
         assert(!c.say("Guardar"));
         puts(

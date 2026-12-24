@@ -1619,3 +1619,23 @@ normales del SSR quedan fuera del disparo.
 - Pendiente verificar en el horno y con el bot real: Detener y luego `/resumir`
   conservando tiempo y paso, también tras un reinicio o una actualización OTA,
   y el aviso «Ciclo detenido guardado» en `/estado`.
+
+## 2026-12-24 — 2.0.10: teclado de Telegram con Resumir y Temp ±5
+
+- 165 bloques nativos y 39 pruebas JavaScript aprobados. Se agregó el bloque de
+  botones de temperatura: solo acepta `Temp +1`, `Temp -1`, `Temp +5` y `Temp -5`.
+  El asistente de recetas comprobó que esos textos no entran al borrador y que
+  llega intacto hasta Guardar; `/resumir` y el texto `Resumir` se aceptan juntos.
+- Se validó el JSON del teclado principal: trece botones en cinco filas, con
+  Resumir a la derecha de Detener y Temp -5 / Temp +5 alrededor de los ±1, dentro
+  del búfer de 512 bytes.
+- Compilación ESP32: 1.329.616 / 1.966.080 bytes (67,63 %) y RAM global de
+  61.896 bytes. Dos slots OTA verificados. Chromium comprobó el sitio exportado
+  bajo `/deshidratador/` con `v2.0.10` en CFG: veinte columnas por fila, simulador,
+  autotune sintético, FIN, galería, once grafos y la tabla de estados, en 1440 y
+  390 px sin desborde ni errores JS/HTTP.
+- Sin cambios en control, persistencia ni protecciones. Ayuda LCD revisada sin
+  cambios: el teclado de Telegram no aparece en el LCD.
+- Pendiente verificar en el horno y con el bot real: la disposición nueva del
+  teclado, Resumir tras Detener, Temp ±5 con un ciclo manual en marcha y el
+  rechazo de un paso que deje el objetivo fuera de 20–80 °C.

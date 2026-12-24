@@ -3,7 +3,7 @@
 ## Recorrido con botones
 
 El teclado habitual del bot agrega **Subprogramas** y **Programas**. Se conserva
-Estado, Iniciar/Detener, Temp +/-1, Horas +/-1 y Ayuda. El asistente usa mensajes
+Estado, Iniciar/Detener/Resumir, Temp +/-1 y +/-5, Horas +/-1 y Ayuda. El asistente usa mensajes
 de texto y teclados de respuesta; no requiere botones inline ni otra API.
 
 Para guardar una letra:
@@ -29,8 +29,9 @@ Para un programa:
 Las ediciones vencen tras **5 minutos** sin mensajes del asistente. Cancelar o
 /cancelar descartan. /start sale al teclado principal. Estado y Detener permanecen
 accesibles; Detener siempre conserva prioridad, incluso si el borrador vencio.
-Durante un borrador el texto suelto Iniciar no arranca: puede ser un nombre.
-Para iniciar desde el asistente se requiere el comando explicito /iniciar.
+Durante un borrador el texto suelto Iniciar o Resumir no actua: puede ser un nombre.
+Para iniciar o retomar desde el asistente se requieren los comandos explicitos
+/iniciar y /resumir.
 Los nombres iguales a botones reservados, como Estado o Detener, se pueden
 asignar mediante /nombre P01 ESTADO o /nombre P01 DETENER.
 

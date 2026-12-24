@@ -20,7 +20,15 @@ inline bool telegramScreenReset(const char* text)
 
 inline bool telegramResumeStopped(const char* text)
 {
-    return text && !strcmp(text, "/resumir");
+    // "/resumir" manda siempre; el texto suelto del boton se acepta solo fuera de un borrador.
+    return text && (!strcmp(text, "/resumir") || !strcmp(text, "Resumir"));
+}
+
+// Botones de temperatura manual: Temp +1/-1 y Temp +5/-5. Devuelve el paso o 0 si no es uno.
+inline int telegramTempStep(const char* text)
+{
+    return !text ? 0 : !strcmp(text, "Temp +1") ? 1 : !strcmp(text, "Temp -1") ? -1
+           : !strcmp(text, "Temp +5") ? 5 : !strcmp(text, "Temp -5") ? -5 : 0;
 }
 
 // /b0 apaga el reporte; /b1 a /b99 indican horas enteras.
