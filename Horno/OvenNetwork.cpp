@@ -5,6 +5,8 @@
 #include "TelegramPrograms.h"
 #include "StationRetry.h"
 #include <ArduinoOTA.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/ArduinoOTA
+#include <ESPmDNS.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/ESPmDNS
+#include <mdns.h>  // https://github.com/espressif/esp-protocols/tree/master/components/mdns
 #include <WiFi.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/WiFi
 #include <WiFiClientSecure.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/NetworkClientSecure
 #include <WiFiManager.h>  // https://github.com/tzapu/WiFiManager
@@ -378,6 +380,8 @@ void task(void*)
     ArduinoOTA.setHostname(cfg::OTA_HOSTNAME);
     ArduinoOTA.setPort(cfg::OTA_PORT);
     ArduinoOTA.setPassword(cfg::OTA_PASSWORD);
+    // Mantener el nombre local aunque se retire el anuncio de actualizaciones.
+    ArduinoOTA.setMdnsEnabled(false);
     ArduinoOTA.setRebootOnSuccess(true);
     ArduinoOTA.onStart(
         []()
@@ -403,9 +407,17 @@ void task(void*)
             Serial.printf("OTA: error %u\n", (unsigned)error);
         });
     bool otaStarted = false;
+    bool mdnsStarted = false, otaAdvertised = false;
+    constexpr uint32_t otaDiscoveryRetryMs = 2000;
+    uint32_t lastOtaDiscoveryAttempt = 0;
     // Dejar de anunciar OTA cuando el ciclo esta activo, no hay WiFi o se abre el portal.
     auto stopOTA = [&]()
     {
+        if (otaAdvertised)
+        {
+            MDNS.disableArduino();
+            otaAdvertised = false;
+        }
         if (otaStarted)
         {
             ArduinoOTA.end();
@@ -640,8 +652,29 @@ void task(void*)
             {
                 ArduinoOTA.begin();
                 otaStarted = true;
-                Serial.printf("OTA: %s.local (%s), puerto %u\n", cfg::OTA_HOSTNAME,
-                              WiFi.localIP().toString().c_str(), cfg::OTA_PORT);
+                lastOtaDiscoveryAttempt = now - otaDiscoveryRetryMs;
+                Serial.printf("OTA: %s, puerto %u\n", address.toString().c_str(), cfg::OTA_PORT);
+            }
+            if (!otaAdvertised && now - lastOtaDiscoveryAttempt >= otaDiscoveryRetryMs)
+            {
+                lastOtaDiscoveryAttempt = now;
+                if (!mdnsStarted)
+                    mdnsStarted = MDNS.begin(cfg::OTA_HOSTNAME);
+                if (mdnsStarted)
+                {
+                    // Mismos datos que ArduinoOTA para que el IDE solicite la clave.
+                    mdns_txt_item_t txt[] = {
+                        {"board", ARDUINO_VARIANT}, {"tcp_check", "no"},
+                        {"ssh_upload", "no"}, {"auth_upload", "yes"}
+                    };
+                    const esp_err_t result = mdns_service_add(nullptr, "_arduino", "_tcp",
+                                                              cfg::OTA_PORT, txt, 4);
+                    otaAdvertised = result == ESP_OK;
+                    if (otaAdvertised)
+                        Serial.printf("OTA: anunciado %s.local\n", cfg::OTA_HOSTNAME);
+                    else
+                        Serial.printf("OTA: fallo anuncio mDNS (%s)\n", esp_err_to_name(result));
+                }
             }
             ArduinoOTA.handle();
             // Success normally reboots before returning. On failure, the old app continues.

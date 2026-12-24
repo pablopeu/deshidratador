@@ -77,7 +77,10 @@ Compilar, publicar o cambiar de rama Git no autoriza por sí solo una carga.
 
 ## OTA en la LAN
 
-Solo inactivo, sin cooldown ni autotune y con portal cerrado:
+Solo inactivo, sin cooldown ni autotune y con portal cerrado. En 1.9.11,
+el nombre `horno-esp32.local` conserva su servicio mDNS durante el ciclo.
+El anuncio `_arduino._tcp` y la escucha OTA se retiran mientras el control
+tiene la reserva. Se restablecen con ambas salidas apagadas y el portal cerrado.
 
 ```sh
 make ota HOST=horno-esp32.local

@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v1.9.10
+// Horno de deshidratacion ESP32 - v1.9.11
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -750,6 +750,7 @@ void setup()
     lastRequest = conversionStart;
     // Configurar entradas de usuario. La pulsacion emite una accion, no toca el rele.
     display.begin();
+    lcdRecovery.finished(millis());
     // La tarea de entrada tiene prioridad superior al loop, y no toca LCD, NVS ni red.
     // El loop conserva la propiedad exclusiva de Oven y Display.
     inputOK = inputBegin();
@@ -808,6 +809,8 @@ void loop()
     InputEvent event;
     for (int i = 0; i < 32 && inputRead(event); ++i)
     {
+        if (!networkOTAUpdating())
+            lcdRecovery.input(millis());
         if (event == InputEvent::Tap)
             display.press(snapshot(), &library);
         else
@@ -840,10 +843,12 @@ void loop()
 
     // Actualizar perifericos despues de resolver el control y las ordenes.
     rtcService(millis());
-    if (lcdRecovery.due(millis()))
-        display.requestRecovery();
     const auto lcdStatus = display.serviceRecovery();
-    if (lcdStatus != Display::Recovery::InProgress)
+    if (lcdStatus == Display::Recovery::Completed || lcdStatus == Display::Recovery::Failed)
+        lcdRecovery.finished(millis());
+    if (lcdStatus == Display::Recovery::Idle && !networkOTAUpdating() && lcdRecovery.due(millis()))
+        display.requestRecovery();
+    else if (lcdStatus != Display::Recovery::InProgress)
         display.render(snapshot(), &library);
     if (lcdReportPending && (lcdStatus == Display::Recovery::Completed ||
                              lcdStatus == Display::Recovery::Failed))

@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión de desarrollo 1.9.10](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.10).
+Esta guía corresponde a la [versión de desarrollo 1.9.11](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.11).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -95,6 +95,10 @@ encendido del ventilador y de la resistencia. También lo hace al parar o
 finalizar un ciclo o autotune y al apagarse el ventilador. La pantalla puede mostrar una
 pausa breve y vuelve a dibujarse. El aviso y los menús conservan su estado.
 La resincronización no modifica la fase, el contador ni las salidas.
+También se programa al girar o pulsar el encoder, al terminar el gesto y con al
+menos 15 segundos entre recuperaciones por uso del mando. Si pasan 5 minutos
+desde la última recuperación, el LCD se resincroniza automáticamente cuando
+el encoder queda quieto. El mando conserva su función habitual.
 
 ### Cuánto tiempo queda abierto cada menú
 
@@ -609,6 +613,11 @@ El portal permanece abierto hasta **5 minutos**. También podés cerrarlo desde
 El regreso del LCD a la principal después de 5 segundos **no cierra esa red**.
 El portal se abre solo cuando lo pedís; perder WiFi no lo abre automáticamente.
 Al salir, el controlador intenta recuperar su conexión habitual.
+
+El puerto OTA de `horno-esp32.local` vuelve a anunciarse después de **PARAR** o,
+si el ciclo terminó por sí solo, cuando se apaga el ventilador del enfriamiento.
+Si el IDE tarda en mostrarlo, consultá la IP del equipo en **CFG > WiFi** para
+distinguir la conexión WiFi del descubrimiento del puerto OTA.
 
 El portal también permite configurar Telegram: **Token Telegram** y
 **ID de TU usuario de Telegram (no del bot)**. En un equipo ya configurado,

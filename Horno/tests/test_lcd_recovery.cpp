@@ -35,5 +35,36 @@ int main()
 
     recovery.observe(0xffffff80u, true, true, false);
     assert(!recovery.due(171) && recovery.due(172));
-    puts("PASS LCD reset follows first energizing edges, coalesces start and stop, detects cooldown end and handles rollover");
+
+    LcdRecovery local;
+    local.finished(100);
+    local.input(15100);
+    local.input(15250);
+    assert(!local.due(15429) && local.due(15430));
+    local.finished(15600);
+    assert(!local.due(30600));
+    local.input(16000);
+    assert(!local.due(30599) && local.due(30600));
+    local.finished(30800);
+    assert(!local.due(330799));
+    local.input(330750);
+    assert(!local.due(330928) && local.due(330930));
+    local.finished(331100);
+    assert(!local.due(331101));
+
+    // Una conmutacion reciente tiene prioridad y comparte la recuperacion.
+    local.input(400000);
+    local.observe(400100, true, true, false);
+    assert(!local.due(400399) && local.due(400400));
+    local.finished(400600);
+    assert(!local.due(415600) && local.due(700600));
+
+    LcdRecovery rollover;
+    rollover.finished(0xfffff000u);
+    rollover.input(11900);
+    assert(!rollover.due(12079) && rollover.due(12080));
+    rollover.finished(12300);
+    assert(!rollover.due(312299) && rollover.due(312300));
+
+    puts("PASS LCD recovery coalesces output changes and encoder bursts, rate-limits requests and handles periodic recovery and rollover");
 }

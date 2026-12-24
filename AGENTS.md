@@ -282,7 +282,9 @@ control ni alterar borradores. Sin fase suspendida, no adivinar por contador 00:
 
 ArduinoOTA horno-esp32.local UDP 3232, solamente inactivo y AP cerrado. No detener
 un ciclo para actualizar. Excluir inicio mientras OTA y viceversa; progreso LCD y ambas salidas
-OFF. No comenzar OTA durante cooldown. Bloquear rutas WiFiManager /update y /u. No abrir servicios a Internet ni desactivar
+OFF. No comenzar OTA durante cooldown. Desde 1.9.11 el nombre mDNS permanece;
+el anuncio _arduino._tcp y la escucha OTA vuelven al liberar control con ambas salidas OFF.
+Bloquear rutas WiFiManager /update y /u. No abrir servicios a Internet ni desactivar
 firewall. Credenciales vigentes solo en Horno/Secrets.h ignorado; ejemplo vacio versionado.
 Scripts leen clave OTA por entorno o prompt oculto y no la imprimen ni exponen por argv.
 

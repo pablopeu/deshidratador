@@ -1484,3 +1484,15 @@ normales del SSR quedan fuera del disparo.
 - Build ESP32 aprobado. Aplicación 1.320.752 de 1.966.080 bytes y RAM global
   de 61.376 bytes. Dos slots OTA verificados.
 - Pendiente probar el comportamiento y los avisos Telegram en el horno real.
+
+## 2026-12-23 — 1.9.11: resincronización del LCD y redescubrimiento de OTA
+
+- Pasaron 151 bloques nativos y 39 pruebas JavaScript. Se comprobaron ráfagas
+  del encoder, intervalo mínimo, recuperación periódica, prioridad de las
+  conmutaciones, rollover y exclusión de OTA durante el enfriamiento.
+- Chromium verificó los 11 diagramas, el simulador y la galería exportados.
+  Ayuda LCD y `/pantalla` revisadas. Los comandos y las ayudas siguen vigentes.
+- Build ESP32 aprobado. Aplicación de 1.321.824 / 1.966.080 bytes (67,23 %) y
+  RAM global de 61.384 bytes. Dos slots OTA verificados.
+- Pendiente verificar en el horno la resincronización y el redescubrimiento de
+  OTA tras PARAR y tras fin natural con el ventilador apagado.
