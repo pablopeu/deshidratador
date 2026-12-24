@@ -997,19 +997,31 @@ void task(void*)
                                             if (!requestControl(change, result))
                                                 sendReply(
                                                     "Sin respuesta del controlador. Consultar "
-                                                    "Programas o Subprogramas antes de repetir.");
+                                                    "Programas o Subprogramas antes de repetir.",
+                                                    true, recipeKeyboard(programKeys));
                                             else if (!result.ok)
                                             {
-                                                String error = String("Operacion rechazada: ") +
-                                                               rejectText(result.reason) +
-                                                               ". Volve a consultar la biblioteca.";
-                                                sendReply(error.c_str());
+                                                // El asistente ya volvio al teclado principal.
+                                                String error;
+                                                if (result.reason == RejectReason::Active)
+                                                    error = "Operacion rechazada: solo con el "
+                                                            "horno parado y sin falla.";
+                                                else if (result.reason == RejectReason::Tuning)
+                                                    error = "Operacion rechazada: hay un autotune "
+                                                            "en curso; /detener lo cancela.";
+                                                else
+                                                    error = String("Operacion rechazada: ") +
+                                                            rejectText(result.reason) +
+                                                            ". Volve a consultar la biblioteca.";
+                                                sendReply(error.c_str(), true,
+                                                          recipeKeyboard(programKeys));
                                             }
                                             else
                                             {
                                                 String response = String(output.text) + "\n" +
                                                                   report(result.state);
-                                                sendReply(response.c_str());
+                                                sendReply(response.c_str(), true,
+                                                          recipeKeyboard(programKeys));
                                             }
                                         }
                                     }

@@ -1639,3 +1639,26 @@ normales del SSR quedan fuera del disparo.
 - Pendiente verificar en el horno y con el bot real: la disposición nueva del
   teclado, Resumir tras Detener, Temp ±5 con un ciclo manual en marcha y el
   rechazo de un paso que deje el objetivo fuera de 20–80 °C.
+
+## 2026-12-24 — 2.0.11: asistente de Telegram que dice qué espera
+
+- 166 bloques nativos y 39 pruebas JavaScript aprobados. El bloque nuevo del
+  asistente comprobó que cada pedido anuncia las respuestas aceptadas (letra,
+  temperatura 20–80, horas 1–99, programa P01–P10, menú, nombre, pasos y
+  confirmación), que un texto no entendido repite lo recibido y las opciones de esa
+  etapa sin mencionar campos de otras, que Revisar dos veces en la confirmación
+  repite el mismo resumen, que un atajo avisa el borrador descartado (subprograma,
+  pasos o nombre), que un programa vacío no se selecciona, que los atajos mal
+  formados muestran su formato y que tras Guardar se informa qué se guardó y vuelve
+  el teclado principal.
+- Se reprodujo con el código del asistente la secuencia informada (cargar A-B-C,
+  Revisar, un texto suelto y `/nombre`): ahora cada respuesta indica opciones y la
+  confirmación empieza con «Vas a guardar este programa:».
+- Compilación ESP32: 1.332.368 / 1.966.080 bytes (67,77 %) y RAM global de
+  61.896 bytes. Dos slots OTA verificados. Chromium comprobó el sitio exportado
+  bajo `/deshidratador/` con `v2.0.11` en CFG, en 1440 y 390 px sin desborde ni
+  errores JS/HTTP.
+- Sin cambios en control, persistencia ni protecciones. La ayuda LCD no cambia.
+- Pendiente verificar en el horno y con el bot real: los textos nuevos del
+  asistente, el aviso por borrador descartado y la vuelta al teclado principal tras
+  Guardar.

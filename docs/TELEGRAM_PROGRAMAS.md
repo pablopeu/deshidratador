@@ -35,6 +35,13 @@ Para iniciar o retomar desde el asistente se requieren los comandos explicitos
 Los nombres iguales a botones reservados, como Estado o Detener, se pueden
 asignar mediante /nombre P01 ESTADO o /nombre P01 DETENER.
 
+Cada mensaje del asistente indica que respuestas acepta en esa etapa. Un rechazo
+repite lo recibido y las opciones; en la confirmacion solo espera Guardar o
+Cancelar. Pulsar Revisar dos veces muestra la misma confirmacion. Si un atajo
+reemplaza un borrador con cambios, la respuesta avisa que se descarta. Al guardar
+se informa que se guardo y vuelve el teclado principal. Un programa sin pasos no se
+puede seleccionar; el bot indica como editarlo.
+
 ## Atajos
 
 | Mensaje | Resultado |

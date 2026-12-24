@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión 2.0.10](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.10).
+Esta guía corresponde a la [versión 2.0.11](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.11).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -864,6 +864,14 @@ las recetas: seleccioná nuevamente el programa antes del próximo inicio.
 **Iniciar** o **Resumir** dentro de un borrador no actúa; para iniciar o retomar
 desde ahí usá la orden explícita **/iniciar** o **/resumir**. Si querés un nombre que
 coincida con un botón reservado, como Estado, podés usar `/nombre P01 ESTADO`.
+
+Cada mensaje del asistente dice qué respuesta se acepta en ese paso. Si no entiende
+algo, responde qué recibió y repite las opciones; por ejemplo, en la confirmación
+solo espera **Guardar** o **Cancelar**. Pulsar **Revisar** dos veces muestra la misma
+confirmación. Si un atajo (`/sub`, `/programa`, `/nombre`, `/usar`, `/borrar` o
+`/manual`) reemplaza un borrador con cambios sin guardar, el bot avisa que se
+descarta. Al guardar, confirma qué guardó y vuelve el teclado principal. Un programa
+sin pasos no se puede seleccionar.
 
 El bot responde si la orden fue aceptada o rechazada y muestra el estado.
 Puede enviar avisos de cambios de fase y finalización, pero una falla de red

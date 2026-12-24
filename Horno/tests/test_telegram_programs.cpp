@@ -254,7 +254,7 @@ int main()
         c.now += 299000;
         assert(c.say("dato invalido") && !c.out.emit);
         c.now += 299000;
-        assert(c.say("60") && strstr(c.out.text, "Duracion"));
+        assert(c.say("60") && strstr(c.out.text, "duracion") && strstr(c.out.text, "1 a 99"));
         assert(c.say("Cancelar"));
         assert(c.say("/sub D 70 4"));
         // Los botones de temperatura no entran al borrador: los atiende el parser general.
@@ -328,6 +328,80 @@ int main()
         puts(
             "PASS remote library edits preserve active frozen cycle; local sequence edits preserve "
             "Telegram name");
+    }
+    {
+        // Cada pedido del asistente anuncia las respuestas aceptadas y cada rechazo las repite.
+        Chat c;
+        assert(c.say("/subprogramas") && strstr(c.out.text, "letra de A a J"));
+        assert(c.say("D") && strstr(c.out.text, "temperatura") && strstr(c.out.text, "20 a 80"));
+        assert(c.say("90") && strstr(c.out.text, "No entendi \"90\".") &&
+               strstr(c.out.text, "20 a 80"));
+        assert(c.say("60") && strstr(c.out.text, "1 a 99") && strstr(c.out.text, "Subprograma D"));
+        assert(c.say("8") && strstr(c.out.text, "Vas a guardar el subprograma D: 60 C, 8 h.") &&
+               strstr(c.out.text, "Responde Guardar para confirmar o Cancelar para descartar"));
+        // Un texto que no confirma no menciona campos de otras etapas ni cambia el teclado.
+        assert(c.say("manzana") && strstr(c.out.text, "No entendi \"manzana\".") &&
+               strstr(c.out.text, "Guardar para confirmar") && !strstr(c.out.text, "Nombre") &&
+               c.out.keys == RecipeKeys::Confirm);
+        c.save();
+        assert(strstr(c.out.text, "Subprograma D guardado y verificado: 60 C, 8 h.") &&
+               c.out.keys == RecipeKeys::Main && c.lib.slots[3].temp == 60 &&
+               c.lib.slots[3].hours == 8);
+        assert(!c.say("Guardar"));  // El asistente quedo inactivo tras guardar.
+
+        // Pasos: opciones y estado de la edicion; Revisar dos veces repite la confirmacion.
+        assert(c.say("/programas") && strstr(c.out.text, "P01 a P10"));
+        assert(c.say("P01") && strstr(c.out.text, "Editar pasos, Nombre, Seleccionar o Borrar"));
+        assert(c.say("cualquiera") && strstr(c.out.text, "No entendi \"cualquiera\".") &&
+               strstr(c.out.text, "Editar pasos, Nombre, Seleccionar o Borrar"));
+        assert(c.say("Editar pasos") && strstr(c.out.text, "Revisar para ver y guardar") &&
+               c.out.keys == RecipeKeys::Steps);
+        assert(c.say("E") && strstr(c.out.text, "La letra E no tiene subprograma guardado") &&
+               strstr(c.out.text, "Revisar para ver y guardar"));
+        assert(c.say("A") && strstr(c.out.text, "P01 : 5 pasos"));
+        assert(c.say("Revisar") && strstr(c.out.text, "Vas a guardar este programa:") &&
+               c.out.keys == RecipeKeys::Confirm);
+        assert(c.say("Revisar") && strstr(c.out.text, "Vas a guardar este programa:") &&
+               c.out.keys == RecipeKeys::Confirm);  // Doble pulsacion: misma confirmacion.
+        assert(c.say("Cancelar") && strstr(c.out.text, "Edicion cancelada"));
+        assert(c.lib.programs[0].count == 4);
+
+        // Un programa vacio no se selecciona, y el asistente dice como seguir.
+        assert(c.say("/usar P02") && !c.out.emit &&
+               strstr(c.out.text, "P02 no tiene pasos; no se puede seleccionar") &&
+               strstr(c.out.text, "/programa P02"));
+        assert(c.say("/manual") && c.out.emit && strstr(c.out.text, "envia /iniciar") &&
+               c.out.keys == RecipeKeys::Main);
+
+        // Un atajo reemplaza el borrador en curso y avisa que se pierde.
+        assert(c.say("/sub E 70 4") && !c.out.emit);
+        assert(c.say("/nombre P01 FRUTAS") && !strncmp(c.out.text, "Se descarto", 11) &&
+               strstr(c.out.text, "subprograma E: 70 C, 4 h sin guardar.") &&
+               strstr(c.out.text, "Vas a guardar el nombre de P01: 'FRUTAS'."));
+        assert(c.say("/programa P01 A-B") &&
+               strstr(c.out.text, "Se descarto el nombre en preparacion de P01: 'FRUTAS'.") &&
+               strstr(c.out.text, "Vas a guardar este programa:"));
+        assert(c.say("/subprogramas") &&
+               strstr(c.out.text, "Se descarto el borrador de P01: 2 pasos sin guardar.") &&
+               strstr(c.out.text, "letra de A a J"));
+        // Entrar a Editar pasos, salir sin cambios y volver no anuncia un borrador perdido.
+        assert(c.say("/programas") && c.say("P01") && c.say("Editar pasos"));
+        assert(c.say("/programas") && !strstr(c.out.text, "Se descarto") &&
+               strstr(c.out.text, "P01 a P10"));
+        assert(c.say("P01") && c.say("Editar pasos") && c.say("Revisar") &&
+               strstr(c.out.text, "Vas a guardar este programa:"));
+        c.save();
+        assert(strstr(c.out.text, "P01 guardado y verificado: 4 pasos.") &&
+               c.out.keys == RecipeKeys::Main && c.lib.programs[0].count == 4);
+
+        // Los atajos mal formados explican el formato aceptado.
+        assert(c.say("/sub A 99 5") && strstr(c.out.text, "Formato: /sub A 60 8"));
+        assert(c.say("/usar") && strstr(c.out.text, "Formato: /usar P01"));
+        assert(c.say("/borrar") && strstr(c.out.text, "Formato: /borrar A o /borrar P01."));
+        assert(c.say("/programa P01") && strstr(c.out.text, "Formato: /programa P01 A-B-A-C"));
+        puts(
+            "PASS Telegram wizard prompts list accepted replies, rejections repeat them and "
+            "shortcuts announce a discarded draft");
     }
     {
         for (unsigned length = 0; length <= 8; ++length)

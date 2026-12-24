@@ -260,7 +260,9 @@ rechazar antiguedad >90 s y reloj invalido, UTC RTC/NTP. Mantener /start, /estad
 Temp +/-1 y +/-5/Horas +/-1/Ayuda. Inicio remoto directo sujeto a protecciones. TelegramPrograms
 implementa asistentes y atajos para biblioteca/seleccion; borrador 5 min, revision validada
 en control. Guardar no inicia; durante un borrador Iniciar o Resumir sueltos no actuan,
-/iniciar y /resumir explicitos si. Responder exito/rechazo;
+/iniciar y /resumir explicitos si. Cada pedido del asistente enumera las respuestas aceptadas;
+un rechazo repite lo recibido y las opciones; un atajo que reemplaza un borrador con cambios avisa;
+tras Guardar se informa que se guardo y vuelve el teclado principal. Responder exito/rechazo;
 notificar fases/fin sin repetir cada tick ni prometer entrega. Timeouts de red reintentan
 sin bloquear control. Portal y reconocimiento general siguen locales. /reanudar
 (alias /reiniciar) y /reset_sensor son las excepciones explicitas para SensorFault
