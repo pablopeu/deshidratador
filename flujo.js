@@ -1,4 +1,4 @@
-/* Mapa documental del firmware 2.0.13. No ejecuta ni simula el controlador. */
+/* Mapa documental del firmware 2.0.14. No ejecuta ni simula el controlador. */
 (() => {
     'use strict';
     const node = (id, col, row, title, type, body, facts = [], extra = {}) =>
@@ -145,9 +145,9 @@
                 node('auth',1,2,'¿Autorizado\ncon hora válida\ny reciente?','normal','Exige ID int64 del chat y del remitente autorizado, hora válida y antigüedad ≤90 s; tolera hasta 10 s de adelanto.',['Usuario editable o nombre del bot no reemplazan los IDs.','Si falla la validación no llega una orden al control.'],{decision:true,source:'TelegramPolicy.h · OvenNetwork.cpp'}),
                 node('ignore',0,2,'Descartar / rechazar\nno cambia el horno','normal','No ejecuta mensajes ajenos, viejos o con reloj inválido. Órdenes inválidas o vencidas no saltan las protecciones.',[],{source:'OvenNetwork.cpp · Horno.ino'}),
                 node('otagate',2,2,'¿Sin ciclo/tune/cool,\nAP cerrado y reserva?','normal','Inicio y OTA se excluyen atómicamente: uno no puede habilitarse mientras el otro posee la reserva.',['Si está activo, OTA se rechaza; no ejecuta PARAR para actualizar.','Las rutas web /update y /u están bloqueadas.'],{decision:true,source:'OvenNetwork.cpp · OtaGate.h'}),
-                node('command',1,3,'Lista permitida\ny cola de control','config','Una orden en cola vence a los 3 s. Control verifica de nuevo fase, datos y protecciones; red espera respuesta correlacionada.',['/estado, /iniciar, /detener, /resumir, ajustes manuales, biblioteca y selección.','/reanudar y /reset_sensor solo SensorFault estable; no hay RESET remoto general.','Ayuda, /ayuda y /help se responden en red sin tocar control ni borradores.'],{source:'OvenNetwork.h · OvenNetwork.cpp · Horno.ino'}),
+                node('command',1,3,'Lista permitida\ny cola de control','config','Una orden en cola vence a los 3 s. Control verifica de nuevo fase, datos y protecciones; red espera respuesta correlacionada.',['/estado, /iniciar, /detener, /resumir, /debug, ajustes manuales, biblioteca y selección.','/reanudar y /reset_sensor solo SensorFault estable; no hay RESET remoto general.','Ayuda, /ayuda y /help se responden en red sin tocar control ni borradores.'],{source:'OvenNetwork.h · OvenNetwork.cpp · Horno.ino'}),
                 node('upload',2,3,'Transferencia\nsalida OFF','config','Reserva OTA durante la transferencia y muestra progreso LCD. Bloquea el inicio del ciclo.',['Un error de transferencia no ordena empezar un ciclo.','Una actualización correcta reinicia por software; la restauración sigue la política de arranque.'],{source:'OvenNetwork.cpp · OtaGate.h'}),
-                node('reply',1,4,'Resultado y estado\néxito o rechazo','config','Responde con resultado y estado actualizado. Los avisos de fases, fin y recuperación no se repiten en cada tick.',['Ante respuesta incierta, consultar /estado antes de repetir órdenes.','/start muestra teclado y estado, no inicia.'],{source:'OvenNetwork.cpp'}),
+                node('reply',1,4,'Resultado y estado\néxito o rechazo','config','Responde con resultado y estado actualizado. Los avisos de fases, fin y recuperación no se repiten en cada tick.',['Ante respuesta incierta, consultar /estado antes de repetir órdenes.','/start muestra teclado y estado, no inicia.','El estado usa palabras simples; /debug agrega el detalle técnico al final.'],{source:'OvenNetwork.cpp'}),
                 node('reboot',2,4,'Reinicio software\nrestaurar memoria','normal','Un ciclo activo guardado se conserva tras un reinicio software normal. Una falla guardada sigue su política de intervención.',['Nunca se añade apagado, transferencia ni arranque al contador.'],{jump:'arranque',source:'CycleStorage.h · Horno.ino'}),
                 node('sensor',0,4,'Comandos de sensor\nreanudar / reconocer','config','/reanudar conserva tiempo y paso. /reset_sensor deja parado; después /iniciar es un ciclo nuevo.',['Requieren estabilidad del sensor, NVS/watchdog y reserva OTA.'],{jump:'sensor-operador',source:'SensorRestart.h'})
             ],
@@ -347,7 +347,7 @@
         if(canTry){const link=document.createElement('a');link.className='detail-demo';
             link.href=reading?(document.body.dataset.reading||'lectura.html'):(document.body.dataset.simulator||'./');
             link.textContent=reading?'Probar la temperatura grande ↗':'Abrir el simulador LCD ↗';$('detail-links').append(link);}
-        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 2.0.13.`;
+        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 2.0.14.`;
         if(updateHash) history.replaceState(null,'',`#${current.id}/${n.id}`);
     }
     function applyZoom(value, reset = false) {
@@ -398,7 +398,7 @@
         const css=element('style');
         css.textContent=Array.from(document.styleSheets).flatMap(sheet=>Array.from(sheet.cssRules)).map(rule=>rule.cssText).join('\n');copy.insertBefore(css,copy.firstChild);
         const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml;charset=utf-8'})), link=document.createElement('a');
-        link.href=url;link.download=`horno-2.0.13-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        link.href=url;link.download=`horno-2.0.14-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     });
     let drag;
     viewport.addEventListener('pointerdown',event=>{
