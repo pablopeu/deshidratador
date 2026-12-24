@@ -733,7 +733,15 @@ privado autorizado en la configuración.
 | `/time 8` | Cambia la duración manual a 8 horas; admite 1–99. |
 | **Temp +1 / Temp -1** | Sube o baja un grado en manual. |
 | **Horas +1 / Horas -1** | Sube o baja una hora en manual. |
-| **Subprogramas** / **Programas** | Abren el asistente para consultar y configurar recetas. |
+| `/subprogramas` o **Subprogramas** | Lista las letras A–J y abre el asistente para consultar y configurar recetas. |
+| `/programas` o **Programas** | Lista P01–P10 y abre el asistente para consultar y configurar recetas. |
+| `/sub A 80 2` | Prepara la letra A a 80 °C y 2 h. Pide confirmar con **Guardar**. |
+| `/programa P01 A-B-A-C` | Prepara esa secuencia de pasos para P01. Pide confirmar con **Guardar**. |
+| `/nombre P01 FRUTAS` | Prepara el nombre del programa; `-` lo quita. Pide confirmar con **Guardar**. |
+| `/usar P01` | Deja seleccionado el programa. No inicia el ciclo. |
+| `/borrar A` o `/borrar P01` | Borra una letra o un programa. Pide confirmar con **Guardar**. |
+| `/manual` | Vuelve al modo manual. No inicia el ciclo. |
+| `/cancelar` o **Cancelar** | Descarta el borrador del asistente sin guardar. |
 | **Ayuda**, `/ayuda` o `/help` | Muestra comandos y cómo salir de RESET SENSOR, sin cerrar el borrador. |
 
 Telegram muestra el tiempo transcurrido y restante en horas y minutos, por
@@ -839,7 +847,9 @@ Guardar
 
 `/manual` recupera el modo manual cuando está inactivo y sin falla. **Borrar** o
 `/borrar P01` pide confirmación; `/borrar A` permite quitar una letra que ningún
-programa use. No se puede borrar el programa seleccionado.
+programa use. No se puede borrar el programa seleccionado. `/usar` y **Seleccionar**,
+como `/manual`, solo se aceptan con el horno inactivo y sin falla. El número de
+programa se puede escribir `P01`, `P1` o `1`.
 
 El borrador del asistente vence tras **5 minutos**. **Cancelar**, `/cancelar` o
 `/start` salen de la edición sin guardar. Si el encoder u otra edición cambian
