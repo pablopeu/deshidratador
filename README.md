@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión 2.0.13](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.13).
+Esta guía corresponde a la [versión 2.0.14](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.14).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -726,6 +726,7 @@ privado autorizado en la configuración.
 | --- | --- |
 | `/start` | Muestra el estado y el teclado. No inicia el ciclo. |
 | `/estado` o **Estado** | Consulta temperatura, fase, tiempo, fallas del ciclo, intervalo de avisos y, si corresponde, programa y paso. |
+| `/debug` | Activa o desactiva el detalle técnico al final de los informes. Se recuerda tras un reinicio. |
 | `/b1`, `/b2`, `/b3` | Envía el estado cada 1, 2 o 3 horas durante un ciclo. Admite de `/b1` a `/b99`. |
 | `/b0` | Desactiva el estado periódico. |
 | `/pantalla` | Resincroniza el LCD y redibuja la vista. La respuesta confirma la solicitud y un aviso informa el resultado de la comunicación I²C. |
@@ -750,10 +751,23 @@ privado autorizado en la configuración.
 | `/cancelar` o **Cancelar** | Descarta el borrador del asistente sin guardar. |
 | **Ayuda**, `/ayuda` o `/help` | Muestra comandos y cómo seguir ante una falla de sensor, sin cerrar el borrador. |
 
-Telegram muestra el tiempo transcurrido y restante en horas y minutos, por
-ejemplo `10:30 h` y `05:30 h` para un ciclo de 16 horas. Mientras espera la
-temperatura agrega cuánto lleva en esa espera (`Calentando: 12:34` en manual o
-`Esperando temperatura: 0:45` en un programa), que no cuenta para el ciclo.
+El informe de estado usa palabras simples: resistencia, ventilador y reloj, y con
+un programa a qué paso va. Mientras espera temperatura se ve así:
+
+```text
+Estado: ESPERANDO TEMPERATURA
+Temperatura: 61.3 C / objetivo 65 C
+Programa: P01 MANZANA, paso 1 de 3 (A: 65 C, 1 h)
+Lleva calentando: 01:02 h. El tiempo del paso empieza a contar al llegar a 65 C.
+Resistencia: Encendida
+Ventilador: Encendido
+Reloj: OK
+```
+
+En marcha muestra `Duracion`, `Transcurrido` y `Restante` en horas y minutos, por
+ejemplo `11:57 h` y `02:03 h` para un ciclo de 14 horas. Las esperas de temperatura
+no cuentan para el ciclo. El detalle técnico (control, diagnóstico, fallas por tipo
+y telemetría de la sonda) aparece solo con `/debug`.
 
 En modo programado, /temp y /time se rechazan para conservar los pasos
 elegidos. Los botones **Temp** también ajustan un ciclo manual en marcha, como

@@ -4,6 +4,7 @@
 #include "TelegramPolicy.h"
 #include "TelegramPrograms.h"
 #include "TelegramReject.h"
+#include "TelegramReport.h"
 #include "StationRetry.h"
 #include "RtcClock.h"
 #include <ArduinoOTA.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/ArduinoOTA
@@ -52,6 +53,7 @@ constexpr char telegramHelp[] =
     "Ayuda del horno\n\n"
     "/start: estado y teclado; no inicia.\n"
     "/estado: temperatura, fase, contador, paso y fallas del ciclo.\n"
+    "/debug: activa o desactiva el detalle tecnico al final de los informes.\n"
     "/b1, /b2, /b3: estado cada 1, 2 o 3 h durante un ciclo. /b1 a /b99; /b0 apaga.\n"
     "/iniciar: ciclo NUEVO desde cero y primer paso; requiere estar sin falla.\n"
     "/detener: apaga las salidas y guarda el avance del ciclo. Cancela la reanudacion automatica.\n"
@@ -182,39 +184,42 @@ void appendSensorReport(String& result, const Snapshot& s, const SensorCounters*
     }
 }
 
-// Construir texto de estado a partir de una copia recibida de control.
-String report(const Snapshot& s, bool includeCycleFaults = false, const SensorCounters* beaconBase = nullptr)
+// Detalle tecnico que se agrega al informe solo con /debug: fases internas, GPIOs,
+// regulador, diagnostico, fallas por tipo y telemetria de la sonda.
+String debugReport(const Snapshot& s, bool includeCycleFaults, const SensorCounters* beaconBase)
 {
-    char b[300], t[20];
-    if (s.sensorOK)
-        snprintf(t, sizeof(t), "%.1f C", s.actual);
+    static const char* const phaseDebug[] = {"Idle",    "Preheat",  "Running", "Done",
+                                             "SensorFault", "Overheat", "StorageFault",
+                                             "SystemFault"};
+    static const char* const waitDebug[] = {"sin espera", "subida", "bajada"};
+    char b[300];
+    String result = "\n--- DEBUG ---";
+    const unsigned phase = (unsigned)s.phase;
+    const unsigned wait = s.program.wait <= 2 ? s.program.wait : 0;
+    if (s.program.combined())
+        snprintf(b, sizeof(b),
+                 "\nFase: %s | paso %lu/%lu | espera %s | %lu s en espera | parada guardada %s",
+                 phaseDebug[phase < 8 ? phase : 7], (unsigned long)s.program.index + 1,
+                 (unsigned long)s.program.count, waitDebug[wait],
+                 (unsigned long)(s.preheatMs / 1000u), s.stoppedCycle ? "si" : "no");
     else
-        snprintf(t, sizeof(t), "ERROR");
-    unsigned long m = s.elapsedMs / 60000u,
-                  remaining = (uint32_t)s.hours * 60u > m ? (uint32_t)s.hours * 60u - m : 0;
+        snprintf(b, sizeof(b), "\nFase: %s | %lu s en espera | parada guardada %s",
+                 phaseDebug[phase < 8 ? phase : 7], (unsigned long)(s.preheatMs / 1000u),
+                 s.stoppedCycle ? "si" : "no");
+    result += b;
     snprintf(b, sizeof(b),
-             "Estado: %s\nTemperatura: %s / %d C\nTiempo: %d h\nTranscurrido: "
-             "%02lu:%02lu h\nRestante: %02lu:%02lu h\nResistencia SSR: %s\nVentilador: %s\nRTC: %s",
-             s.program.combined() && s.phase == Phase::Preheat ? "ESPERA TEMP" : phaseName(s.phase),
-             t, s.temp, s.hours, m / 60, m % 60, remaining / 60, remaining % 60,
-             s.relay ? "ON" : "OFF", s.fan ? "ON" : "OFF", s.rtcOK ? "OK" : "ERROR");
-    String result(b);
-    if (s.phase == Phase::Preheat)
-    {
-        snprintf(b, sizeof(b), "\n%s: %lu:%02lu (el ciclo aun no empezo a contar).",
-                 s.program.combined() ? "Esperando temperatura" : "Calentando",
-                 (unsigned long)(s.preheatMs / 60000u),
-                 (unsigned long)(s.preheatMs / 1000u % 60u));
-        result += b;
-    }
+             "\nResistencia SSR (GPIO %d): %s; ventilador, rele GPIO %d: %s\n"
+             "Control: %s; potencia solicitada %.0f%%; calibracion: %s\n"
+             "RTC: %s; OTA en curso: %s",
+             cfg::HEATER_SSR, s.relay ? "ON" : "OFF", cfg::FAN_RELAY, s.fan ? "ON" : "OFF",
+             controlName(s.control.mode), s.power, s.control.calibrated() ? "SI" : "NO",
+             s.rtcOK ? "OK" : "ERROR", s.ota ? "si" : "no");
+    result += b;
     if (s.diagnostic[0])
     {
         result += "\nDiagnostico: ";
         result += s.diagnostic;
     }
-    snprintf(b, sizeof(b), "\nControl: %s; potencia solicitada %.0f%%; calibracion: %s",
-             controlName(s.control.mode), s.power, s.control.calibrated() ? "SI" : "NO");
-    result += b;
     if (s.tune != TuneState::None)
     {
         snprintf(b, sizeof(b), "\nAutotune: %s; objetivo %lu C. %s", tuneName(s.tune),
@@ -253,40 +258,6 @@ String report(const Snapshot& s, bool includeCycleFaults = false, const SensorCo
             result += b;
         }
     }
-    if (s.cooling)
-        result += "\nENFRIANDO: hasta 35 C durante 30 s o maximo 20 min. OTA espera; /iniciar comienza nuevo.";
-    if (s.program.combined())
-    {
-        const uint64_t left = s.program.totalMs() - s.program.passedMs(s.elapsedMs);
-        const uint64_t minutes = left / 60000u + (left % 60000u ? 1 : 0);
-        snprintf(
-            b, sizeof(b),
-            "\nPrograma: P%02ld%s%.8s, paso %lu/%lu (%c)\n%s\n"
-            "Mantenimiento pendiente: %llu:%02u h (sin esperas termicas)",
-            (long)s.program.selected + 1, *s.programName ? " " : "", s.programName,
-            (unsigned long)s.program.index + 1,
-            (unsigned long)s.program.count, 'A' + (int)s.program.steps[s.program.index].slot,
-            s.phase == Phase::Preheat ? "Esperando temperatura" : "Tiempo del paso indicado arriba",
-            (unsigned long long)(minutes / 60), (unsigned)(minutes % 60));
-        result += b;
-    }
-    if (s.phase == Phase::SensorFault)
-    {
-        if (s.sensorObserving)
-            result += "\nREVISANDO SENSOR: resistencia OFF. Retoma tiempo y paso cuando el sensor "
-                      "se estabilice. /detener cancela la reanudacion.";
-        else if (s.sensorRecovered)
-            result += "\nSensor recuperado. Vuelve a PARADO automaticamente, sin iniciar; "
-                      "/reset_sensor lo reconoce ya.";
-        else
-            result += "\nFalla de sensor: salida OFF; sigue monitoreando. Se requieren 3 lecturas "
-                      "frescas <83 C durante 2 s; al confirmarse vuelve a PARADO automaticamente, "
-                      "sin iniciar.";
-    }
-    else if (s.phase == Phase::Overheat)
-        result += "\nSobretemperatura enclavada: RESET exclusivamente local.";
-    if (s.stoppedCycle)
-        result += "\nCiclo detenido guardado. /resumir conserva tiempo y paso.";
     if (includeCycleFaults)
     {
         const auto& counts = s.cycleFaults;
@@ -316,6 +287,17 @@ String report(const Snapshot& s, bool includeCycleFaults = false, const SensorCo
     return result;
 }
 
+// Informe llano para el usuario y, con /debug, el detalle tecnico al final.
+String report(const Snapshot& s, bool includeCycleFaults = false,
+              const SensorCounters* beaconBase = nullptr, bool debug = false)
+{
+    ReportText plain;
+    plainReport(plain, s, includeCycleFaults);
+    String result(plain.text);
+    if (debug)
+        result += debugReport(s, includeCycleFaults, beaconBase);
+    return result;
+}
 // Aceptar solo enteros positivos de hasta tres digitos; los limites se validan en Oven.
 bool parseInt(String v, int& n)
 {
@@ -486,6 +468,9 @@ void task(void*)
     uint32_t lastBeaconSerial = 0;
     if (netStorageOK)
         beacon.configure(p.getUChar(beaconKey, 0), millis());
+    // /debug alterna el detalle tecnico de los informes; solo cambia su texto.
+    constexpr char debugKey[] = "debug-report";
+    bool debugOn = netStorageOK && p.getBool(debugKey, false);
     auto beaconStatus = [&]()
     {
         const unsigned hours = beacon.interval();
@@ -918,6 +903,7 @@ void task(void*)
                             // Traducir texto a Action; no aplicar cambios en este nucleo.
                             Command c{Action::Status, 0, ++seq, millis()};
                             bool known = true;
+                            int debugToggle = 0;  // 1 alternar, -1 no se pudo guardar
                             if (text == "Iniciar" || text == "/iniciar")
                                 c.action = Action::Start;
                             else if (text == "Detener" || text == "/detener")
@@ -954,12 +940,23 @@ void task(void*)
                                 c.action = Action::Hours;
                                 known = parseInt(text.substring(6), c.value);
                             }
+                            else if (telegramDebugToggle(text.c_str()))
+                                debugToggle = 1;  // Se aplica abajo y se responde con el estado.
                             else if (text != "Estado" && text != "/estado" && text != "/start")
                                 known = false;
                             // En un borrador, el texto Iniciar puede ser un nombre. El
                             // comando explicito /iniciar sigue disponible y Detener siempre manda.
                             if (text == "Iniciar" && programDialog.active())
                                 known = false;
+                            if (debugToggle > 0)
+                            {
+                                const bool wanted = !debugOn;
+                                if (!netStorageOK || p.putBool(debugKey, wanted) != 1 ||
+                                    p.getBool(debugKey, !wanted) != wanted)
+                                    debugToggle = -1;
+                                else
+                                    debugOn = wanted;
+                            }
                             if (text == "Ayuda" || text == "/ayuda" || text == "/help")
                                 sendReply(telegramHelp, true, recipeKeyboard(programKeys));
                             else if (const int interval = telegramBeaconCommand(text.c_str()); interval >= 0)
@@ -1024,8 +1021,9 @@ void task(void*)
                                             }
                                             else
                                             {
-                                                String response = String(output.text) + "\n" +
-                                                                  report(result.state);
+                                                String response =
+                                                    String(output.text) + "\n" +
+                                                    report(result.state, false, nullptr, debugOn);
                                                 sendReply(response.c_str(), true,
                                                           recipeKeyboard(programKeys));
                                             }
@@ -1059,9 +1057,23 @@ void task(void*)
                                     if (c.action == Action::ResetDisplay && r.ok)
                                         out = "Recuperacion del LCD solicitada.";
                                     else
-                                        out += report(r.state, c.action == Action::Status);
+                                        out += report(r.state, c.action == Action::Status, nullptr,
+                                                     debugOn);
                                     if (c.action == Action::Status)
                                         out += String("\n") + beaconStatus();
+                                    if (debugToggle > 0)
+                                    {
+                                        const char* const onText =
+                                            "Debug: ACTIVADO. Los informes incluyen el detalle "
+                                            "tecnico.\n";
+                                        const char* const offText =
+                                            "Debug: DESACTIVADO. Los informes vuelven al formato "
+                                            "simple.\n";
+                                        out = String(debugOn ? onText : offText) + out;
+                                    }
+                                    else if (debugToggle < 0)
+                                        out = "No se pudo guardar la preferencia de debug; "
+                                              "sigue como estaba.\n" + out;
                                     if ((c.action == Action::RestartSensorCycle ||
                                          c.action == Action::ResumeStopped) && r.ok)
                                     {
@@ -1148,7 +1160,8 @@ void task(void*)
                     lastBeacon = {};
                     lastBeaconSerial = state.program.serial;
                 }
-                const String message = String("Aviso periodico\n") + report(state, true, &lastBeacon);
+                const String message =
+                    String("Aviso periodico\n") + report(state, true, &lastBeacon, debugOn);
                 if (cycleStatus.load() == cycle && sendReply(message.c_str(), false))
                     lastBeacon = state.sensorReport.counts;
             }

@@ -1710,3 +1710,23 @@ normales del SSR quedan fuera del disparo.
   `revisando-sensor.svg`).
 - Pendiente verificar en el horno y con el bot real: la recuperación sola con el
   horno parado, la línea de tiempo de espera en `/estado` y el aviso de recuperación.
+
+## 2026-12-24 — 2.0.14: informe de estado llano y `/debug`
+
+- 188 bloques nativos y 39 pruebas JavaScript aprobados. El bloque nuevo del informe
+  comprobó, con el código real, el texto de cada situación: ciclo manual en marcha
+  sin siglas ni líneas técnicas; programa esperando subir o bajar la temperatura con
+  «Lleva calentando/enfriando hh:mm» y cuándo empieza a contar; calentamiento manual;
+  programa en marcha con tiempo del paso y mantenimiento pendiente; parado con ciclo
+  guardado, finalizado y enfriando; sin lectura ni reloj; autotune; cada falla con su
+  indicación simple; fallas del ciclo solo como total salvo tipos mixtos; truncado
+  seguro del texto. `/debug` solo acepta el texto exacto.
+- El bloque técnico (fase interna, GPIOs, regulador, RTC/OTA, diagnóstico, fallas por
+  tipo, telemetría de sonda y autotune) conserva el formato anterior y solo se agrega
+  con `/debug`; la preferencia se guarda y relee en `horno-net/debug-report`.
+- Compilación ESP32: 1.339.552 / 1.966.080 bytes (68,13 %) y RAM global de 61.896
+  bytes. Dos slots OTA verificados. Chromium comprobó el sitio exportado bajo
+  `/deshidratador/` con `v2.0.14` y los nodos del mapa que mencionan `/debug`.
+- Sin cambios en control, persistencia térmica ni protecciones. LCD sin cambios.
+- Pendiente verificar con el bot real: el informe normal, `/debug` alternando y que
+  se recuerde tras un reinicio.

@@ -183,6 +183,10 @@ de una falla de <=1.7.5 o porque ocurrio estando parado. No inventa estado previ
 Sobretemperatura y ERROR SISTEMA requieren RESET local;
 memoria/sistema no admiten estos comandos.
 
+El informe de estado usa palabras simples (Resistencia, Ventilador, Reloj) e
+indica cuanto lleva esperando temperatura sin contar el ciclo. `/debug` activa o
+desactiva el bloque tecnico al final de los informes; se recuerda tras un reinicio.
+
 Un rechazo de Telegram explica el motivo, el rango o la condicion que falta y como
 seguir: temperatura 20-80 C, horas 1-99, horno parado y sin falla, sensor estable,
 autotune en curso, OTA en curso, biblioteca cambiada o ciclo detenido inexistente.

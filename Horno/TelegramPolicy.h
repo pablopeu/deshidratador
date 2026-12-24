@@ -31,6 +31,12 @@ inline int telegramTempStep(const char* text)
            : !strcmp(text, "Temp +5") ? 5 : !strcmp(text, "Temp -5") ? -5 : 0;
 }
 
+// /debug alterna el detalle tecnico al final de los informes de estado.
+inline bool telegramDebugToggle(const char* text)
+{
+    return text && !strcmp(text, "/debug");
+}
+
 // /b0 apaga el reporte; /b1 a /b99 indican horas enteras.
 inline int telegramBeaconCommand(const char* text)
 {

@@ -264,7 +264,7 @@ El bitmap WiFi ocupa CGRAM 1 (no 0/NUL) y se inicializa una vez en Display::begi
 Bot existente @deshidratabot: conservar HTTPS getUpdates con offset, diagnostico de
 webhook/conflicto y AsyncTelegram2 para identificacion/envio confirmado. TLS con CA,
 nunca setInsecure(). Autorizar usuario y remitente del chat privado por ID int64_t;
-rechazar antiguedad >90 s y reloj invalido, UTC RTC/NTP. Mantener /start, /estado,
+rechazar antiguedad >90 s y reloj invalido, UTC RTC/NTP. Mantener /start, /estado, /debug,
 /iniciar, /detener, /resumir, /temp N, /time N y teclado Estado/Iniciar/Detener/Resumir/
 Temp +/-1 y +/-5/Horas +/-1/Ayuda. Inicio remoto directo sujeto a protecciones. TelegramPrograms
 implementa asistentes y atajos para biblioteca/seleccion; borrador 5 min, revision validada
@@ -300,6 +300,15 @@ solos una pieza averiada. Una falla de sensor restaurada cuenta sin subtipo.
 Los avisos de enfriamiento muestran motivo, duración y lectura fresca si existe.
 Sobretemperatura separa lectura de disparo y actual. Autotune distingue plazo
 total, plazo de tramo y subida insuficiente sin cambiar los límites.
+
+Informe de estado: lenguaje llano para el usuario final (Resistencia, Ventilador,
+Reloj; ESPERANDO TEMPERATURA, ENFRIANDO; la espera se informa como Lleva
+calentando/enfriando hh:mm y no cuenta para el ciclo). El detalle tecnico solo con
+/debug: fase interna y GPIOs, regulador y calibracion, RTC/OTA, diagnostico, fallas
+por tipo y telemetria de sonda (con deltas desde el ultimo aviso en el beacon) y
+autotune. /debug alterna, se guarda y relee en horno-net/debug-report con default
+OFF y solo cambia el texto de los informes, nunca control, NVS termico ni LCD.
+El resumen normal de fallas da el total y, solo con tipos mixtos, el detalle por tipo.
 
 La ROM 1-Wire se selecciona solo en setup, con las salidas OFF, y se verifica
 contra la última guardada en horno/sensor-rom. Con sonda ausente al arrancar

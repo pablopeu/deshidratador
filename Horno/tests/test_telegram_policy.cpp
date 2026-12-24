@@ -27,6 +27,12 @@ int main()
         assert(telegramBeaconCommand(invalid) == -1);
     puts("PASS Telegram beacon commands accept only /b0 through /b99");
 
+    assert(telegramDebugToggle("/debug"));
+    const char* notDebug[] = {nullptr, "", "/DEBUG", "/debug on", "/debugx", "Debug"};
+    for (const char* text : notDebug)
+        assert(!telegramDebugToggle(text));
+    puts("PASS Telegram debug toggle accepts only the exact /debug");
+
     assert(telegramTempStep("Temp +1") == 1 && telegramTempStep("Temp -1") == -1);
     assert(telegramTempStep("Temp +5") == 5 && telegramTempStep("Temp -5") == -5);
     const char* notSteps[] = {nullptr, "", "Temp", "Temp +", "Temp +2", "Temp +10",
