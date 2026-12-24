@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v2.0.11
+// Horno de deshidratacion ESP32 - v2.0.12
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -157,6 +157,7 @@ Snapshot snapshot()
     state.sensorRom = sensorRom;
     state.sensorReport = sensorTelemetry.snapshot();
     state.stoppedCycle = active(oven.stoppedPhase);
+    state.ota = networkOTAUpdating();
     state.power = oven.control.enabled() && !oven.tune.running()
                       ? oven.regulator.percent() : physical.heater ? 100 : 0;
     return state;
@@ -513,15 +514,35 @@ bool execute(Action a, int v, const LocalCommand* local = nullptr)
             ok = true;
             break;
         // Reservar el bloqueo antes de iniciar para excluir una transferencia OTA concurrente.
+        // Cada rechazo informa que falta, para que el bot explique rango o condicion.
         case Action::Start:
             if (!oven.selectionCurrent(library))
             {
                 commandReject = RejectReason::Changed;
                 break;
             }
+            if (!storageOK)
+            {
+                commandReject = RejectReason::Storage;
+                break;
+            }
+            if (!watchdogOK)
+            {
+                commandReject = RejectReason::Watchdog;
+                break;
+            }
+            if (active(oven.phase) || fault(oven.phase))
+            {
+                commandReject = RejectReason::Active;
+                break;
+            }
+            if (!oven.fresh(now))
+            {
+                commandReject = RejectReason::SensorNotReady;
+                break;
+            }
             // Durante cooldown Control conserva la reserva, sin liberarla ni competir con OTA.
-            ok = storageOK && watchdogOK && !active(oven.phase) && !fault(oven.phase) &&
-                 (oven.ventilation.cooling() || networkReserveStart()) && oven.start(now);
+            ok = (oven.ventilation.cooling() || networkReserveStart()) && oven.start(now);
             if (ok)
                 sensorTelemetry.startCycle();
             break;

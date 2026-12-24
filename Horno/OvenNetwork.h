@@ -156,6 +156,7 @@ struct Snapshot
     SensorRomState sensorRom = SensorRomState::Missing;
     SensorReport sensorReport{};
     bool stoppedCycle = false;
+    bool ota = false;  // Actualizacion OTA en curso al armar la respuesta.
 };
 // Respuesta de la tarea de control al bot, con estado actualizado.
 struct Reply

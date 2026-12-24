@@ -179,6 +179,11 @@ de una falla de <=1.7.5 o porque ocurrio estando parado. No inventa estado previ
 RESET local sigue dejando Idle. Sobretemperatura requiere reconocimiento local;
 memoria/sistema no admiten estos comandos.
 
+Un rechazo de Telegram explica el motivo, el rango o la condicion que falta y como
+seguir: temperatura 20-80 C, horas 1-99, horno parado y sin falla, sensor estable,
+autotune en curso, OTA en curso, biblioteca cambiada o ciclo detenido inexistente.
+El LCD conserva sus textos cortos de 20 columnas.
+
 Las operaciones de reanudacion y reconocimiento comparten propietario de control, reserva OTA, comprobacion
 NVS/watchdog y escritura/relectura del resultado antes de permitir GPIO. Si falla
 el guardado, StorageFault/OFF. Mensajes privados autorizados, fecha valida/90 s y

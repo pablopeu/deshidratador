@@ -1662,3 +1662,26 @@ normales del SSR quedan fuera del disparo.
 - Pendiente verificar en el horno y con el bot real: los textos nuevos del
   asistente, el aviso por borrador descartado y la vuelta al teclado principal tras
   Guardar.
+
+## 2026-12-24 — 2.0.12: rechazos de Telegram con rango, motivo y paso siguiente
+
+- 167 bloques nativos y 39 pruebas JavaScript aprobados. El bloque nuevo comprobó los
+  textos de rechazo del bot: temperatura 20–80, horas 1–99 y pasos ±1/±5 con el valor
+  actual; modo programa con `/manual`; inicio rechazado por ciclo activo, falla de
+  sensor, sobretemperatura, sistema, falta de lectura fresca, biblioteca cambiada o
+  watchdog; detener sin ciclo (también con parada guardada); `/resumir`, `/reanudar` y
+  `/reset_sensor` con su estado (enfriamiento, sensor inestable, sensor recuperado,
+  parada manual, sin ciclo); `/pantalla` y OTA; biblioteca (cambio, uso, vacío, rango)
+  y autotune. Un motivo sin detalle conserva `rejectText`, que sigue compartido con el
+  LCD de 20 columnas.
+- El control de inicio diferencia ahora los motivos (biblioteca, memoria, watchdog,
+  ciclo/falla, lectura vencida, reserva ocupada) y la respuesta incluye si hay una OTA
+  en curso.
+- Compilación ESP32: 1.336.192 / 1.966.080 bytes (67,96 %) y RAM global de 61.896
+  bytes. Dos slots OTA verificados. Chromium comprobó el sitio exportado bajo
+  `/deshidratador/` con `v2.0.12` en CFG, en 1440 y 390 px sin desborde ni errores
+  JS/HTTP.
+- Sin cambios en el conteo, la persistencia ni las protecciones. La ayuda LCD no
+  cambia.
+- Pendiente verificar en el horno y con el bot real: los textos de rechazo de órdenes
+  sueltas (rango, condición y paso siguiente).

@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión 2.0.11](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.11).
+Esta guía corresponde a la [versión 2.0.12](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.12).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -874,7 +874,9 @@ descarta. Al guardar, confirma qué guardó y vuelve el teclado principal. Un pr
 sin pasos no se puede seleccionar.
 
 El bot responde si la orden fue aceptada o rechazada y muestra el estado.
-Puede enviar avisos de cambios de fase y finalización, pero una falla de red
+Si la rechaza, explica el motivo, el rango o la condición que falta (por ejemplo,
+temperatura de 20 a 80 °C, horas de 1 a 99, horno parado y sin falla, o sensor
+estable) y qué hacer para seguir. Puede enviar avisos de cambios de fase y finalización, pero una falla de red
 puede impedir que lleguen. **Si no recibís respuesta, consultá Estado antes
 de repetir una orden.** El equipo rechaza mensajes antiguos y necesita una
 hora válida para aceptar órdenes; si informa un problema de hora, revisá el

@@ -3,6 +3,7 @@
 #include "OtaGate.h"
 #include "TelegramPolicy.h"
 #include "TelegramPrograms.h"
+#include "TelegramReject.h"
 #include "StationRetry.h"
 #include "RtcClock.h"
 #include <ArduinoOTA.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/ArduinoOTA
@@ -1002,17 +1003,17 @@ void task(void*)
                                             else if (!result.ok)
                                             {
                                                 // El asistente ya volvio al teclado principal.
-                                                String error;
-                                                if (result.reason == RejectReason::Active)
-                                                    error = "Operacion rechazada: solo con el "
-                                                            "horno parado y sin falla.";
-                                                else if (result.reason == RejectReason::Tuning)
-                                                    error = "Operacion rechazada: hay un autotune "
-                                                            "en curso; /detener lo cancela.";
-                                                else
-                                                    error = String("Operacion rechazada: ") +
-                                                            rejectText(result.reason) +
-                                                            ". Volve a consultar la biblioteca.";
+                                                char detail[240];
+                                                String error =
+                                                    telegramRejectDetail(
+                                                        change.action, change.value,
+                                                        result.reason, result.state, detail,
+                                                        sizeof(detail))
+                                                        ? String("Operacion rechazada: ") + detail +
+                                                              "."
+                                                        : String("Operacion rechazada: ") +
+                                                              rejectText(result.reason) +
+                                                              ". Volve a consultar la biblioteca.";
                                                 sendReply(error.c_str(), true,
                                                           recipeKeyboard(programKeys));
                                             }
@@ -1036,9 +1037,20 @@ void task(void*)
                                 Reply& r = controlReply;
                                 if (requestControl(c, r))
                                 {
-                                    String out = r.ok ? String("")
-                                                      : String("Operacion rechazada: ") +
-                                                            rejectText(r.reason) + ".\n";
+                                    String out;
+                                    if (r.ok)
+                                        out = "";
+                                    else
+                                    {
+                                        char detail[240];
+                                        if (telegramRejectDetail(c.action, c.value, r.reason,
+                                                                 r.state, detail,
+                                                                 sizeof(detail)))
+                                            out = String("Operacion rechazada: ") + detail + ".\n";
+                                        else
+                                            out = String("Operacion rechazada: ") +
+                                                  rejectText(r.reason) + ".\n";
+                                    }
                                     if (c.action == Action::ResetDisplay && r.ok)
                                         out = "Recuperacion del LCD solicitada.";
                                     else
