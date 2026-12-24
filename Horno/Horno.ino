@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v2.0.6
+// Horno de deshidratacion ESP32 - v2.0.7
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -652,6 +652,7 @@ void setup()
                   cfg::SCL_PIN, cfg::ENC_A, cfg::ENC_B, cfg::ENC_SW, cfg::ONE_WIRE,
                   cfg::HEATER_SSR, cfg::FAN_RELAY, cfg::ENC_STEPS);
     Wire.begin(cfg::SDA_PIN, cfg::SCL_PIN);
+    Wire.setClock(50000);
     Wire.setTimeOut(50);
     // Arduino ESP32 core 3.x (IDF 5). Subscribe this control task, not network task.
     esp_task_wdt_config_t wc{};
@@ -908,8 +909,8 @@ void loop()
         display.requestRecovery();
     else if (lcdStatus != Display::Recovery::InProgress)
         display.render(snapshot(), &library);
-    if (lcdReportPending && (lcdStatus == Display::Recovery::Completed ||
-                             lcdStatus == Display::Recovery::Failed))
+    if (lcdReportPending && (lcdStatus == Display::Recovery::Failed ||
+                             (lcdStatus == Display::Recovery::Completed && !display.recovering())))
     {
         lcdReportPending = false;
         networkNotice(lcdStatus == Display::Recovery::Completed

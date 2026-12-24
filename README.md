@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión 2.0.6](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.6).
+Esta guía corresponde a la [versión 2.0.7](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.7).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -93,13 +93,15 @@ También se puede abrir la galería desde el simulador local con `make mockup`.
 
 Al empezar un ciclo o autotune, el LCD se resincroniza después del primer
 encendido del ventilador y de la resistencia. También lo hace al parar o
-finalizar un ciclo o autotune y al apagarse el ventilador. La pantalla puede mostrar una
-pausa breve y vuelve a dibujarse. El aviso y los menús conservan su estado.
+finalizar un ciclo o autotune y al apagarse el ventilador. Espera **650 ms**
+desde la última de esas conmutaciones. La pantalla puede mostrar una pausa
+breve antes de volver a dibujarse. El aviso y los menús conservan su estado.
 La resincronización no modifica la fase, el contador ni las salidas.
 También se programa al girar o pulsar el encoder, al terminar el gesto y con al
-menos 15 segundos entre recuperaciones por uso del mando. Si pasan 5 minutos
-desde la última recuperación, el LCD se resincroniza automáticamente cuando
-el encoder queda quieto. El mando conserva su función habitual.
+menos 15 segundos entre recuperaciones por uso del mando. El intervalo periódico
+es de **90 segundos** con la resistencia activada y de **5 minutos** cuando
+está apagada. Si una transmisión al LCD falla, el firmware solicita una
+resincronización de la pantalla. El LCD y el RTC comparten el bus I²C a 50 kHz.
 
 ### Cuánto tiempo queda abierto cada menú
 

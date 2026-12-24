@@ -16,11 +16,8 @@ if not any(p['id'] == lock['core'] and p['installed_version'] == lock['core_vers
     raise SystemExit('Core diferente del lock. Ejecutar make setup.')
 libraries = cli('lib', 'list')['installed_libraries']
 actual = {entry['library']['name']: entry['library']['version'] for entry in libraries}
-expected = {**lock['libraries'], 'LiquidCrystal_I2C': lock['lcd']['version']}
+# Puede seguir instalado para compilar tags anteriores.
+actual.pop('LiquidCrystal_I2C', None)
+expected = lock['libraries']
 if actual != expected:
     raise SystemExit('Bibliotecas locales diferentes del lock. Ejecutar make setup y revisar duplicados.')
-lcd = root/'.arduino/sketchbook/libraries/LiquidCrystal_I2C'
-if subprocess.check_output(['git', '-C', str(lcd), 'rev-parse', 'HEAD'], text=True).strip() != lock['lcd']['commit']:
-    raise SystemExit('Commit LCD diferente del lock')
-if subprocess.check_output(['git', '-C', str(lcd), 'status', '--porcelain'], text=True).strip():
-    raise SystemExit('LCD contiene modificaciones locales')

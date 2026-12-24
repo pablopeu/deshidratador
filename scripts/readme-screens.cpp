@@ -1,5 +1,6 @@
 // Pantallas ilustrativas generadas con Display.cpp real; no accede a hardware ni NVS.
 #include "Display.h"
+#include "TestDisplay.h"
 #include "Version.h"
 #include <cassert>
 #include <cstdio>
@@ -50,7 +51,7 @@ struct Screen
         library.programs[0].count = 4;
         const uint32_t slots[] = {0, 1, 0, 2};
         memcpy(library.programs[0].slots, slots, sizeof(slots));
-        display.begin();
+        beginTestDisplay(display);
         draw();
     }
     void draw()
@@ -73,7 +74,7 @@ struct Screen
         // Buscar el foco por su texto, como en las pruebas nativas de navegacion.
         for (unsigned i = 0; i < 64; ++i)
         {
-            for (const auto& row : LiquidCrystal_I2C::cells)
+            for (const auto& row : FakeLcd::cells)
                 for (unsigned col = 0; col < 20; ++col)
                     if (row[col] == '>')
                     {
@@ -138,13 +139,13 @@ struct Screen
         printf("{\"name\":\"%s\",\"version\":\"%s\",\"cells\":[", name, cfg::VERSION);
         for (unsigned y = 0; y < 4; ++y)
             for (unsigned x = 0; x < 20; ++x)
-                printf("%s%u", y || x ? "," : "", (unsigned char)LiquidCrystal_I2C::cells[y][x]);
+                printf("%s%u", y || x ? "," : "", (unsigned char)FakeLcd::cells[y][x]);
         printf("],\"glyphs\":[");
         for (unsigned g = 0; g < 8; ++g)
             for (unsigned y = 0; y < 8; ++y)
-                printf("%s%u", g || y ? "," : "", LiquidCrystal_I2C::glyphs[g][y]);
-        printf("],\"cursor\":[%d,%d,%d,%d]}\n", LiquidCrystal_I2C::row,
-               LiquidCrystal_I2C::col, LiquidCrystal_I2C::visible, LiquidCrystal_I2C::blinking);
+                printf("%s%u", g || y ? "," : "", FakeLcd::glyphs[g][y]);
+        printf("],\"cursor\":[%d,%d,%d,%d]}\n", FakeLcd::row,
+               FakeLcd::col, FakeLcd::visible, FakeLcd::blinking);
     }
 };
 

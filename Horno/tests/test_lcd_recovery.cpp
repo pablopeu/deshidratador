@@ -8,9 +8,9 @@ int main()
     recovery.observe(100, true, false, false);
     assert(!recovery.due(500));
     recovery.observe(600, true, true, false);
-    assert(!recovery.due(899) && recovery.due(900));
+    assert(!recovery.due(1249) && recovery.due(1250));
     recovery.observe(10600, true, true, true);
-    assert(recovery.due(10900));
+    assert(recovery.due(11250));
     recovery.observe(12000, true, true, false);
     recovery.observe(13000, true, true, true);
     assert(!recovery.due(14000));
@@ -18,23 +18,23 @@ int main()
     recovery.observe(14001, false, false, false);
     recovery.observe(14002, true, true, false);
     recovery.observe(14100, true, true, true);
-    assert(!recovery.due(14399) && recovery.due(14400));
+    assert(!recovery.due(14749) && recovery.due(14750));
     assert(!recovery.due(15000));
     recovery.observe(16000, false, false, false);
     recovery.observe(17000, true, true, true);
     recovery.observe(17100, false, true, false);
-    assert(!recovery.due(17399) && recovery.due(17400));
+    assert(!recovery.due(17749) && recovery.due(17750));
     recovery.observe(18000, false, true, false);   // Sigue el cooldown.
     assert(!recovery.due(19000));
     recovery.observe(19000, false, false, false);  // El ventilador se apaga despues.
-    assert(!recovery.due(19299) && recovery.due(19300));
+    assert(!recovery.due(19649) && recovery.due(19650));
     recovery.observe(20000, true, true, true);
     recovery.observe(20100, false, false, false); // Parar apaga ambas salidas.
-    assert(!recovery.due(20399) && recovery.due(20400));
+    assert(!recovery.due(20749) && recovery.due(20750));
     assert(!recovery.due(21000));
 
     recovery.observe(0xffffff80u, true, true, false);
-    assert(!recovery.due(171) && recovery.due(172));
+    assert(!recovery.due(521) && recovery.due(522));
 
     LcdRecovery local;
     local.finished(100);
@@ -55,9 +55,9 @@ int main()
     // Una conmutacion reciente tiene prioridad y comparte la recuperacion.
     local.input(400000);
     local.observe(400100, true, true, false);
-    assert(!local.due(400399) && local.due(400400));
-    local.finished(400600);
-    assert(!local.due(415600) && local.due(700600));
+    assert(!local.due(400749) && local.due(400750));
+    local.finished(400950);
+    assert(!local.due(415950) && local.due(700950));
 
     LcdRecovery rollover;
     rollover.finished(0xfffff000u);
@@ -65,6 +65,18 @@ int main()
     assert(!rollover.due(12079) && rollover.due(12080));
     rollover.finished(12300);
     assert(!rollover.due(312299) && rollover.due(312300));
+
+    LcdRecovery heating;
+    heating.finished(1000);
+    heating.observe(1200, true, true, true);
+    assert(heating.due(1850));
+    heating.finished(2000);
+    assert(!heating.due(91999));
+    assert(heating.due(92000));
+    heating.observe(92000, true, true, false); // Pulso normal, intervalo de reposo.
+    assert(!heating.due(92000) && !heating.due(301999) && heating.due(302000));
+    heating.observe(92001, true, true, true);
+    assert(heating.due(92001)); // Al volver a pedir calor, se aplica el intervalo corto.
 
     puts("PASS LCD recovery coalesces output changes and encoder bursts, rate-limits requests and handles periodic recovery and rollover");
 }

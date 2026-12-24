@@ -55,15 +55,6 @@ PY
 )
 # Todas las dependencias transitivas estan enumeradas y fijadas en el lock.
 arduino lib install --no-deps "${libraries[@]}"
-lcd="$ROOT/.arduino/sketchbook/libraries/LiquidCrystal_I2C"
-lcd_commit=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["lcd"]["commit"])' "$ROOT/toolchain.lock")
-if [[ ! -d "$lcd" ]]; then
-    git clone --quiet https://github.com/markub3327/LiquidCrystal_I2C.git "$lcd"
-    git -C "$lcd" checkout --quiet "$lcd_commit"
-fi
-[[ $(git -C "$lcd" rev-parse HEAD) == "$lcd_commit" && -z $(git -C "$lcd" status --porcelain) ]] || {
-    echo 'La biblioteca LCD local difiere del lock; revisar sin sobrescribir cambios.' >&2; exit 1;
-}
 "$CLI" version
 arduino core list
 arduino lib list

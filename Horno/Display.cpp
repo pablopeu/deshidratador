@@ -97,25 +97,48 @@ void clampClockDay(ClockFields& fields)
     if (fields.day > days)
         fields.day = days;
 }
+// PCF8574: P3 luz, P2 enable, P1 R/W bajo, P0 RS.
+void appendNibble(uint8_t value)
+{
+    value |= 0x08;
+    Wire.write(value);
+    Wire.write(value | 0x04);
+    Wire.write(value);
+}
+
+void appendByte(uint8_t value, bool data)
+{
+    appendNibble((value & 0xf0) | data);
+    appendNibble((uint8_t)(value << 4) | data);
+}
+
+uint8_t cursorAddress(int col, int row)
+{
+    constexpr uint8_t rowStart[] = {0x00, 0x40, 0x14, 0x54};
+    return 0x80 | (rowStart[row] + col);
+}
 }  // namespace
+
 void Display::begin()
 {
-    lcd.init();
-    lcd.createChar(WIFI_CONNECTED_CHAR, wifiConnectedGlyph);
-    for (unsigned i = 0; i < sizeof(largeTemperature::GLYPHS) / sizeof(*largeTemperature::GLYPHS); ++i)
-    {
-        uint8_t bitmap[8];
-        memcpy(bitmap, largeTemperature::GLYPHS[i], sizeof(bitmap));
-        lcd.createChar(largeTemperature::FIRST_GLYPH + i, bitmap);
-    }
-    uint8_t diagonal[8];
-    memcpy(diagonal, largeFinish::DIAGONAL, sizeof(diagonal));
-    lcd.createChar(7, diagonal);
-    lcd.backlight();
-    lcd.clear();
-    lcd.noCursor();
-    lcd.noBlink();
     interacted = readingSince = millis();
+    requestRecovery();
+    recoveryStartDelay = 50;  // Espera de encendido del LCD, fuera del control.
+}
+
+bool Display::finishTransmission()
+{
+    if (Wire.endTransmission() == 0)
+        return true;
+    requestRecovery();
+    return false;
+}
+
+bool Display::writeCommand(uint8_t command)
+{
+    Wire.beginTransmission(cfg::LCD_ADDR);
+    appendByte(command, false);
+    return finishTransmission();
 }
 
 // Resincronizar solo el HD44780 a traves del PCF8574. No reiniciar Wire: lo usa el RTC.
@@ -125,6 +148,7 @@ void Display::requestRecovery()
     {
         recoveryStep = 1;
         recoveryAt = millis();
+        recoveryStartDelay = 5;
     }
 }
 
@@ -132,30 +156,20 @@ Display::Recovery Display::serviceRecovery()
 {
     if (!recoveryStep)
         return Recovery::Idle;
-    if (millis() - recoveryAt < (recoveryStep <= 3 ? 5u : 2u))
+    // El paso 8 sigue a clear (0x01), que tarda más que un comando normal.
+    const uint16_t wait = recoveryStep == 1 ? recoveryStartDelay
+                         : recoveryStep <= 3 ? 5 : recoveryStep == 8 ? 3 : 2;
+    if (millis() - recoveryAt < wait)
         return Recovery::InProgress;
-    recoveryAt = millis();
     Wire.beginTransmission(cfg::LCD_ADDR);
-    const auto nibble = [](uint8_t value)
-    {
-        value |= 0x08;  // Luz encendida, R/W bajo.
-        Wire.write(value);
-        Wire.write(value | 0x04);
-        Wire.write(value);
-    };
-    const auto byte = [&](uint8_t value, uint8_t rs)
-    {
-        nibble((value & 0xf0) | rs);
-        nibble((uint8_t)(value << 4) | rs);
-    };
     if (recoveryStep <= 4)
-        nibble(recoveryStep < 4 ? 0x30 : 0x20);
+        appendNibble(recoveryStep < 4 ? 0x30 : 0x20);
     else if (recoveryStep <= 8)
     {
         const uint8_t commands[] = {
             0x28, 0x06, 0x01, (uint8_t)(0x0c | (cursorVisible ? 2 : 0) | (cursorBlink ? 1 : 0))
         };
-        byte(commands[recoveryStep - 5], 0);
+        appendByte(commands[recoveryStep - 5], false);
     }
     else
     {
@@ -163,18 +177,21 @@ Display::Recovery Display::serviceRecovery()
         const unsigned offset = recoveryStep - 9;
         const unsigned glyph = offset / 9 + 1, row = offset % 9;
         if (!row)
-            byte(0x40 | (glyph << 3), 0);
+            appendByte(0x40 | (glyph << 3), false);
         else
         {
             const uint8_t* bits = glyph == 1 ? wifiConnectedGlyph
                                   : glyph == 7 ? largeFinish::DIAGONAL
                                                : largeTemperature::GLYPHS[glyph - 2];
-            byte(bits[row - 1], 1);
+            appendByte(bits[row - 1], true);
         }
     }
-    if (Wire.endTransmission() != 0)
+    const bool sent = finishTransmission();
+    recoveryAt = millis();
+    if (!sent)
     {
-        recoveryStep = 0;
+        recoveryStep = 1;
+        recoveryStartDelay = 500;  // Reintento acotado si el LCD sigue sin responder.
         return Recovery::Failed;
     }
     if (recoveryStep < 71)
@@ -981,7 +998,8 @@ bool Display::read(Action& a, int& v)
     return true;
 }
 
-// Actualizar solo tramos de caracteres modificados, no filas completas.
+// Actualizar solo tramos modificados. Un comando y cuatro caracteres ocupan
+// hasta 30 bytes del buffer I2C; el cache avanza solo si la transmisión termina bien.
 void Display::writeChanges(char (&rows)[4][21])
 {
     for (int row = 0; row < 4; ++row)
@@ -995,15 +1013,18 @@ void Display::writeChanges(char (&rows)[4][21])
                 continue;
             }
 
-            // Agrupar caracteres consecutivos para ahorrar comandos setCursor.
-            lcd.setCursor(col, row);
-            cursorRow = cursorCol = -1;
+            const int start = col;
+            Wire.beginTransmission(cfg::LCD_ADDR);
+            appendByte(cursorAddress(col, row), false);
             do
             {
-                lcd.write((uint8_t)rows[row][col]);
-                previous[row][col] = rows[row][col];
+                appendByte((uint8_t)rows[row][col], true);
                 ++col;
-            } while (col < 20 && rows[row][col] != previous[row][col]);
+            } while (col < 20 && col - start < 4 && rows[row][col] != previous[row][col]);
+            if (!finishTransmission())
+                return;
+            cursorRow = cursorCol = -1;
+            memcpy(previous[row] + start, rows[row] + start, col - start);
         }
     }
 }
@@ -1011,26 +1032,20 @@ void Display::writeChanges(char (&rows)[4][21])
 // Restaurar cursor solo cuando cambie de sitio o se haya escrito texto.
 void Display::updateCursor(bool visible, bool blink, int col, int row)
 {
+    if (recoveryStep)
+        return;
     if ((visible || blink) && (cursorRow != row || cursorCol != col))
     {
-        lcd.setCursor(col, row);
+        if (!writeCommand(cursorAddress(col, row)))
+            return;
         cursorRow = row;
         cursorCol = col;
     }
-    if (cursorVisible != visible)
+    if (cursorVisible != visible || cursorBlink != blink)
     {
-        if (visible)
-            lcd.cursor();
-        else
-            lcd.noCursor();
+        if (!writeCommand(0x0c | (visible ? 2 : 0) | (blink ? 1 : 0)))
+            return;
         cursorVisible = visible;
-    }
-    if (cursorBlink != blink)
-    {
-        if (blink)
-            lcd.blink();
-        else
-            lcd.noBlink();
         cursorBlink = blink;
     }
 }
@@ -1049,6 +1064,8 @@ void Display::observeFinish(const Snapshot& s)
 // Refrescar hasta 20 veces/s al interactuar; en reposo cada 200 ms.
 void Display::render(const Snapshot& s, const ProgramLibrary* library)
 {
+    if (recoveryStep)
+        return;
     const ProgramLibrary& lib = library ? *library : emptyLibrary;
     uint32_t now = millis();
     observeFinish(s);

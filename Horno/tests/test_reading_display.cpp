@@ -1,4 +1,5 @@
 #include "../Display.h"
+#include "TestDisplay.h"
 #include "../LargeTemperature.h"
 #include "../LargeFinish.h"
 #include <cassert>
@@ -36,7 +37,7 @@ unsigned networkOTAProgress()
 bool large()
 {
     for (int row = 0; row < 2; ++row)
-        for (char c : LiquidCrystal_I2C::cells[row])
+        for (char c : FakeLcd::cells[row])
             if (c >= 2 && c <= 6)
                 return true;
     return false;
@@ -55,10 +56,10 @@ bool finished()
 {
     for (unsigned col = 0; col < 20; ++col)
     {
-        if (LiquidCrystal_I2C::cells[0][col] != ' ' || LiquidCrystal_I2C::cells[3][col] != ' ')
+        if (FakeLcd::cells[0][col] != ' ' || FakeLcd::cells[3][col] != ' ')
             return false;
         for (unsigned row = 1; row <= 2; ++row)
-            if (LiquidCrystal_I2C::cells[row][col] !=
+            if (FakeLcd::cells[row][col] !=
                 (col >= 4 && col < 16 ? (char)largeFinish::LETTERS[row - 1][col - 4] : ' '))
                 return false;
     }
@@ -71,40 +72,40 @@ int main()
     s.rtcStamp = (uint32_t)clockUTCMinutes({2026, 12, 2, 14, 32}) * 60;
     s.timeView = TimeView::Remaining;
     Display view;
-    view.begin();
+    beginTestDisplay(view);
     draw(view, s, 1000);
     draw(view, s, 30999);
     assert(!large());
     draw(view, s, 31000);
     draw(view, s, 31050);
     assert(large());
-    assert(!memcmp(LiquidCrystal_I2C::cells[2], "MAN Obj60C 08h", 13));
-    assert(LiquidCrystal_I2C::cells[2][19] == 1);
-    assert(!memcmp(LiquidCrystal_I2C::cells[3], "Res 06:42 MANT 14:32", 20));
-    assert(!LiquidCrystal_I2C::visible && !LiquidCrystal_I2C::blinking);
-    const int writes = LiquidCrystal_I2C::writes;
+    assert(!memcmp(FakeLcd::cells[2], "MAN Obj60C 08h", 13));
+    assert(FakeLcd::cells[2][19] == 1);
+    assert(!memcmp(FakeLcd::cells[3], "Res 06:42 MANT 14:32", 20));
+    assert(!FakeLcd::visible && !FakeLcd::blinking);
+    const int writes = FakeLcd::writes;
     draw(view, s, 31300);
-    assert(LiquidCrystal_I2C::writes == writes);
+    assert(FakeLcd::writes == writes);
     uint8_t wifi[8];
-    memcpy(wifi, LiquidCrystal_I2C::glyphs[1], sizeof(wifi));
+    memcpy(wifi, FakeLcd::glyphs[1], sizeof(wifi));
     s.actual = 61.7f;
     draw(view, s, 31500);
-    assert(large() && LiquidCrystal_I2C::writes > writes);
-    assert(!memcmp(wifi, LiquidCrystal_I2C::glyphs[1], sizeof(wifi)));
-    assert(LiquidCrystal_I2C::createCalls[0] == 0);
+    assert(large() && FakeLcd::writes > writes);
+    assert(!memcmp(wifi, FakeLcd::glyphs[1], sizeof(wifi)));
+    assert(FakeLcd::createCalls[0] == 0);
     for (int i = 1; i < 7; ++i)
-        assert(LiquidCrystal_I2C::createCalls[i] == 1);
-    assert(LiquidCrystal_I2C::createCalls[7] == 1);
+        assert(FakeLcd::createCalls[i] == 1);
+    assert(FakeLcd::createCalls[7] == 1);
     noCommand(view);
     puts("PASS reading view starts at 30 seconds, updates real temperature differentially and preserves WiFi/counter");
 
     view.press(s);
     draw(view, s, 31600);
-    assert(!large() && !LiquidCrystal_I2C::blinking);
+    assert(!large() && !FakeLcd::blinking);
     noCommand(view);
     view.press(s);
     draw(view, s, 31700);
-    assert(LiquidCrystal_I2C::blinking && LiquidCrystal_I2C::col == 16);
+    assert(FakeLcd::blinking && FakeLcd::col == 16);
     noCommand(view);
     view.press(s);
     LocalCommand command;
@@ -114,7 +115,7 @@ int main()
     assert(large());
     view.rotate(3, s);
     draw(view, s, 61850);
-    assert(!large() && LiquidCrystal_I2C::cells[0][15] == '>');
+    assert(!large() && FakeLcd::cells[0][15] == '>');
     noCommand(view);
     puts("PASS first press or complete rotation event only wakes main with its focus; second event edits normally");
 
@@ -130,10 +131,10 @@ int main()
     timing.press(s);
     draw(timing, s, uint32_t(0xffffe100u + 30150u));
     noCommand(timing);
-    assert(!large() && !memcmp(LiquidCrystal_I2C::cells[2] + 1, "PARAR ]", 7));
+    assert(!large() && !memcmp(FakeLcd::cells[2] + 1, "PARAR ]", 7));
     timing.press(s);
     draw(timing, s, uint32_t(0xffffe100u + 30250u));
-    assert(!memcmp(LiquidCrystal_I2C::cells[0], "DETENER EL HORNO?", 16));
+    assert(!memcmp(FakeLcd::cells[0], "DETENER EL HORNO?", 16));
     puts("PASS inactivity handles millis rollover and waking over PARAR never opens confirmation on first press");
 
     for (Phase phase : {Phase::Idle, Phase::SensorFault, Phase::Overheat,
@@ -163,24 +164,24 @@ int main()
     draw(combined, s, 500);
     draw(combined, s, 30550);
     assert(large());
-    assert(!memcmp(LiquidCrystal_I2C::cells[2], "P01 A20/20 60C 08h", 18));
-    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 10, "BAJA", 4));
+    assert(!memcmp(FakeLcd::cells[2], "P01 A20/20 60C 08h", 18));
+    assert(!memcmp(FakeLcd::cells[3] + 10, "BAJA", 4));
     s.timeView = TimeView::Finish;
     draw(combined, s, 30800);
-    assert(!memcmp(LiquidCrystal_I2C::cells[3], "Fin --:--", 9));
+    assert(!memcmp(FakeLcd::cells[3], "Fin --:--", 9));
     ap = true;
     draw(combined, s, 31000);
-    assert(LiquidCrystal_I2C::cells[2][19] == 'A');
+    assert(FakeLcd::cells[2][19] == 'A');
     ap = connected = false;
     draw(combined, s, 31200);
-    assert(LiquidCrystal_I2C::cells[2][19] == '-');
+    assert(FakeLcd::cells[2][19] == '-');
     s.sensorOK = false;
     draw(combined, s, 31400);
     assert(!large());
     s.sensorOK = true;
     ota = true;
     draw(combined, s, 31600);
-    assert(!memcmp(LiquidCrystal_I2C::cells[0], "ACTUALIZANDO FW", 14));
+    assert(!memcmp(FakeLcd::cells[0], "ACTUALIZANDO FW", 14));
     assert(!large());
     noCommand(combined);
     puts("PASS combined step twenty, passive cooling, unavailable finish, AP/disconnected and sensor/OTA priority");
@@ -199,7 +200,7 @@ int main()
     draw(fresh, s, 100200);
     draw(fresh, s, 105250);
     assert(!large());
-    assert(LiquidCrystal_I2C::cells[2][8] == '>');
+    assert(FakeLcd::cells[2][8] == '>');
     draw(fresh, s, 130250);
     assert(large());
     noCommand(fresh);
@@ -214,7 +215,7 @@ int main()
     assert(large());
     visible.press(s);
     draw(visible, s, 31060);
-    assert(!large() && !memcmp(LiquidCrystal_I2C::cells[0], "Real", 4));
+    assert(!large() && !memcmp(FakeLcd::cells[0], "Real", 4));
     noCommand(visible);
     puts("PASS an event before the next LCD refresh wakes the still-visible reading view without opening an action");
 
@@ -227,29 +228,29 @@ int main()
     for (bool rotate : {false, true})
     {
         Display end;
-        end.begin();
+        beginTestDisplay(end);
         draw(end, s, 1000);
         s.phase = Phase::Done;
         s.fan = s.cooling = true;
         draw(end, s, 2000);
-        assert(finished() && !LiquidCrystal_I2C::visible && !LiquidCrystal_I2C::blinking);
+        assert(finished() && !FakeLcd::visible && !FakeLcd::blinking);
         noCommand(end);
-        const int before = LiquidCrystal_I2C::writes;
+        const int before = FakeLcd::writes;
         draw(end, s, 100000);
-        assert(finished() && LiquidCrystal_I2C::writes == before);
+        assert(finished() && FakeLcd::writes == before);
         if (rotate)
             end.rotate(3, s);
         else
             end.press(s);
         draw(end, s, 100100);
-        assert(!finished() && !LiquidCrystal_I2C::blinking);
+        assert(!finished() && !FakeLcd::blinking);
         assert(s.phase == Phase::Done && s.elapsedMs == 3600000 && s.fan && s.cooling);
         noCommand(end);
         draw(end, s, 500000);
         assert(!finished());
         end.press(s);
         draw(end, s, 500100);
-        assert(LiquidCrystal_I2C::blinking);  // Solo el segundo gesto permite editar.
+        assert(FakeLcd::blinking);  // Solo el segundo gesto permite editar.
         s.phase = Phase::Running;
         s.cooling = false;
     }
@@ -268,7 +269,7 @@ int main()
     assert(finished());
     s.phase = Phase::Overheat;
     draw(once, s, 4100);
-    assert(!finished() && !memcmp(LiquidCrystal_I2C::cells[3], "EXCESO TEMP", 11));
+    assert(!finished() && !memcmp(FakeLcd::cells[3], "EXCESO TEMP", 11));
     s.phase = Phase::Done;
     draw(once, s, 4300);
     assert(!finished());
@@ -285,7 +286,7 @@ int main()
     race.press(s);  // Fin entre render e input: no editar ni rearmar el cartel.
     race.press(s);
     draw(race, s, 31100);
-    assert(!finished() && LiquidCrystal_I2C::blinking);
+    assert(!finished() && FakeLcd::blinking);
     noCommand(race);
     puts("PASS completion before LCD refresh consumes exactly one gesture");
 
@@ -297,7 +298,7 @@ int main()
     draw(menu, s, 1200);
     s.phase = Phase::Done;
     draw(menu, s, 1400);
-    assert(!finished() && !memcmp(LiquidCrystal_I2C::cells[0] + 1, "Reloj", 5));
+    assert(!finished() && !memcmp(FakeLcd::cells[0] + 1, "Reloj", 5));
     menu.rotate(1, s);  // Interactuar en el menu reconoce el fin pendiente.
     draw(menu, s, 1500);
     draw(menu, s, 7000);
@@ -320,7 +321,7 @@ int main()
         draw(priority, s, 2200);
         assert(!finished());
         if (!invalid)
-            assert(!memcmp(LiquidCrystal_I2C::cells[0], "ACTUALIZANDO FW", 14));
+            assert(!memcmp(FakeLcd::cells[0], "ACTUALIZANDO FW", 14));
         ota = false;
         s.sensorOK = true;
         draw(priority, s, 2400);

@@ -16,11 +16,6 @@
     "AsyncTelegram2": "2.3.4",
     "ArduinoJson": "7.4.3"
   },
-  "lcd": {
-    "url": "https://github.com/markub3327/LiquidCrystal_I2C.git",
-    "commit": "0d5fcee8aa5d89b276e8f3c77ca3c7983ac5d7c6",
-    "version": "2.0.0"
-  },
   "core_archive_sha256": "87401004f279a206781e368b66098a8383b7cf87cce7811a6afd0163503fa78f",
   "core_tools": [
     {

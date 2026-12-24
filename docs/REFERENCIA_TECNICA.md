@@ -18,6 +18,9 @@ DS18B20 a tres hilos y encoder rotativo con pulsador.
 | Relé del ventilador | 23 |
 | SSR de la resistencia | 4 |
 
+El LCD y el RTC comparten Wire a 50 kHz. El firmware comprueba las
+transmisiones al PCF8574 y puede resincronizar el LCD sin reiniciar el bus.
+
 Ambas salidas son activas HIGH. GPIO 4 pertenece al mismo lateral del NodeMCU
 que las conexiones del sensor y encoder. El ventilador se ordena ON antes de
 permitir calor; la resistencia se apaga antes de detener el ventilador. El

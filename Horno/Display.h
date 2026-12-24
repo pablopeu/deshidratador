@@ -1,6 +1,5 @@
 #pragma once
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
-#include <LiquidCrystal_I2C.h>  // https://github.com/markub3327/LiquidCrystal_I2C
 #include "OvenNetwork.h"
 #include "RtcClock.h"
 
@@ -11,6 +10,7 @@ class Display
     enum class Recovery { Idle, InProgress, Completed, Failed };
     void requestRecovery();
     Recovery serviceRecovery();
+    bool recovering() const { return recoveryStep != 0; }
     void rotate(int d, const Snapshot& s, const ProgramLibrary* library = nullptr);
     void press(const Snapshot& s, const ProgramLibrary* library = nullptr);
     void render(const Snapshot& s, const ProgramLibrary* library = nullptr);
@@ -75,9 +75,11 @@ class Display
     char previous[4][21]{};
     bool cursorVisible = false, cursorBlink = false;
     int cursorRow = -1, cursorCol = -1;
-    LiquidCrystal_I2C lcd{cfg::LCD_ADDR, 20, 4};
     uint8_t recoveryStep = 0;
     uint32_t recoveryAt = 0;
+    uint16_t recoveryStartDelay = 5;
+    bool finishTransmission();
+    bool writeCommand(uint8_t command);
     void writeChanges(char (&rows)[4][21]);
     void updateCursor(bool visible, bool blink, int col, int row);
     void observeFinish(const Snapshot& s);

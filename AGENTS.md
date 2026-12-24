@@ -300,8 +300,8 @@ no actualiza la ayuda instalada: cargar firmware sigue requiriendo orden explici
 `make setup` fija toolchain.lock, aislando bibliotecas en .arduino/sketchbook y usando
 los paquetes instalados del CLI. No modificar configuracion global, actualizar en cada
 build ni instalar cores ajenos. Core ESP32 3.x/IDF5; usar exactamente las versiones del
-lock. LCD exclusivamente markub3327 en commit fijado; no fork homonimo. Includes de
-librerias externas con URL adyacente. Cuatro espacios, llaves Allman, comentarios en
+lock. El LCD usa escritura directa al PCF8574 por Wire con verificación I2C.
+Includes de librerias externas con URL adyacente. Cuatro espacios, llaves Allman, comentarios en
 espanol, respetar Horno/.clang-format. Version runtime unica en Version.h, encabezado
 breve sincronizado de Horno.ino. Incrementar version en entregas de firmware.
 
@@ -345,11 +345,14 @@ diagnóstico disponible sin credenciales ni persistencia adicional.
 
 El LCD se resincroniza después del primer ON del ventilador y de la resistencia
 por ciclo/ensayo, al detener/finalizar y al apagar el ventilador del enfriamiento.
-Agrupar conmutaciones en 300 ms, sin tratar los pulsos SSR como paradas. También
+Agrupar conmutaciones en 650 ms, sin tratar los pulsos SSR como paradas. También
 resincronizar al terminar un gesto del encoder, con un mínimo de 15 s entre
-recuperaciones por el mando, y tras 5 min desde la última resincronización.
-La secuencia HD44780 usa transacciones acotadas al PCF8574, restaura CGRAM y
-redibuja. Preservar Wire, RTC, ESP32, ajustes, fase y salidas.
+recuperaciones por el mando. En forma periódica, esperar 90 s con resistencia
+activa o 5 min con resistencia apagada. El bus I2C compartido opera a 50 kHz.
+Las escrituras de texto, CGRAM y cursor verifican el resultado de la transmisión.
+Un error solicita resincronización y, si el error persiste, reintenta con
+500 ms de espera. La secuencia restaura CGRAM y redibuja en transacciones
+acotadas. Preservar Wire, RTC, ESP32, ajustes, fase y salidas.
 
 Telegram /pantalla autorizado y fresco solicita la recuperación en el loop
 propietario. Se admite en ciclo, falla o autotune y se rechaza durante OTA.

@@ -1571,3 +1571,15 @@ normales del SSR quedan fuera del disparo.
   exportado.
 - Build ESP32 aprobado con aplicación de 1.326.016 bytes y RAM global de 61.528
   bytes. Ambos slots OTA verificados. La carga y la prueba física quedan pendientes.
+
+## 2026-12-24 — 2.0.7: recuperación del LCD ante errores I²C
+
+- 158 bloques C++ y 39 pruebas JavaScript aprobados. El doble del PCF8574
+  comprobó el redibujado diferencial, los NACK en texto y cursor, la recuperación
+  con restauración de CGRAM y cursor, y el reintento espaciado. El planificador
+  comprobó los plazos de conmutación, encoder, resistencia activa y reposo.
+- Chromium verificó el sitio exportado. Build ESP32 aprobado con aplicación de
+  1.325.008 / 1.966.080 bytes (67,39 %) y RAM global de 61.512 bytes. Dos slots OTA
+  verificados.
+- Queda verificar en el horno el bus compartido LCD/RTC a 50 kHz y la frecuencia
+  de caracteres mezclados con las cargas reales.
