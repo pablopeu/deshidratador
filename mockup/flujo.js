@@ -1,4 +1,4 @@
-/* Mapa documental del firmware 1.9.11. No ejecuta ni simula el controlador. */
+/* Mapa documental del firmware 2.0.0. No ejecuta ni simula el controlador. */
 (() => {
     'use strict';
     const node = (id, col, row, title, type, body, facts = [], extra = {}) =>
@@ -198,7 +198,7 @@
             node('hyst',0,1,'HISTERESIS\n±2 °C · OFF 10 s','active','Conserva demanda en banda y el bloqueo OFF→ON de 10 s anterior.',['Es el modo sin calibración. No instala ganancias artificiales.'],{source:'Oven.h'}),
             node('pid',2,1,'PI / PID calibrado\nventana SSR 2 s','active','Calcula 0–100 % por conversión fresca, anti-windup y derivada filtrada sobre medición. Ventilador continuo.',['Inhibe 10 s al iniciar, cambiar objetivo/paso o reanudar; no entre ventanas.','85 °C, sensor, NVS/watchdog y OTA siempre dominan.'],{source:'SsrControl.h · Outputs.h'}),
             node('request',1,2,'CFG > PID-Autotune\nconfirmar AUTOTUNE','config','Solo local, parado, sin falla/cooldown, lectura estable y reserva Control. Objetivo 30–75 °C y al menos 2 °C por encima de la lectura.',['No inicial; requiere Sí.','Los borradores de modo/objetivo no se aplican por timeout.'],{source:'Display.cpp · ControlActions.h'}),
-            node('experiment',1,3,'Ensayo 0 / 100 %\nventilador ON','active','No altera fase/copia/contador/identidad del ciclo preparado. Descarta primer período y exige cuatro oscilaciones estables de amplitud y período.',['Banda ±0,5 °C; amplitud mínima 1 °C.','El permiso es auxiliar RAM: reboot nunca retoma autotune.'],{source:'Autotune.h · Oven.h'}),
+            node('experiment',1,3,'Ensayo 0 / 100 %\nventilador ON','active','No altera fase/copia/contador/identidad del ciclo preparado. Descarta primer período y exige cuatro oscilaciones estables de amplitud y período.',['Banda ±0,5 °C; amplitud media mínima 0,7 °C.','El permiso es auxiliar RAM: reboot nunca retoma autotune.'],{source:'Autotune.h · Oven.h'}),
             node('abort',2,3,'Abortar / cancelar\nresistencia OFF','wait','Aborta por sensor/hueco, objetivo+8 °C o 83 °C, 3 min sin respuesta de 1 °C, 15 min sin cambiar rama o 45 min totales.',['PARAR o /detener cancelan; cerrar el menú no.','85 °C enclava Overheat. Memoria/sistema conservan sus bloqueos.','Autotune no produce ganancias válidas si no observa respuesta estable.'],{source:'Autotune.h · Oven.h'}),
             node('result',1,4,'LISTO: GUARDAR\nresultado en RAM','normal','Ku/Pu aproximados; PI o PID Tyreus-Luyben. No se aplican hasta Guardar. Terminar el ensayo abre cooldown acotado.',['El resultado sintético no es calibración del horno real.','Un resultado no guardado se pierde al reiniciar.'],{source:'Autotune.h · Display.cpp'}),
             node('save',1,5,'GUARDAR CONTROL\nreserva OTA','config','Escribe/relee banco inactivo; después marcador y lectura completa. Solo entonces activa el modo/parámetros en RAM.',['Guardar no inicia. Un fallo de escritura mantiene calor OFF.','Un staging incompleto no sustituye el banco confirmado.','Requiere estar sin ciclo, falla ni autotune activo.'],{source:'ControlStorage.h · ControlActions.h'}),
@@ -349,7 +349,7 @@
         if(canTry){const link=document.createElement('a');link.className='detail-demo';
             link.href=reading?(document.body.dataset.reading||'lectura.html'):(document.body.dataset.simulator||'./');
             link.textContent=reading?'Probar la temperatura grande ↗':'Abrir el simulador LCD ↗';$('detail-links').append(link);}
-        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 1.9.11.`;
+        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 2.0.0.`;
         if(updateHash) history.replaceState(null,'',`#${current.id}/${n.id}`);
     }
     function applyZoom(value, reset = false) {
@@ -400,7 +400,7 @@
         const css=element('style');
         css.textContent=Array.from(document.styleSheets).flatMap(sheet=>Array.from(sheet.cssRules)).map(rule=>rule.cssText).join('\n');copy.insertBefore(css,copy.firstChild);
         const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml;charset=utf-8'})), link=document.createElement('a');
-        link.href=url;link.download=`horno-1.9.11-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        link.href=url;link.download=`horno-2.0.0-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     });
     let drag;
     viewport.addEventListener('pointerdown',event=>{

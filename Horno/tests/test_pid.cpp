@@ -363,9 +363,12 @@ int main()
     TuneStability timing{{2, 2, 2, 2}, 0, 0, {40000, 40000, 40000, 80000}};
     timing.evaluate();
     assert(timing.reason == TuneInstability::PeriodVariation && timing.outlier == 3);
-    timing = {{0.5f, 0.5f, 0.5f, 0.5f}, 0, 0, {40000, 40000, 40000, 40000}};
+    timing = {{0.69f, 0.69f, 0.69f, 0.69f}, 0, 0, {40000, 40000, 40000, 40000}};
     timing.evaluate();
     assert(timing.reason == TuneInstability::AmplitudeRange);
+    timing = {{0.7f, 0.7f, 0.7f, 0.7f}, 0, 0, {40000, 40000, 40000, 40000}};
+    timing.evaluate();
+    assert(timing.reason == TuneInstability::None);
     timing = {{2, 2, 2, 2}, 0, 0, {19000, 19000, 19000, 19000}};
     timing.evaluate();
     assert(timing.reason == TuneInstability::PeriodRange);

@@ -1,7 +1,4 @@
-# Configurar recetas por Telegram — 1.7.0
-
-Desarrollado desde main 1.6.1 e integrado en main por orden del usuario el
-2026-12-02, con las mejoras hasta 1.7.8. La integracion no carga ni reinicia el equipo.
+# Configurar recetas por Telegram
 
 ## Recorrido con botones
 
@@ -136,7 +133,7 @@ Pruebas y build de esta entrega se registran en [PRUEBAS](PRUEBAS.md).
 El ESP32 no esta conectado a este Debian. No se envian comandos al bot real ni
 se afirma una prueba de Telegram/hardware a partir del parser o del navegador.
 
-## Recuperacion automatica y reactivacion remota (1.7.8)
+## Recuperación automática y reactivación remota
 
 La falla invalida/stale corta y se persiste inmediatamente con fase suspendida,
 contador e indice. Con ciclo activo y lectura correcta <83 C de antiguedad <=5 s,

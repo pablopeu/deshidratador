@@ -1496,3 +1496,16 @@ normales del SSR quedan fuera del disparo.
   RAM global de 61.384 bytes. Dos slots OTA verificados.
 - Pendiente verificar en el horno la resincronización y el redescubrimiento de
   OTA tras PARAR y tras fin natural con el ventilador apagado.
+
+## 2026-12-23 — 2.0.0: integración en main
+
+- Pasaron 151 bloques nativos y 39 pruebas JavaScript. El autotune rechaza
+  amplitud media de 0,69 °C y admite 0,70 °C con período estable. Se conservan los
+  criterios de estabilidad, límites térmicos y el formato persistente.
+- Chromium verificó las tres vistas exportadas, diagramas, navegación, LCD y
+  galería. Se regeneraron las 32 ilustraciones del README desde el firmware.
+- Build ESP32 aprobado con aplicación de 1.321.840 / 1.966.080 bytes (67,23 %)
+  y RAM global de 61.384 bytes. Dos slots OTA verificados.
+- La última carga comprobada en el horno fue 1.9.11 por OTA desde Debiandev.
+  El ESP32 confirmó la transferencia y volvió a anunciar OTA tras reiniciar.
+  La carga de 2.0.0 y su validación en el horno quedan pendientes.

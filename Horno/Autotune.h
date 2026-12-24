@@ -49,6 +49,7 @@ enum class TuneInstability : uint8_t
 
 struct TuneStability
 {
+    static constexpr float MinMeanAmplitude = 0.7f;
     float amplitudes[4]{}, meanAmplitude = 0, meanPeriodMs = 0;
     uint32_t periods[4]{};
     TuneInstability reason = TuneInstability::None;
@@ -62,7 +63,7 @@ struct TuneStability
             meanAmplitude += amplitudes[i] / 4;
             meanPeriodMs += periods[i] / 4.0f;
         }
-        if (!isfinite(meanAmplitude) || meanAmplitude < 1)
+        if (!isfinite(meanAmplitude) || meanAmplitude < MinMeanAmplitude)
             reason = TuneInstability::AmplitudeRange;
         else if (meanPeriodMs < 20000 || meanPeriodMs > 1800000)
             reason = TuneInstability::PeriodRange;
@@ -90,7 +91,8 @@ inline void describeTuneInstability(char* text, size_t size, const TuneStability
     switch (s.reason)
     {
         case TuneInstability::AmplitudeRange:
-            snprintf(text, size, "Amplitud media %.2f C; minima 1 C.", s.meanAmplitude);
+            snprintf(text, size, "Amplitud media %.2f C; minima %.1f C.",
+                     s.meanAmplitude, TuneStability::MinMeanAmplitude);
             break;
         case TuneInstability::PeriodRange:
             snprintf(text, size, "Periodo medio %.1f s; rango 20 a 1800 s.", s.meanPeriodMs / 1000.0f);

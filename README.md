@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión de desarrollo 1.9.11](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.11).
+Esta guía corresponde a la [versión 2.0.0](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.0).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -21,12 +21,13 @@ mediciones del horno. Para regenerarlos: `python3 scripts/render-readme.py`.
 - [Hacer un ciclo manual](#hacer-un-ciclo-manual)
 - [Crear subprogramas y combinarlos](#crear-subprogramas-y-combinarlos)
 - [Seguir, detener y cambiar un programa](#seguir-detener-y-cambiar-un-programa)
+- [Elegir histéresis, PI o PID](#elegir-histéresis-pi-o-pid)
 - [Configurar reloj, WiFi y tiempo mostrado](#configurar-reloj-wifi-y-tiempo-mostrado)
 - [Usar Telegram](#usar-telegram)
 - [Qué pasa al cortar la alimentación o ante una falla](#qué-pasa-al-cortar-la-alimentación-o-ante-una-falla)
 - [Probar la interfaz y editar las ayudas en el navegador](#probar-la-interfaz-y-editar-las-ayudas-en-el-navegador)
 - [Preguntas frecuentes](#preguntas-frecuentes)
-- [Notas técnicas: instalación, firmware, memoria y pruebas](#notas-técnicas)
+- [Instalación y documentación técnica](#instalación-y-documentación-técnica)
 
 ## Primer uso: perilla y pantalla
 
@@ -436,7 +437,7 @@ silenciosamente otro banco.
 El autotune ordena 0/100 % de resistencia alrededor de una banda de **±0,5 °C**.
 Descarta el primer período transitorio y evalúa cuatro períodos completos: amplitud
 y período deben mantenerse dentro del 25 % de sus respectivos promedios. La amplitud
-media debe ser al menos 1 °C y el período estar entre 20 y 1.800 segundos.
+media debe ser al menos 0,7 °C y el período estar entre 20 y 1.800 segundos.
 Estos son criterios del algoritmo, no ajustes accesibles desde el encoder.
 
 | Mensaje o situación | Qué significa y qué hacer |
@@ -901,7 +902,7 @@ ESP32: todavía hay que integrarlo en el código, compilar y cargar una nueva ve
 El mockup guarda recetas y ayudas en el navegador. **No se comunica con el ESP32**
 ni modifica el ciclo real. Las pruebas virtuales no son pruebas físicas del equipo.
 Las instrucciones para iniciarlo están al final, en
-[Herramienta de práctica local](#herramienta-de-práctica-local).
+[Instalación y documentación técnica](#instalación-y-documentación-técnica).
 
 ## Preguntas frecuentes
 
@@ -924,7 +925,8 @@ Las instrucciones para iniciarlo están al final, en
 ## Instalación y documentación técnica
 
 Para compilar, instalar por USB/OTA o consultar pinout, almacenamiento y compatibilidad,
-ver la [referencia técnica](docs/REFERENCIA_TECNICA.md). Para practicar sin equipo,
+ver la [referencia técnica](docs/REFERENCIA_TECNICA.md) y el
+[runbook para carga OTA desde Debian](docs/RUNBOOK_OTA_DEBIAN.md). Para practicar sin equipo,
 ejecutá `make mockup` y consultá el [README del simulador](mockup/README.md).
 
 Las fuentes publicadas están en [Releases](https://github.com/pablopeu/deshidratador/releases).

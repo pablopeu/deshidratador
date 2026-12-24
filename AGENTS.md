@@ -2,25 +2,11 @@
 
 ## Alcance y forma de trabajar
 
-Contexto confirmado por el usuario: proyecto personal en banco, sin horno real ni carga
-conectados. No se conectara al horno hasta que el usuario este satisfecho con el firmware.
-Recordar este contexto y no repetir advertencias de desconectar un horno inexistente.
-El 2026-11-30 el usuario confirma que el ESP32 no esta conectado a este Debian;
-compilara desde otra computadora. Las entregas 1.6.x/1.7.x se verifican en PC, sin carga.
-Las protecciones del firmware siguen vigentes. El usuario prueba 33 C con ciclo activo:
-no interrumpir esa prueba sin orden de carga. El usuario autorizo y se ejecuto la carga
-USB 1.5.1 y 1.5.2 con fase activa: conservar fase/ajustes/contador y no ejecutar PARAR como
-preparacion de la actualizacion. Esa prueba de banco forma parte del flujo solicitado.
-El 2026-12-04 el usuario vuelve a conectar el ESP32 a Debian y autoriza cargar 1.8.0.
-Carga USB ejecutada con `sg dialout`: pablo pertenece a dialout en la configuracion,
-pero la sesion del agente no tiene el grupo activo. Usar ese metodo antes de pedir
-cambiar permisos/propietario del dispositivo. Arranque observado EN MARCHA, 28 C/10 h,
-contador continuando; conservar esos ajustes. Sin PARAR ni borrado general de NVS.
-En la continuacion autorizada se cargo 1.9.0 por el mismo puerto y metodo: arranque
-CALENTANDO 28 C/10 h, contador 0 ms como el checkpoint previo, sensor/RTC/NVS/WDT OK,
-HISTERESIS sin sintonizar. No se inicio autotune ni se instalaron ganancias sinteticas.
-Por orden posterior "subila al esp32" se cargo 1.9.1 por USB: mismo estado antes
-y despues, CALENTANDO 28 C/10 h y contador 0 ms; sensor/RTC/NVS/WDT OK. Sin PARAR.
+El ESP32 está integrado al horno real. La última carga confirmada desde Debiandev
+fue 1.9.11 por OTA. Las pruebas de banco y cargas anteriores están registradas
+en docs/PRUEBAS.md. En Debian, si el USB requiere dialout y la sesión no lo
+tiene activo, usar `sg dialout`. Conservar fase, ajustes y contador en las
+cargas autorizadas. Mantener las vistas previas en la LAN.
 
 Un solo controlador, un solo firmware. Debian headless, Arduino CLI oficial, Git,
 Makefile, Bash y tests C++ nativos. No PlatformIO, IDE, servidor, nube, CI remoto,
@@ -46,7 +32,7 @@ carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardwa
   50 ms al interactuar / 200 ms reposo, foco fijo `>` y bloque al editar.
   Ajustes manuales solo en principal, borrador 30 s. Tercera fila:
   [INICIO][CFG][PRG] o [Pxx] en marcha, inicio/parar/reset cols 0..7, CFG 8..12,
-  PRG/Pxx 13..17, WiFi en 19. CFG sin titulo, desde 1.9.2: Reloj RTC fila 1, WiFi fila 2,
+  PRG/Pxx 13..17, WiFi en 19. CFG sin titulo: Reloj RTC fila 1, WiFi fila 2,
   PID-Autotune fila 3 y Tiempo fila 4, todos a la izquierda y sin corchetes;
   version corta a la derecha fila 2, Ayuda fila 3 y Volver fila 4, tambien sin
   corchetes; foco inmediatamente antes del texto. Tiempo conserva cursor subrayado
@@ -91,7 +77,7 @@ carga. Las pruebas de PC no son pruebas fisicas. No simular resultados de hardwa
 | Resistencia: SSR Hirelay HSR-1DA4810 IN | 4 |
 
 `ENC_STEPS=4`, `ENC_SIGN=1`, `FAN_ACTIVE_LOW=false`, `HEATER_ACTIVE_LOW=false`.
-Por orden del usuario 2026-12-04, rama feature/control-ssr: el rele existente
+Por orden del usuario, el rele existente
 conserva GPIO 23 y controla solo el ventilador; el SSR Hirelay HSR-1DA4810 controla
 la resistencia de 500 W/220 V desde GPIO 4, en el mismo lateral de conexiones.
 No reasignar el resto ni agregar perifericos. El estado mostrado es la orden al
@@ -106,10 +92,8 @@ anticipada. Nuevo INICIO explicito puede interrumpir cooldown con todas las
 protecciones, sin soltar la reserva Control. OTA espera ciclo/cooldown y ambas
 salidas OFF. Cooldown es RAM, sin nuevo enum/layout NVS ni tiempo de mantenimiento;
 Done restaurado abre una nueva ventana acotada desde el arranque, sin calor.
-Contrato PI/PID y autotune en docs/PLAN_CONTROL_SSR.md. 1.9.4 instalado conserva los
-modos calibrados en esta rama; sin calibracion conserva histeresis y lockout de 10 s.
-PC y arranque USB verificados; pruebas termicas reales pendientes por cuatro dias.
-Futuras cargas siguen requiriendo orden explicita.
+Contrato PI/PID y autotune en docs/PLAN_CONTROL_SSR.md. Sin calibracion
+confirmada se usa histeresis con lockout de 10 s.
 
 ## Control y seguridad
 
@@ -145,7 +129,7 @@ guardan/releen el resultado antes de permitir GPIO. Las fallas de sobretemperatu
 memoria y sistema no se reconocen remotamente. NVS/watchdog fallidos mantienen OFF.
 Mostrar RESET SENSOR cuando la lectura vuelva y se requiera intervencion.
 
-Control SSR 1.9.0: sin calibracion confirmada usa HISTERESIS; PI/PID solo con
+Control SSR: sin calibracion confirmada usa HISTERESIS; PI/PID solo con
 Ku/Pu validos guardados. Ventana 2 s, integral con anti-windup y derivada filtrada
 sobre medicion. Inhibicion 10 s al iniciar/rearmar, cambiar objetivo/paso y salir
 de bajada; no imponer 10 s entre pulsos PI/PID. HISTERESIS conserva bloqueo 10 s.
@@ -154,7 +138,7 @@ independientes del regulador. Contador y congelado de programas no cambian.
 Autotune solo local, CFG > PID-Autotune y confirmacion No/SI; Idle/Done sin cooldown/falla,
 sensor estable y objetivo 30..75 C al menos 2 C mayor que lectura. Excitacion
 0/100 %, banda +/-0.5 C; descarta primer periodo y exige cuatro estables (25 %),
-amplitud >=1 C y periodos 20..1800 s. Limites: objetivo+8 C o 83 C; 3 min sin
+amplitud media >=0.7 C y periodos 20..1800 s. Limites: objetivo+8 C o 83 C; 3 min sin
 respuesta de 1 C; 15 min sin cambiar rama; 45 min total. Aborta por sensor/falla,
 PARAR o /detener; nunca contar horas, cambiar identidad/copia ni retomar ensayo
 tras reboot. Resultado RAM hasta Guardar, modos PI/PID conservadores Tyreus-Luyben;
@@ -282,7 +266,7 @@ control ni alterar borradores. Sin fase suspendida, no adivinar por contador 00:
 
 ArduinoOTA horno-esp32.local UDP 3232, solamente inactivo y AP cerrado. No detener
 un ciclo para actualizar. Excluir inicio mientras OTA y viceversa; progreso LCD y ambas salidas
-OFF. No comenzar OTA durante cooldown. Desde 1.9.11 el nombre mDNS permanece;
+OFF. No comenzar OTA durante cooldown. El nombre mDNS permanece;
 el anuncio _arduino._tcp y la escucha OTA vuelven al liberar control con ambas salidas OFF.
 Bloquear rutas WiFiManager /update y /u. No abrir servicios a Internet ni desactivar
 firewall. Credenciales vigentes solo en Horno/Secrets.h ignorado; ejemplo vacio versionado.
@@ -308,25 +292,16 @@ breve sincronizado de Horno.ino. Incrementar version en entregas de firmware.
 `make build` compila y verifica dos slots de 1966080 bytes y binario de aplicacion.
 FQBN `esp32:esp32:esp32:PartitionScheme=min_spiffs`; no Huge APP ni erase-all.
 `make test`, `make ports`, `make usb PORT=...`, `make ota HOST=...`, `make monitor PORT=...`,
-`make clean`. Upload solo por orden explicita. En este banco sin horno, una orden
-de cargar con ciclo activo autoriza el reinicio conservando su registro; no aplicar
-una parada que destruya la fase que se quiere probar. USB puerto explicito o
+`make clean`. Upload solo por orden explicita. En banco, una orden de carga USB con ciclo activo
+autoriza el reinicio conservando su registro. Preservar la fase que se prueba. USB puerto explicito o
 unico inequívoco; nunca arbitrario. OTA solo aplicacion, no merged.bin ni SPIFFS;
 sin fallback a USB ni parar ciclo. OTA_LOCAL_IP/PORT para conexion TCP de retorno.
 
-Por orden del usuario 2026-12-02, programas-telegram queda integrado en main,
-con todas las entregas hasta 1.7.8, documentacion y mockup. main es la fuente
-actual de firmware y sitio; las ramas feature antiguas se eliminan solo tras
-verificar su integracion y publicar main. gh-pages se conserva como rama de
-publicacion activa: no se fusiona con main ni se borra durante esta limpieza.
-La integracion conserva exactamente el firmware del tag v1.7.8; no es una nueva
-version de firmware. Nuevos cambios de firmware siguen requiriendo version/tag/release.
-
-La funcionalidad de `feature/programas-combinados` se integra en main por orden
-explicita del usuario para la entrega 1.6.1. Cada nueva entrega que cambie el INO
-incrementa Version.h y encabezado, lleva commit, push, tag vX.Y.Z y release GitHub
-con fuentes. No
-adjuntar binarios ni ZIP propios; GitHub genera los archivos de fuentes del tag.
+main es la fuente de firmware, documentación y mockup. Borrar ramas feature
+obsoletas solo tras verificar su integración y publicar main. gh-pages es la
+rama activa de publicación y se mantiene separada. Cada entrega de firmware
+incrementa Version.h y encabezado, con commit, push, tag vX.Y.Z y release con
+fuentes. GitHub genera los archivos de fuentes del tag.
 
 Git main local y remoto solicitado por el usuario: https://github.com/pablopeu/deshidratador.
 No modificar identidad global ni sobreescribir historial del usuario. Baseline v1.4.8
@@ -343,41 +318,25 @@ realmente ejecutado. Informar bloqueos exactos de hardware/permisos/conectividad
 completar resto. No afirmar carga o pruebas fisicas sin realizarlas.
 
 
-Orden posterior del usuario 2026-12-04 para cerrar 1.9.0: aplicar runbook a README
-y gh-pages. Publicar documentacion/mockup de feature/control-ssr como version en
-desarrollo, actualizar nota/enlaces del README principal y verificar Pages built
-correcto. main conserva firmware estable 1.7.8; esta orden no fusiona firmware ni
-autoriza por si sola una carga. La continuacion de la programacion USB autorizada,
-con el ESP32 confirmado conectado, instalo despues 1.9.0 y sus ayudas. Su arranque
-se verifico por serie; no se comprobo la navegacion fisica de menus ni el bot real.
+## Interfaz, diagnóstico y recuperación del LCD
 
-Orden 2026-12-04/05: renombrar menu SSR a PID-Autotune y ordenar CFG Reloj/WiFi/PID-Autotune/Tiempo, actualizar TODOS los mockups del README y guia de modos. Al terminar cargar al ESP32, que sigue conectado: orden explicita vigente para 1.9.2, sin PARAR ni alterar ajustes.
+PID-Autotune indica Sin Calibrar sin parámetros, Sin Guardar con parámetros
+pendientes y Calibrado solo para un ajuste confirmado. Selector Histeresis/PI/PID.
+ERROR SISTEMA admite RESET local con watchdog, entradas, NVS, sensor fresco y
+estable <83 C y reserva OTA. Escribir/releer Idle con salidas OFF antes de
+liberar el bloqueo. ERROR MEMORIA sigue bloqueado. Telegram incluye el
+diagnóstico disponible sin credenciales ni persistencia adicional.
 
-Carga USB 1.9.2 ejecutada el 2026-12-05 por esa orden: hashes verificados, CALENTANDO 28 C/10 h y contador 0 ms antes/despues, sensor/RTC/NVS/WDT OK, WiFi0. HISTERESIS sin calibrar; sin PARAR/INICIO/autotune ni borrado de NVS. Navegacion LCD fisica no comprobada. Futuras cargas requieren otra orden.
+El LCD se resincroniza después del primer ON del ventilador y de la resistencia
+por ciclo/ensayo, al detener/finalizar y al apagar el ventilador del enfriamiento.
+Agrupar conmutaciones en 300 ms, sin tratar los pulsos SSR como paradas. También
+resincronizar al terminar un gesto del encoder, con un mínimo de 15 s entre
+recuperaciones por el mando, y tras 5 min desde la última resincronización.
+La secuencia HD44780 usa transacciones acotadas al PCF8574, restaura CGRAM y
+redibuja. Preservar Wire, RTC, ESP32, ajustes, fase y salidas.
 
-Desde 1.9.3, PID-Autotune no muestra prefijo Modo ni asterisco: PI/PID Sin Calibrar sin parametros disponibles; Sin Guardar con parametros disponibles y modo/resultado pendiente; Calibrado solo confirmado. Histeresis pendiente se abrevia HIST. Sin Guardar para entrar en 19 columnas. Selector Histeresis/PI/PID. README publico describe uso actual; historial en releases/PRUEBAS, compilacion y compatibilidad en docs/REFERENCIA_TECNICA.md. La orden posterior "subilo/release y al esp32" autorizo y completo la carga USB 1.9.3: CALENTANDO 28 C/10 h, contador 0 ms antes/despues, sensor/RTC/NVS/WDT y WiFi OK. Sin PARAR/INICIO/autotune, cambios de ajustes ni borrado de NVS. Futuras cargas requieren otra orden.
-
-Entrega 1.9.4: FIN grande al completar manual/ultimo paso, solo visual. Por orden "cargalo en el esp32" se cargo por USB el 2026-12-06. Antes/despues FINALIZADO, T23 C/10 h, contador 36000000 ms y restante0; sensor/RTC/NVS/WDT/WiFi OK. SSR OFF. Done restaurado abrio cooldown y luego ventilador OFF/cooldown0 por telemetria, sin enviar PARAR ni modificar ajustes. No genera un FIN nuevo por reinicio. Futuras cargas requieren otra orden.
-
-
-Desde 1.9.5, ERROR SISTEMA admite RESET local con watchdog, tarea de entradas,
-NVS, sensor fresco/estable por debajo de 83 C y reserva de control frente a OTA.
-Guardar/releer Idle antes de liberar el bloqueo. Mantener salidas OFF y exigir
-nuevo INICIO. ERROR MEMORIA permanece bloqueado. Los avisos de falla y /estado
-incluyen diagnóstico disponible, sin credenciales y sin persistir nueva metadata.
-El horno real se integró según el usuario. La instalación de 1.9.5 la hace el
-usuario por OTA. Las vistas previas y enlaces al usuario deben usar la red local.
-
-
-Desde 1.9.6 el LCD se resincroniza 300 ms después del primer ON del ventilador
-y del primer ON de la resistencia de cada ciclo/ensayo. Flancos cercanos se
-agrupan. Secuencia HD44780 en transacciones acotadas al PCF8574, restaura CGRAM
-y redibuja. No usar lcd.init() en marcha por su espera de más de un segundo.
-No reiniciar Wire, RTC ni ESP32. No cambia control, persistencia ni salidas.
-La eficacia contra los caracteres aleatorios queda pendiente en el horno real.
-
-Desde 1.9.8, /pantalla autorizado y fresco solicita la recuperacion del LCD en el loop propietario. La respuesta confirma la solicitud y la cola de avisos informa exito de I2C o fallo. Se admite en ciclo, falla y autotune, incluso si NVS fallo. Durante OTA se rechaza. Sin reiniciar ESP32, RTC, fase ni ensayo. El usuario reporto ERROR SENSOR durante autotune y pidio evaluar los limites; se conservan.
-
-Desde 1.9.9, Telegram informa causa y medicion de SIN ESTABILIDAD. /estado muestra los cuatro periodos y amplitudes evaluados. Datos solo RAM; limites de autotune intactos.
-
-Desde 1.9.10 tambien resincronizar el LCD 300 ms despues de detener/finalizar un ciclo o ensayo y al apagar el ventilador (incluido fin de cooldown). Agrupar eventos cercanos. Observar las salidas ordenadas junto a driveOutputs, sin tratar pulsos SSR como parada.
+Telegram /pantalla autorizado y fresco solicita la recuperación en el loop
+propietario. Se admite en ciclo, falla o autotune y se rechaza durante OTA.
+La respuesta confirma la solicitud y el aviso posterior comunica el resultado
+I2C. El aviso SIN ESTABILIDAD indica causa y medición. /estado conserva los
+cuatro períodos y amplitudes evaluados mientras estén en RAM.

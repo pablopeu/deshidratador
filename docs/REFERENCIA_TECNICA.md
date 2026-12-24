@@ -77,8 +77,9 @@ Compilar, publicar o cambiar de rama Git no autoriza por sí solo una carga.
 
 ## OTA en la LAN
 
-Solo inactivo, sin cooldown ni autotune y con portal cerrado. En 1.9.11,
-el nombre `horno-esp32.local` conserva su servicio mDNS durante el ciclo.
+Para este Debian, ver el [runbook de carga OTA](RUNBOOK_OTA_DEBIAN.md).
+
+Solo inactivo, sin cooldown ni autotune y con portal cerrado. El nombre `horno-esp32.local` conserva su servicio mDNS durante el ciclo.
 El anuncio `_arduino._tcp` y la escucha OTA se retiran mientras el control
 tiene la reserva. Se restablecen con ambas salidas apagadas y el portal cerrado.
 
@@ -133,8 +134,8 @@ Cambiar de rama o de tag no convierte la NVS.
 Los checkpoints activos son cada 30 s. Tras un reset normal se recupera lo guardado
 sin sumar apagado, transferencia ni arranque; puede perderse el intervalo sin guardar.
 Watchdog/panic con ciclo activo bloquea con SystemFault. Las transiciones de paso
-se guardan juntas antes de permitir calor. Ver [plan de control](PLAN_CONTROL_SSR.md)
-y [plan de programas](PLAN_PROGRAMAS.md) para contratos y migraciones completos.
+se guardan juntas antes de permitir calor. Ver [contrato de control](PLAN_CONTROL_SSR.md)
+y [referencia de programas](PLAN_PROGRAMAS.md) para contratos y migraciones completos.
 
 ## Mockup, imágenes y entrega
 

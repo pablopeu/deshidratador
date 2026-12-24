@@ -68,7 +68,7 @@
         }
         finish() {
             const a=this.amplitudes.reduce((s,v)=>s+v,0)/4,p=this.periods.reduce((s,v)=>s+v,0)/4;
-            if(a<1 || p<20000 || p>1800000 || this.amplitudes.some(v=>Math.abs(v-a)>a*.25) || this.periods.some(v=>Math.abs(v-p)>p*.25)) { this.abort('Unstable'); return; }
+            if(a<0.7 || p<20000 || p>1800000 || this.amplitudes.some(v=>Math.abs(v-a)>a*.25) || this.periods.some(v=>Math.abs(v-p)>p*.25)) { this.abort('Unstable'); return; }
             this.result={mode:1,kuMilli:Math.round(200000/(Math.PI*a)),periodMs:Math.round(p),temperature:this.target};
             this.state=valid(this.result)?'Ready':'Unstable'; this.heat=false;
         }

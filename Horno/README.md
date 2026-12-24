@@ -1,12 +1,12 @@
 # Sketch Horno
 
-Ver [README del proyecto](../README.md) para compilacion y uso Linux,
-[reglas permanentes](../AGENTS.md) y [pruebas](../docs/PRUEBAS.md).
-Referencia de compilación y almacenamiento en [documentación técnica](../docs/REFERENCIA_TECNICA.md).
+El firmware 2.0.0 usa el relé del ventilador en GPIO 23 y el SSR de la
+resistencia en GPIO 4. El enfriamiento termina a 35 °C o menos durante
+30 segundos continuos, o tras un máximo de 20 minutos. La histéresis se usa
+hasta confirmar una calibración para PI o PID.
 
-
-Rama de desarrollo `feature/control-ssr`, versión 1.9.11: relé existente del
-ventilador en GPIO 23, SSR de resistencia en GPIO 4. Cooldown ≤35 °C durante 30 s
-o máximo 20 min. PI/PID y autotune local disponibles; sin calibración guardada usa histéresis.
-Contrato, bancos NVS y límites en el [plan de implementación](../docs/PLAN_CONTROL_SSR.md). Validación en PC;
-integración física pendiente.
+- [Guía de uso](../README.md)
+- [Compilación, pinout y almacenamiento](../docs/REFERENCIA_TECNICA.md)
+- [Carga OTA desde Debian](../docs/RUNBOOK_OTA_DEBIAN.md)
+- [Contrato de PI/PID y autotune](../docs/PLAN_CONTROL_SSR.md)
+- [Resultados de pruebas](../docs/PRUEBAS.md)

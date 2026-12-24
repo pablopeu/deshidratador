@@ -25,7 +25,7 @@ MOCKUP_HOST=192.168.68.117 MOCKUP_PORT=8135 make mockup
 El equipo del navegador debe poder acceder a esa IP. No requiere compilación
 Arduino ni conexión USB. El servidor es solo una herramienta de revisión de UI.
 
-## Recorrer la propuesta
+## Recorrer el simulador
 
 Girar: botones a ambos lados del encoder, rueda del mouse sobre el controlador
 o flechas del teclado. Pulsar: centro del encoder o Enter. En celular se usan
@@ -79,9 +79,7 @@ El mockup también permite comprobar la falla a 85 °C y su RESET local bajo 83 
 El guardado usa localStorage en este navegador y este origen (IP/puerto), con
 la clave `horno.ui.programas.v1`. Otro navegador o una URL distinta tienen su
 propia memoria. Las pantallas de WiFi y reloj son simuladas; CFG abre el menú
-de configuración con la nueva fila Ayuda/Volver. La versión visible 1.9.11 corresponde a la rama de desarrollo `feature/control-ssr`;
-main conserva firmware 1.7.8; por orden del usuario se publica el sitio 1.9.11
-como versión en desarrollo sin fusionar firmware.
+de configuración y muestra la versión 2.0.0.
 
 La UI está escrita en JavaScript para explorar el diseño sin compilar. No ejecuta
 Display.cpp/Oven.h ni implementa las transacciones binarias de NVS, lectura física
@@ -128,47 +126,14 @@ posterior de los textos del firmware.
 Sin compilar firmware, con Node disponible:
 
 ```sh
-node --test tests/mockup.test.cjs tests/help-editor.test.cjs tests/reading-view.test.cjs
+node --test tests/*.test.cjs
 ```
 
-Las once pruebas recorren creación completa, borradores y timeout, inserción/
-quita y límite de pasos, espera de bajada, copia congelada, recuperación,
-confirmación de parada, fallas y presentación del LCD. También verifican foco
-de origen al vencer CFG, ayudas desplazables sin escrituras y regreso a manual.
-Son pruebas del prototipo.
+Las pruebas cubren programas, navegación, ayudas, lectura grande, cooldown y
+autotune simulado. El registro de verificaciones y pruebas en navegador está
+en [PRUEBAS](../docs/PRUEBAS.md).
 
-Seis pruebas adicionales del editor verifican ancho, formato entre filas,
-insercion/borrado con letras repetidas, ASCII, deshacer/rehacer, JSON validado,
-cabecera con cuatro filas minimas y aislamiento respecto del estado termico.
-En Chrome se comprobo tambien la alineacion real con formatos mezclados,
-seleccion, descargas/importacion, persistencia al recargar, enlace directo,
-uso de textos en CFG y vista movil sin desborde. La cabecera exportada de
-prueba compila como C++17; estas pruebas no requieren compilacion Arduino.
-
-El 2026-11-29 también se probó en Chrome headless mediante Playwright: creación
-de A/B/C y P01 usando los botones visibles, selección/inicio, espera de bajada,
-persistencia y reinicio, timeout sin parada, teclado, ochenta celdas y vista
-móvil de 390 px sin desborde horizontal. Sin errores JavaScript. HTTP devuelve
-200 en la URL LAN; rutas a Secrets.h y .git devuelven 404. No hubo carga ni
-pruebas físicas del controlador.
-
-El 2026-11-30 se verificaron en Chrome el timeout real de CFG con foco
-conservado, el regreso por Volver, el nuevo orden de opciones y ambas ayudas
-con desplazamiento y retorno. Sin escrituras de memoria al leer, sin errores
-JavaScript y con vista móvil de 390 px sin desborde horizontal.
-
-El 2026-11-30, junto a 1.6.0, se verifico en Chrome que MAN/subpantallas
-mantiene el menu mas alla de 5 s y vuelve a los 20 s, mientras CFG conserva
-5 s; ambos mantienen el foco de origen. Las once pruebas de JavaScript pasan.
-El firmware real usa nombres en mayusculas en las ayudas; el video invertido
-es propio del prototipo HTML, no una capacidad del driver LCD actual.
-
-El 2026-11-30, para 1.6.1, las ayudas predeterminadas se sincronizaron con
-HelpText.h editado por el usuario, conservando cada salto de fila. Los borradores
-guardados en cada navegador siguen teniendo prioridad; no se reemplazan al
-actualizar los archivos del mockup. Version 1.6.1 visible en CFG.
-
-## Nombres de programas (1.7.0)
+## Nombres de programas
 
 El panel Nombre desde Telegram · simulado permite elegir P01-P10, escribir un
 nombre y ver la adaptacion a ocho caracteres ASCII antes de aplicarla. Proba
@@ -177,10 +142,7 @@ comprobar nombre completo y abreviatura p. cuando pasos no entra. El nombre
 se conserva al recargar y las memorias anteriores del mockup reciben nombres
 vacios sin perder recetas. No envia Telegram ni reproduce el asistente real.
 
-La prueba JavaScript adicional verifica nombres, compatibilidad de la memoria
-simulada y filas de veinte columnas; ahora son 18 pruebas junto al editor.
-
-## Principal y selector directo (1.7.1)
+## Ayuda de programas
 
 La ayuda actualizada se lee en **PRG > Biblioteca > Ayuda Programas**. En la
 pestaña **Editor de ayudas**, elegir **Ayuda Programas · PRG** permite leer el
@@ -190,11 +152,7 @@ la nueva ayuda predeterminada si hay un borrador anterior, usar **Restaurar esta
 ayuda**; se conserva Deshacer. No se reemplazan recetas ni borradores propios
 al abrir una nueva versión.
 
-Las 21 pruebas JavaScript incluyen lista de programas guardados, revisión y
-cancelación sin escrituras, selección sin inicio, foco del seleccionado,
-PRG/Pxx, ejecución directa, regreso a manual y distribución de dos columnas.
-
-## Temperatura grande (1.7.2)
+## Temperatura grande
 
 Abrir **lectura.html** en el mismo servidor: contiene cuatro mockups con datos
 independientes (manual, precalentamiento, programa y bajada) y una vista
@@ -212,26 +170,11 @@ diez dígitos de Horno/LargeTemperature.h; una prueba comprueba esa igualdad.
 Los píxeles de los mockups se dibujan dentro de las ochenta celdas, sin agrandar
 una tipografía del navegador. CGRAM 1 queda reservado al WiFi del usuario.
 
-`node --test tests/mockup.test.cjs tests/help-editor.test.cjs tests/reading-view.test.cjs`
-aprueba 26 pruebas: las 21 anteriores y cinco sobre vista, despertar, prioridades,
-datos visibles y fidelidad de los segmentos. La ayuda de texto no cambia en 1.7.2.
-
-## C grande (1.7.3)
-
-La unidad C ocupa las mismas dos filas que los números. Se retiran el símbolo
-de grados y la C pequeña; el conjunto se centra en las veinte columnas.
-El decimal queda junto a sus dígitos para que también -55.0 C y 125.0 C entren
-completos. Se usan cinco patrones CGRAM 2–6; la C reutiliza los segmentos y
-CGRAM 1 sigue reservado a WiFi. La galería lectura.html y el simulador muestran
-exactamente esta disposición. El texto de ayuda no cambia.
-
-## c minúscula (1.7.4)
-
 La unidad usa una c de segmentos: barra superior más baja que los números y base
 alineada. Conserva las dos filas, sin círculo ni letra normal. Reutiliza los cinco
 patrones existentes. La galería y el simulador muestran la misma forma del firmware.
 
-## Sensor y Telegram (1.7.8)
+## Sensor y Telegram
 
 El firmware recupera automaticamente una falla breve del sensor durante un ciclo
 activo, dentro de una ventana de 5 s y tras confirmar tres conversiones frescas
@@ -250,7 +193,7 @@ esta sincronizada. Las pruebas fisicas quedan pendientes.
 Abrir **flujo.html** en el mismo servidor del mockup (por ejemplo,
 http://192.168.68.117:8136/flujo.html). El enlace tambien esta en la portada.
 
-Documenta 1.9.11 en once diagramas, incluidos ventilador/cooldown y PI/PID/autotune: vista general, arranque
+Documenta 2.0.0 en once diagramas, incluidos ventilador/cooldown y PI/PID/autotune: vista general, arranque
 y memoria, ciclo/regulacion, recuperacion automatica del sensor, intervencion
 por Telegram/RESET, configuracion/LCD, programas/biblioteca, red/OTA y fallas.
 Cada nodo tiene condiciones, salidas y archivos fuente; los nodos con enlace
@@ -292,7 +235,7 @@ La lectura grande sigue requiriendo ciclo activo, principal y 30 s sin actividad
 cargar un navegador con el mockup parado no inicia un ciclo ni la lectura grande.
 
 
-## Salidas separadas y cooldown (1.8.0)
+## Salidas separadas y enfriamiento
 
 SSR representa la resistencia (GPIO 4); VENT representa el relé del ventilador
 (GPIO 23). Ventilador continuo durante Preheat/Running. Al finalizar manual o
@@ -305,13 +248,13 @@ de guardado cancelan ambas salidas. El tiempo del ciclo terminado no cambia.
 La temperatura del navegador se cambia manualmente con el deslizador: no es un
 modelo térmico calibrado. Las pruebas C++ incluyen una planta artificial para
 comprobar las dos salidas del cooldown y la política real de GPIO/OTA; el navegador
-no verifica niveles eléctricos ni las carreras entre tareas. 1.8.0 solo separaba las salidas; PI/PID y autotune se agregan en 1.9.0; ver
-[plan](../docs/PLAN_CONTROL_SSR.md).
+no verifica niveles eléctricos ni las carreras entre tareas. Ver el
+[contrato de control](../docs/PLAN_CONTROL_SSR.md).
 
 
-## PI/PID y autotune (1.9.0)
+## PI/PID y autotune
 
-Desde 1.9.2, CFG incluye PID-Autotune a la izquierda en la tercera fila y Tiempo
+CFG incluye PID-Autotune a la izquierda en la tercera fila y Tiempo
 en la cuarta; versión en la
 segunda, Ayuda en la tercera y Volver en la cuarta se alinean a la derecha,
 sin corchetes. PID-Autotune permite elegir un modo
