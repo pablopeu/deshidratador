@@ -2,6 +2,6 @@
 
 [Diagrama de funcionamiento](https://pablopeu.github.io/deshidratador/) · [Simulador LCD](https://pablopeu.github.io/deshidratador/simulador/) · [Temperatura grande](https://pablopeu.github.io/deshidratador/simulador/lectura.html)
 
-Firmware de referencia: 2.0.0. Fuentes del sitio: [commit 543c4ff](https://github.com/pablopeu/deshidratador/commit/543c4ffbfc3acb7cc5742b5323f9920e848041b6).
+Firmware de referencia: 2.0.1. Fuentes del sitio: [commit b4751f3](https://github.com/pablopeu/deshidratador/commit/b4751f388246bea763fa891a1d89dd886b0ee144).
 
 Publicación estática de la rama gh-pages. Se genera con `python3 scripts/export-pages.py` desde la rama fuente del commit indicado; no editar las copias publicadas como fuente principal. Solo contiene HTML, CSS y JavaScript públicos; no se conecta con el ESP32 ni envía Telegram. No incluye firmware ni credenciales.
