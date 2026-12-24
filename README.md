@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión 2.0.8](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.8).
+Esta guía corresponde a la [versión 2.0.9](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.9).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -520,8 +520,16 @@ En la principal, elegí **PARAR**. Se abre esta confirmación:
 ![Confirmación para detener, con No seleccionado inicialmente](docs/imagenes/parar.svg)
 
 Girá a **Sí** y presioná para detener. **No** o 5 segundos sin interacción
-cancelan la confirmación. Parar cancela **todo el ciclo**; un nuevo INICIO
-empieza desde el primer paso, no desde donde lo detuviste.
+cancelan la confirmación. **PARAR** y **Detener** de Telegram apagan las salidas y
+guardan el paso, la fase y el tiempo exacto. Mientras está **PARADO**, el contador
+queda quieto. Desde Telegram, **`/resumir`** retoma ese ciclo incluso después
+de apagar, reiniciar o actualizar el ESP32.
+
+Si estaba contando, continúa desde el tiempo guardado aunque haya enfriado.
+Si todavía esperaba llegar a la temperatura del paso, vuelve a esperar ese objetivo.
+**INICIO** o **`/iniciar`** arrancan un ciclo nuevo desde cero. Cambiar la
+temperatura o duración manual, o elegir otro modo o programa, descarta la pausa.
+Solo se pueden resumir ciclos detenidos con firmware que ya guarde esta pausa.
 
 ### Editar o borrar recetas
 
@@ -680,19 +688,20 @@ Desde Telegram:
   7 de 8 horas, queda una hora**. En programas sigue el mismo paso con la copia
   congelada, aunque se haya editado la biblioteca. No suma falla, apagado ni arranque.
 - **`/reset_sensor`** reconoce exclusivamente la falla de sensor recuperado
-  estable y deja **PARADO**, sin iniciar. Descarta la posibilidad de reanudar ese
-  ciclo; el contador no se borra hasta pedir un nuevo inicio.
+  estable y deja **PARADO**. Descarta la fase suspendida por la falla. Si el
+  usuario ya había detenido el ciclo, conserva su avance para `/resumir`.
 - **`/iniciar`**, después del RESET, comienza un ciclo **nuevo desde cero** y desde
   el primer paso. Para conservar el trabajo cumplido, usar `/reanudar`.
-- **`/detener`** cancela también una reanudación pendiente, automática o manual;
-  si había falla, sigue apagado hasta reconocerla.
+- **`/detener`** cancela la recuperación automática y guarda el avance como
+  parada voluntaria. Si sigue en falla, `/resumir` requiere que el sensor vuelva
+  a estar estable.
 
 Para el mensaje **Sin ciclo a retomar**, enviar `/reset_sensor` y, cuando confirme
 PARADO, `/iniciar` para empezar de nuevo. `00:00` no prueba que hubiera un ciclo
 activo. Si no existe una fase suspendida identificada, no se puede deducir ni recuperar
 un contador ya borrado. El RESET local también deja parado.
 
-Las dos vías de reanudación y el RESET remoto verifican sensor estable, NVS/watchdog
+Las vías de reanudación y el RESET remoto verifican sensor estable, NVS/watchdog
 y reserva OTA, y guardan/releen el resultado antes de permitir calor. Se conserva
 el bloqueo OFF→ON de 10 s: retomar el contador no significa encendido inmediato.
 **85 °C enclava sobretemperatura inmediata**, incluso durante la observación.
@@ -716,9 +725,10 @@ privado autorizado en la configuración.
 | `/b0` | Desactiva el estado periódico. |
 | `/pantalla` | Resincroniza el LCD y redibuja la vista. La respuesta confirma la solicitud y un aviso informa el resultado de la comunicación I²C. |
 | `/iniciar` o **Iniciar** | Arranca el modo que dejaste seleccionado desde el control o Telegram: manual o P01–P10. |
-| `/detener` o **Detener** | Cancela todo el ciclo, incluida una reanudación pendiente por sensor. |
+| `/detener` o **Detener** | Apaga las salidas, guarda el avance y cancela la reanudación automática por sensor. |
+| `/resumir` | Retoma el ciclo detenido con su fase, contador y paso guardados. |
 | `/reanudar` o `/reiniciar` | Tras SensorFault recuperado estable, retoma fase, contador y paso guardados. |
-| `/reset_sensor` | Reconoce solo el sensor recuperado estable, descarta reanudar y deja PARADO; después `/iniciar` empieza de cero. |
+| `/reset_sensor` | Reconoce el sensor recuperado estable y deja PARADO. Descarta la fase suspendida por la falla. |
 | `/temp 60` | Cambia el objetivo manual a 60 °C; admite 20–80. |
 | `/time 8` | Cambia la duración manual a 8 horas; admite 1–99. |
 | **Temp +1 / Temp -1** | Sube o baja un grado en manual. |

@@ -105,8 +105,11 @@ locales de build; no toca flash, NVS, secretos ni toolchain.
 
 `horno/run-v2` es un blob de 320 bytes little endian con FNV-1a. Contiene el Record
 v1 intacto de 28 bytes, selección, revisión, pasos congelados, índice, contador y
-fase suspendida. El contenedor actual es formato 3. El formato 2 se migra con
-escritura/relectura verificadas, sin fallback si existe corrupto.
+fase guardada. El formato 3 utiliza esa palabra para una fase suspendida por
+sensor. El formato 4 usa la misma palabra para una parada voluntaria en Idle o
+SensorFault. Al consumir o descartar esa pausa, el registro vuelve al formato 3.
+Se conserva el tamaño, enum y Record. El formato 2 se migra con escritura y
+relectura verificadas. Un registro corrupto bloquea la recuperación.
 
 Biblioteca `horno-prog/library-v2`: 1020 bytes, nombres de ocho caracteres,
 revisionada y guardada al confirmar cambios. Una v2 existente corrupta bloquea;
@@ -127,6 +130,7 @@ Compatibilidad que debe comprobarse antes de instalar firmware anterior:
 
 | Firmware destino | Limitación |
 | --- | --- |
+| Hasta 2.0.8 | Rechaza el formato 4 de una parada voluntaria guardada. |
 | Hasta 1.7.5 | Rechaza el contenedor de ejecución formato 3. |
 | Hasta 1.6.1 | Desconoce library-v2 con nombres. |
 | Hasta 1.5.5 | Desconoce run-v2 y podría recuperar un cycle antiguo. |

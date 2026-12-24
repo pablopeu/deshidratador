@@ -52,7 +52,8 @@ constexpr char telegramHelp[] =
     "/estado: temperatura, fase, contador, paso y fallas del ciclo.\n"
     "/b1, /b2, /b3: estado cada 1, 2 o 3 h durante un ciclo. /b1 a /b99; /b0 apaga.\n"
     "/iniciar: ciclo NUEVO desde cero y primer paso; requiere estar sin falla.\n"
-    "/detener: cancela todo, tambien una reanudacion pendiente por sensor.\n\n"
+    "/detener: apaga las salidas y guarda el avance del ciclo. Cancela la reanudacion automatica.\n"
+    "/resumir: retoma el ciclo detenido desde el mismo tiempo y paso, incluso tras un reinicio normal.\n\n"
     "Resistencia por SSR y ventilador independiente. Al finalizar, ENFRIANDO: resistencia OFF, "
     "ventilador hasta 35 C durante 30 s o maximo 20 min. Con sensor invalido completa el limite. "
     "OTA espera el fin del enfriamiento. /iniciar puede comenzar un ciclo nuevo; "
@@ -266,14 +267,18 @@ String report(const Snapshot& s, bool includeCycleFaults = false, const SensorCo
             result += "\nSensor recuperado. /reanudar conserva tiempo y paso del ciclo interrumpido. "
                       "/reset_sensor descarta esa reanudacion y deja PARADO.";
         else if (s.sensorRecovered)
-            result += "\nSensor recuperado, sin ciclo guardado para retomar. /reset_sensor deja "
-                      "PARADO; despues /iniciar empieza un ciclo NUEVO desde cero. Envia Ayuda.";
+            result += s.stoppedCycle
+                ? "\nSensor recuperado. La detencion fue manual."
+                : "\nSensor recuperado, sin ciclo guardado para retomar. /reset_sensor deja "
+                  "PARADO; despues /iniciar empieza nuevo. Envia Ayuda.";
         else
             result += "\nRESET SENSOR: salida OFF; sigue monitoreando. Se requieren 3 lecturas "
                       "frescas <83 C durante 2 s. Al recuperarse, avisa y espera una orden.";
     }
     else if (s.phase == Phase::Overheat)
         result += "\nSobretemperatura enclavada: RESET exclusivamente local.";
+    if (s.stoppedCycle)
+        result += "\nCiclo detenido guardado. /resumir conserva tiempo y paso.";
     if (includeCycleFaults)
     {
         const auto& counts = s.cycleFaults;
@@ -913,6 +918,8 @@ void task(void*)
                                 c.action = Action::ResetDisplay;
                             else if (telegramSensorReset(text.c_str()))
                                 c.action = Action::ResetSensorFault;
+                            else if (telegramResumeStopped(text.c_str()))
+                                c.action = Action::ResumeStopped;
                             else if (telegramSensorRestart(text.c_str()) &&
                                      (text == "/reanudar" || text == "/reiniciar" || !programDialog.active()))
                                 c.action = Action::RestartSensorCycle;
@@ -1021,7 +1028,8 @@ void task(void*)
                                         out += report(r.state, c.action == Action::Status);
                                     if (c.action == Action::Status)
                                         out += String("\n") + beaconStatus();
-                                    if (c.action == Action::RestartSensorCycle && r.ok)
+                                    if ((c.action == Action::RestartSensorCycle ||
+                                         c.action == Action::ResumeStopped) && r.ok)
                                     {
                                         programDialog.reset();
                                         programKeys = RecipeKeys::Main;
@@ -1029,8 +1037,8 @@ void task(void*)
                                     }
                                     if (c.action == Action::Stop && r.ok &&
                                         r.state.phase == Phase::SensorFault)
-                                        out = "Ciclo cancelado. Sigue bloqueado por sensor y no "
-                                              "se reanudara solo.\n" + out;
+                                        out = "Reanudacion automatica cancelada. El horno sigue "
+                                              "bloqueado por sensor.\n" + out;
                                     if (c.action == Action::ResetSensorFault && r.ok)
                                     {
                                         programDialog.reset();

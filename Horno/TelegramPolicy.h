@@ -18,6 +18,11 @@ inline bool telegramScreenReset(const char* text)
     return text && !strcmp(text, "/pantalla");
 }
 
+inline bool telegramResumeStopped(const char* text)
+{
+    return text && !strcmp(text, "/resumir");
+}
+
 // /b0 apaga el reporte; /b1 a /b99 indican horas enteras.
 inline int telegramBeaconCommand(const char* text)
 {

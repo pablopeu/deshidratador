@@ -158,8 +158,12 @@ confirma la recuperación. Se mantienen los comandos del operador:
   fase suspendida; no inicia, ni borra el contador. Luego `/iniciar` comienza un
   ciclo NUEVO desde cero y primer paso, sujeto a revision de biblioteca vigente.
   Si cambio, usar `/usar Pxx` o `/manual` tras el reconocimiento antes de iniciar.
-- `/detener`: cancela tambien reanudacion suspendida/automatica; si habia falla,
-  sigue SensorFault sin ciclo a retomar. Recuperar el sensor no lo inicia.
+- `/detener`: cancela la recuperacion automatica y guarda el avance como parada
+  voluntaria. Mientras espera, mantiene el contador y las salidas apagadas.
+- `/resumir`: retoma una parada voluntaria con la fase, contador, indice y pasos
+  congelados, incluso tras reiniciar. Si habia falla de sensor, requiere
+  lecturas estables. Un nuevo inicio, otro programa o un cambio manual a
+  temperatura o duracion descarta la pausa.
 
 **Sin ciclo a retomar** no se deduce de 00:00: puede faltar el origen por migracion
 de una falla de <=1.7.5 o porque ocurrio estando parado. No inventa estado previo.
@@ -167,7 +171,7 @@ de una falla de <=1.7.5 o porque ocurrio estando parado. No inventa estado previ
 RESET local sigue dejando Idle. Sobretemperatura requiere reconocimiento local;
 memoria/sistema no admiten estos comandos.
 
-Las tres operaciones comparten propietario de control, reserva OTA, comprobacion
+Las operaciones de reanudacion y reconocimiento comparten propietario de control, reserva OTA, comprobacion
 NVS/watchdog y escritura/relectura del resultado antes de permitir GPIO. Si falla
 el guardado, StorageFault/OFF. Mensajes privados autorizados, fecha valida/90 s y
 vencimiento en cola siguen obligatorios; ninguna accion general Acknowledge entra
@@ -182,8 +186,9 @@ consulta a control ni modificar borrador/teclado. Comandos explicitos de sensor
 funcionan durante el asistente; Reanudar ciclo/Reiniciar ciclo como texto, solo
 fuera de borrador. Tras exito remoto de reanudacion/reset se descarta el borrador.
 
-No cambia NVS respecto de 1.7.6: `horno/run-v2`, 320 bytes, contenedor formato 3;
-palabra antes reservada guarda 0 ninguna/1 Preheat/2 Running solo con SensorFault.
+Se conserva `horno/run-v2` de 320 bytes. En formato 3, la palabra de fase guarda
+0 ninguna/1 Preheat/2 Running para una suspension por SensorFault. En formato 4
+guarda la fase de una parada voluntaria. Firmware hasta 2.0.8 rechaza formato 4.
 Record v1, enum y magic intactos. Migracion formato 2 con escritura/relectura e
 idempotencia, sin rescate de legados si la clave esta corrupta. Falla anterior sin
 fase guardada no se adivina; activos anteriores conservan sus datos al migrar.

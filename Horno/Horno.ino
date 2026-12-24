@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v2.0.8
+// Horno de deshidratacion ESP32 - v2.0.9
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -156,6 +156,7 @@ Snapshot snapshot()
     state.cycleFaults = oven.cycleFaults;
     state.sensorRom = sensorRom;
     state.sensorReport = sensorTelemetry.snapshot();
+    state.stoppedCycle = active(oven.stoppedPhase);
     state.power = oven.control.enabled() && !oven.tune.running()
                       ? oven.regulator.percent() : physical.heater ? 100 : 0;
     return state;
@@ -353,8 +354,8 @@ void reconcile(uint32_t now)
     }
     if (sensorRecoveryNotice.poll(oven, now))
     {
-        const char* b = active(oven.suspendedPhase)
-                            ? "Sensor recuperado. /reanudar retoma tiempo y paso guardados. No arranca solo."
+        const char* b = active(oven.stoppedPhase)
+                            ? "Sensor recuperado. El ciclo quedo detenido. /resumir conserva tiempo y paso."
                             : "Sensor recuperado sin ciclo a retomar. /reset_sensor deja parado; /iniciar empieza nuevo.";
         networkNotice(b);
         Serial.println(b);
@@ -610,19 +611,23 @@ bool execute(Action a, int v, const LocalCommand* local = nullptr)
             break;
         case Action::RestartSensorCycle:
         case Action::ResetSensorFault:
+        case Action::ResumeStopped:
         {
             const auto reserve = []() { return networkReserveStart(); };
             const auto save = [now]() { return persist(now); };
             const auto result = a == Action::ResetSensorFault
                 ? resetSensorFault(oven, now, storageOK && watchdogOK, reserve, save)
-                : restartSensorCycle(oven, now, storageOK && watchdogOK, reserve, save);
+                : a == Action::ResumeStopped
+                    ? restartStoppedCycle(oven, now, storageOK && watchdogOK, reserve, save)
+                    : restartSensorCycle(oven, now, storageOK && watchdogOK, reserve, save);
             ok = result == SensorRestartResult::Started || result == SensorRestartResult::Reset;
             commandReject = result == SensorRestartResult::NoSuspendedCycle ? RejectReason::NoSuspendedCycle
                             : result == SensorRestartResult::StorageFailed ? RejectReason::Storage
                             : result == SensorRestartResult::Interlocked ? RejectReason::Unavailable
                                                                        : RejectReason::SensorNotReady;
             Serial.printf("[SENSOR %s] resultado=%d aceptado=%d\n",
-                          a == Action::ResetSensorFault ? "RESET" : "REANUDAR", (int)result, ok);
+                          a == Action::ResetSensorFault ? "RESET" :
+                          a == Action::ResumeStopped ? "RESUMIR" : "REANUDAR", (int)result, ok);
             break;
         }
         case Action::Temp:

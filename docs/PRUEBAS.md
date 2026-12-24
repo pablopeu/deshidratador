@@ -1594,3 +1594,28 @@ normales del SSR quedan fuera del disparo.
   61.872 bytes. Dos slots OTA verificados. Chromium comprobó el sitio exportado.
 - Pendiente verificar en el horno el reemplazo de sonda detectado en arranque
   y las estadísticas reales por Telegram.
+
+## 2026-12-24 — 2.0.9: `/resumir`, reanudar un ciclo detenido
+
+- 164 bloques nativos y 39 pruebas JavaScript aprobados. Se verificó que una
+  parada manual o de programa conserve fase, contador, índice y pasos congelados
+  tras un reinicio normal, y que al retomar el registro vuelva al formato 3.
+  También los
+  rechazos por reserva OTA, lectura vencida, guardado fallido y ciclo inexistente,
+  y que Detener durante una interrupción de sensor cancele la reanudación
+  automática sin perder el avance.
+- Una sonda adicional, no versionada, comprobó PARAR durante la barrera de paso
+  de un programa, la caída del sensor y los 85 °C estando parado, el mínimo OFF
+  de 10 s al retomar, el formato 4 con datos incoherentes, un reinicio con
+  parada guardada, el desborde de `millis()` y el RESET local tras una falla con
+  parada manual.
+- Compilación ESP32: 1.329.392 / 1.966.080 bytes (67,62 %) y RAM global de
+  61.896 bytes. Dos slots OTA verificados. Chromium comprobó el sitio exportado
+  bajo `/deshidratador/`: CFG con v2.0.9, simulador, autotune sintético, FIN,
+  galería, once grafos y la tabla de estados con `/resumir`, en 1440 y 390 px
+  sin desborde ni errores JS/HTTP.
+- Ayuda LCD revisada sin cambios: «PARAR cancela todo» sigue siendo cierto en el
+  equipo, que no ofrece reanudación local; `/resumir` es solo de Telegram.
+- Pendiente verificar en el horno y con el bot real: Detener y luego `/resumir`
+  conservando tiempo y paso, también tras un reinicio o una actualización OTA,
+  y el aviso «Ciclo detenido guardado» en `/estado`.

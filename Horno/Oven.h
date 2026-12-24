@@ -112,6 +112,17 @@ inline bool acknowledgeStoredThermalFault(Record& r)
 // Nucleo sin dependencias Arduino; se puede probar en PC. now siempre proviene de millis().
 class Oven
 {
+    void resumePhase(Phase previous, uint32_t now)
+    {
+        regulator.reset(now);
+        lastTick = now;
+        recovering = false;
+        demand = actual < temp;
+        output(false, now);
+        change(previous, now);
+        tick(now);  // dt=0: no contar el tiempo detenido.
+    }
+
    public:
     // Setpoints actuales, fase, lectura y marcas temporales. relay es salida logica, no lectura
     // de contactos.
@@ -133,6 +144,7 @@ class Oven
     ProgramRun program;
     bool stepPending = false;
     Phase suspendedPhase = Phase::Idle;
+    Phase stoppedPhase = Phase::Idle;
     unsigned sensorStableReadings = 0;
     uint32_t sensorStableSince = 0, sensorStableLast = 0;
     void begin(uint32_t now)
@@ -166,6 +178,7 @@ class Oven
         if (phase == Phase::Done)
             ventilation.start(now);
         suspendedPhase = Phase::Idle;
+        stoppedPhase = Phase::Idle;
         sensorStableReadings = 0;
         elapsedMs = r.elapsedMs;
         recovering = active(phase);
@@ -201,7 +214,10 @@ class Oven
         if (p == Phase::Done && active(phase))
             ventilation.start(now);
         if (p == Phase::Overheat || p == Phase::StorageFault || p == Phase::SystemFault)
+        {
             ventilation.cancel();
+            stoppedPhase = Phase::Idle;
+        }
         if (phase != p)
         {
             if (p == Phase::Overheat)
@@ -409,6 +425,7 @@ class Oven
         if (active(phase) || fault(phase) || tune.running() || !fresh(now) || actual >= cfg::HIGH_LIMIT)
             return false;
         ventilation.cancel();
+        stoppedPhase = Phase::Idle;
         cycleFaults = {};
         regulator.reset(now);
         elapsedMs = 0;
@@ -463,6 +480,7 @@ class Oven
         temp = program.steps[0].temp;
         hours = program.steps[0].hours;
         elapsedMs = 0;
+        stoppedPhase = Phase::Idle;
         change(Phase::Idle, now);
         dirty = true;
         return true;
@@ -478,6 +496,7 @@ class Oven
         program.manualHours = hours = mh;
         program.serial = serial;
         elapsedMs = 0;
+        stoppedPhase = Phase::Idle;
         change(Phase::Idle, now);
         dirty = true;
         return true;
@@ -503,13 +522,15 @@ class Oven
         }
         if (phase == Phase::SensorFault && active(suspendedPhase))
         {
-            // Detener durante la espera cancela tambien la futura reanudacion.
+            // Cancelar el automático y conservar el avance para un /resumir explícito.
+            stoppedPhase = suspendedPhase;
             suspendedPhase = Phase::Idle;
             dirty = true;
             return true;
         }
         if (!active(phase))
             return false;
+        stoppedPhase = phase;
         change(Phase::Idle, now);
         return true;
     }
@@ -543,14 +564,26 @@ class Oven
     {
         if (!sensorRestartReady(now) || !active(suspendedPhase))
             return false;
-        const Phase previous = suspendedPhase;
-        regulator.reset(now);
-        lastTick = now;
-        recovering = false;
-        demand = actual < temp;
-        output(false, now);
-        change(previous, now);
-        tick(now);  // dt=0: no contar espera, fallo ni arranque.
+        resumePhase(suspendedPhase, now);
+        return true;
+    }
+
+    bool stoppedCycleReady(uint32_t now) const
+    {
+        if (tune.running() || ventilation.cooling() || !active(stoppedPhase) || !control.valid())
+            return false;
+        if (phase == Phase::SensorFault)
+            return sensorRestartReady(now);
+        return phase == Phase::Idle && fresh(now) && actual < cfg::HIGH_LIMIT;
+    }
+
+    bool resumeStoppedCycle(uint32_t now)
+    {
+        if (!stoppedCycleReady(now))
+            return false;
+        const Phase previous = stoppedPhase;
+        stoppedPhase = Phase::Idle;
+        resumePhase(previous, now);
         return true;
     }
 
@@ -561,6 +594,7 @@ class Oven
         if (temp != n)
         {
             temp = n;
+            stoppedPhase = Phase::Idle;
             regulator.reset(now);
             program.manualTemp = n;
             dirty = true;
@@ -577,6 +611,7 @@ class Oven
         if (hours != n)
         {
             hours = n;
+            stoppedPhase = Phase::Idle;
             program.manualHours = n;
             dirty = true;
         }

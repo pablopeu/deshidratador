@@ -11,6 +11,26 @@ enum class SensorRestartResult
     Reset
 };
 
+template <typename Reserve, typename Save>
+SensorRestartResult restartStoppedCycle(Oven& oven, uint32_t now, bool hardwareOK,
+                                       Reserve reserve, Save save)
+{
+    if (!active(oven.stoppedPhase))
+        return SensorRestartResult::NoSuspendedCycle;
+    if (!oven.stoppedCycleReady(now))
+        return SensorRestartResult::SensorNotReady;
+    if (!hardwareOK || !reserve())
+        return SensorRestartResult::Interlocked;
+    if (!oven.resumeStoppedCycle(now))
+        return SensorRestartResult::SensorNotReady;
+    if (!save())
+    {
+        oven.fail(Phase::StorageFault, now);
+        return SensorRestartResult::StorageFailed;
+    }
+    return SensorRestartResult::Started;
+}
+
 // Solo control lo ejecuta. Mantener la reserva OTA hasta terminar o conciliar el rechazo.
 // El callback guarda la fase y el contador retomados antes de habilitar el GPIO.
 template <typename Reserve, typename Save>

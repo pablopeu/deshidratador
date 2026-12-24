@@ -30,7 +30,8 @@ enum class Action : uint8_t
     StartAutotune,  // Solo local; value contiene objetivo 30..75 C.
     SaveControl,    // Solo local; value contiene ControlMode.
     CancelAutotune,  // Solo local; remoto usa /detener ya autorizado.
-    ResetDisplay   // Recuperacion del LCD desde el chat autorizado.
+    ResetDisplay,  // Recuperacion del LCD desde el chat autorizado.
+    ResumeStopped  // Retomar un ciclo guardado por PARAR.
 };
 
 // Lista positiva: ninguna accion local nueva puede entrar desde Telegram por omision.
@@ -41,7 +42,7 @@ inline bool remoteActionAllowed(Action a)
            a == Action::SaveSlot || a == Action::DeleteSlot || a == Action::SaveProgram ||
            a == Action::DeleteProgram || a == Action::RenameProgram || a == Action::SelectProgram ||
            a == Action::SelectManual || a == Action::RestartSensorCycle ||
-           a == Action::ResetSensorFault || a == Action::ResetDisplay;
+           a == Action::ResetSensorFault || a == Action::ResetDisplay || a == Action::ResumeStopped;
 }
 
 struct LocalCommand
@@ -154,6 +155,7 @@ struct Snapshot
     float tuneRise = 0;
     SensorRomState sensorRom = SensorRomState::Missing;
     SensorReport sensorReport{};
+    bool stoppedCycle = false;
 };
 // Respuesta de la tarea de control al bot, con estado actualizado.
 struct Reply

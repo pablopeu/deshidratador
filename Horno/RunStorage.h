@@ -6,6 +6,7 @@
 constexpr char RUN_KEY[] = "run-v2";
 // El nombre de clave se conserva: versiones viejas deben bloquear, no leer un registro historico.
 constexpr uint32_t RUN_FORMAT = 3;
+constexpr uint32_t RUN_STOPPED_FORMAT = 4;
 constexpr unsigned RUN_BYTES = (3 + 7 + 9 + PROGRAM_STEPS * 3 + 1) * 4;
 static_assert(RUN_BYTES <= 512, "Presupuesto de ejecucion");
 struct RunRecord
@@ -13,6 +14,7 @@ struct RunRecord
     Record cycle{};
     ProgramRun program;
     uint32_t suspendedPhase = 0;
+    uint32_t stoppedPhase = 0;
 };
 
 inline bool validRunRecord(const RunRecord& r)
@@ -21,6 +23,15 @@ inline bool validRunRecord(const RunRecord& r)
         (r.suspendedPhase && r.cycle.phase != (uint32_t)Phase::SensorFault) ||
         (r.suspendedPhase == (uint32_t)Phase::Preheat && r.cycle.elapsedMs != 0))
         return false;
+    if (r.stoppedPhase)
+    {
+        const Phase phase = (Phase)r.cycle.phase;
+        if (r.suspendedPhase || r.stoppedPhase > 2 ||
+            (phase != Phase::Idle && phase != Phase::SensorFault) ||
+            (r.stoppedPhase == (uint32_t)Phase::Preheat && r.cycle.elapsedMs != 0) ||
+            r.cycle.elapsedMs >= r.cycle.hours * 3600000u)
+            return false;
+    }
     if (r.program.combined())
     {
         const auto& step = r.program.steps[r.program.index];
@@ -43,14 +54,15 @@ inline void encodeRun(const RunRecord& r, uint8_t (&bytes)[RUN_BYTES])
 {
     unsigned o = 0;
     binaryPut(bytes, o, 0x48525502u);
-    binaryPut(bytes, o, RUN_FORMAT);
+    binaryPut(bytes, o, r.stoppedPhase ? RUN_STOPPED_FORMAT : RUN_FORMAT);
     binaryPut(bytes, o, RUN_BYTES);
     for (auto value : {r.cycle.magic, r.cycle.temp, r.cycle.hours, r.cycle.phase, r.cycle.elapsedMs,
                        r.cycle.rtcStamp, r.cycle.hash})
         binaryPut(bytes, o, value);
     const auto& p = r.program;
     for (auto value : {(uint32_t)(p.selected + 1), p.count, p.index, p.revision, p.serial,
-                       p.manualTemp, p.manualHours, p.wait, r.suspendedPhase})
+                       p.manualTemp, p.manualHours, p.wait,
+                       r.stoppedPhase ? r.stoppedPhase : r.suspendedPhase})
         binaryPut(bytes, o, value);
     for (const auto& step : p.steps)
         for (auto value : {step.slot, step.temp, step.hours})
@@ -64,7 +76,8 @@ inline bool decodeRun(const uint8_t (&bytes)[RUN_BYTES], RunRecord& r)
     if (binaryGet(bytes, o) != 0x48525502u)
         return false;
     const auto format = binaryGet(bytes, o);
-    if ((format != 2 && format != RUN_FORMAT) || binaryGet(bytes, o) != RUN_BYTES)
+    if ((format != 2 && format != RUN_FORMAT && format != RUN_STOPPED_FORMAT) ||
+        binaryGet(bytes, o) != RUN_BYTES)
         return false;
     r.cycle.magic = binaryGet(bytes, o);
     r.cycle.temp = binaryGet(bytes, o);
@@ -84,8 +97,10 @@ inline bool decodeRun(const uint8_t (&bytes)[RUN_BYTES], RunRecord& r)
     r.program.manualTemp = binaryGet(bytes, o);
     r.program.manualHours = binaryGet(bytes, o);
     r.program.wait = binaryGet(bytes, o);
-    r.suspendedPhase = binaryGet(bytes, o);
-    if (format == 2 && r.suspendedPhase != 0)
+    const uint32_t previous = binaryGet(bytes, o);
+    r.suspendedPhase = format == RUN_STOPPED_FORMAT ? 0 : previous;
+    r.stoppedPhase = format == RUN_STOPPED_FORMAT ? previous : 0;
+    if ((format == 2 && previous != 0) || (format == RUN_STOPPED_FORMAT && previous == 0))
         return false;
     for (auto& step : r.program.steps)
     {
@@ -139,13 +154,15 @@ bool loadRun(Storage& storage, RunRecord& r, CycleLoad& legacy)
 
 inline RunRecord runRecord(const Oven& oven, uint32_t stamp)
 {
-    return {oven.record(stamp), oven.program, (uint32_t)oven.suspendedPhase};
+    return {oven.record(stamp), oven.program, (uint32_t)oven.suspendedPhase,
+            (uint32_t)oven.stoppedPhase};
 }
 inline void restoreRun(Oven& oven, const RunRecord& r, uint32_t now)
 {
     oven.restore(r.cycle, now);
     oven.program = r.program;
     oven.suspendedPhase = (Phase)r.suspendedPhase;
+    oven.stoppedPhase = (Phase)r.stoppedPhase;
     if (oven.sensorObserving())
         oven.cycleFaults.addSensor(SensorIssue::Unknown);
 }

@@ -119,8 +119,8 @@ Sin ciclo suspendido, monitorea, notifica recuperacion una vez y espera RESET.
 /reset_sensor reconoce SOLO SensorFault recuperado estable y deja Idle sin iniciar,
 como RESET local. Descarta fase suspendida, conserva contador hasta un nuevo
 /iniciar explicito. Sin origen no adivinar: reset_sensor y luego iniciar permiten
-ciclo nuevo remoto. PARAR cancela tambien ciclo suspendido/observacion sin reconocer
-la falla. No valida revision al reanudar la copia congelada; nuevo inicio si.
+ciclo nuevo remoto. PARAR cancela tambien la recuperacion automatica. Conserva el avance como
+parada voluntaria; /resumir requiere recuperacion estable si persiste SensorFault. No valida revision al reanudar la copia congelada; nuevo inicio si.
 Reanudaciones automatica/remota y RESET remoto comprueban NVS/watchdog y reserva OTA;
 guardan/releen el resultado antes de permitir GPIO. Las fallas de sobretemperatura,
 memoria y sistema no se reconocen remotamente. NVS/watchdog fallidos mantienen OFF.
@@ -165,7 +165,10 @@ Cada paso espera su objetivo: subiendo >= objetivo, bajando <= objetivo con
 SSR OFF y ventilador ON. Luego cuenta sin pausas
 por oscilaciones termicas. Avance sin Idle/Done intermedios ni soltar OtaGate;
 apagar y guardar nuevo indice/ajustes/contador juntos antes de permitir ON.
-PARAR cancela todo; nuevo INICIO vuelve al primer paso. Ultimo paso -> Done.
+PARAR guarda fase, tiempo y paso como parada voluntaria. /resumir retoma la
+misma ejecucion congelada y verifica seguridad, OTA y NVS antes de permitir calor.
+Nuevo INICIO vuelve al primer paso. Cambiar ajustes manuales o seleccion invalida
+la parada guardada. Ultimo paso -> Done.
 Manual conserva ajustes y edicion en marcha; en combinado /temp y /time se
 rechazan. Volver a manual solo inactivo, desde PRG o Biblioteca > Programas. Totales uint64_t,
 contador de paso uint32_t; Fin global solo en Running del ultimo paso con RTC.
@@ -174,6 +177,10 @@ contador de paso uint32_t; Fin global solo en Running del ultimo paso con RTC.
 
 Canonico `horno/run-v2`: blob little endian de 320 bytes, magic propio, FNV-1a,
 Record v1, ajustes manuales, seleccion/revision/identidad, pasos congelados e indice.
+Formato 4 desde 2.0.9 solo mientras hay parada voluntaria para /resumir, con la
+misma clave/magic/tamano y fase Preheat o Running guardada en Idle o SensorFault.
+No se reinicia sola. Firmware hasta 2.0.8 rechaza formato 4. Al resolver o
+descartar esa pausa se vuelve al formato 3.
 Desde 1.7.6, contenedor formato 3 (antes 2), misma clave/magic/tamano; palabra
 reservada guarda fase suspendida: 0 ninguna, 1 Preheat, 2 Running, solo con
 SensorFault. Record y enum intactos. Migrar formato 2 con escritura/relectura
@@ -249,7 +256,7 @@ Bot existente @deshidratabot: conservar HTTPS getUpdates con offset, diagnostico
 webhook/conflicto y AsyncTelegram2 para identificacion/envio confirmado. TLS con CA,
 nunca setInsecure(). Autorizar usuario y remitente del chat privado por ID int64_t;
 rechazar antiguedad >90 s y reloj invalido, UTC RTC/NTP. Mantener /start, /estado,
-/iniciar, /detener, /temp N, /time N y teclado Estado/Iniciar/Detener/Temp +/-1/Horas
+/iniciar, /detener, /resumir, /temp N, /time N y teclado Estado/Iniciar/Detener/Temp +/-1/Horas
 +/-1/Ayuda. Inicio remoto directo sujeto a protecciones. TelegramPrograms implementa asistentes
 y atajos para biblioteca/seleccion; borrador 5 min, revision validada en control.
 Guardar no inicia; durante un borrador Iniciar suelto no arranca, /iniciar explicito si. Responder exito/rechazo;
