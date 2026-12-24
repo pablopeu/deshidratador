@@ -1,4 +1,4 @@
-/* Mapa documental del firmware 2.0.6. No ejecuta ni simula el controlador. */
+/* Mapa documental del firmware 2.0.7. No ejecuta ni simula el controlador. */
 (() => {
     'use strict';
     const node = (id, col, row, title, type, body, facts = [], extra = {}) =>
@@ -101,7 +101,7 @@
             id:'configuracion',tab:'Configuración y LCD',title:'Ajustes que acompañan al ciclo',
             summary:'Los menús no reinician el contador. Volver o el timeout descartan borradores; el portal WiFi tiene su propio plazo.',
             nodes:[
-                node('cfg',1,0,'Principal → CFG','config','Opciones: Reloj RTC, WiFi, PID-Autotune y Tiempo a la izquierda; versión, Ayuda y Volver a la derecha en filas 2, 3 y 4. Se navega girando y pulsando el encoder.',['CFG y secundarias: 5 s. PID-Autotune y sus subpantallas: 15 s. El timeout descarta borradores y devuelve foco al botón de origen.','La edición manual de objetivo/duración está solo en principal; borrador de 30 s.'],{source:'Display.cpp · Config.h'}),
+                node('cfg',1,0,'Principal → CFG','config','Opciones: Reloj RTC, WiFi, PID-Autotune y Tiempo a la izquierda; versión, Ayuda y Volver a la derecha en filas 2, 3 y 4. Se navega girando y pulsando el encoder.',['CFG y secundarias: 5 s. PID-Autotune y sus subpantallas: 15 s. El timeout descarta borradores y devuelve foco al botón de origen.','La edición manual de objetivo/duración está solo en principal; borrador de 30 s.','El LCD solicita recuperación si falla una escritura I²C. Periódica: 90 s con resistencia activa, 5 min si está apagada.'],{source:'Display.cpp · Config.h'}),
                 node('clock',0,1,'Reloj RTC','config','Permite editar hora, minuto y fecha si existe el DS3231. Si no está, no ofrece edición.',['Presentación Buenos Aires UTC−3, formato H:MM de 24 h sin cero inicial.'],{source:'Display.cpp · RtcClock.h'}),
                 node('wifi',1,1,'WiFi','config','Muestra la IP LAN real conectado o SIN CONEXIÓN sin IP; solo muestra la IP del portal si el AP está activo.',['WiFi sigue activo en todas las fases, sin ahorro.','Un cambio de conectividad no modifica relé ni contador.'],{source:'OvenNetwork.cpp · Display.cpp'}),
                 node('time',2,1,'Tiempo','config','Elige la forma de presentar el mismo contador. No modifica Oven ni el tiempo acumulado.',[],{source:'TimeDisplay.h · Display.cpp'}),
@@ -347,7 +347,7 @@
         if(canTry){const link=document.createElement('a');link.className='detail-demo';
             link.href=reading?(document.body.dataset.reading||'lectura.html'):(document.body.dataset.simulator||'./');
             link.textContent=reading?'Probar la temperatura grande ↗':'Abrir el simulador LCD ↗';$('detail-links').append(link);}
-        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 2.0.6.`;
+        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 2.0.7.`;
         if(updateHash) history.replaceState(null,'',`#${current.id}/${n.id}`);
     }
     function applyZoom(value, reset = false) {
@@ -398,7 +398,7 @@
         const css=element('style');
         css.textContent=Array.from(document.styleSheets).flatMap(sheet=>Array.from(sheet.cssRules)).map(rule=>rule.cssText).join('\n');copy.insertBefore(css,copy.firstChild);
         const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml;charset=utf-8'})), link=document.createElement('a');
-        link.href=url;link.download=`horno-2.0.6-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        link.href=url;link.download=`horno-2.0.7-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     });
     let drag;
     viewport.addEventListener('pointerdown',event=>{
