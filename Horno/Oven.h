@@ -55,6 +55,12 @@ inline const char* phaseName(Phase p)
     }
 }
 
+// Episodios del ciclo en RAM, también tras una reanudación por sensor.
+struct CycleFaults
+{
+    uint32_t sensor = 0, overheat = 0, storage = 0, system = 0;
+};
+
 // Formato binario NVS v1. Conservar orden, tamanos y magic al modificar el firmware.
 struct Record
 {
@@ -103,6 +109,7 @@ class Oven
     // de contactos.
     int temp = cfg::DEFAULT_TEMP, hours = cfg::DEFAULT_HOURS;
     Phase phase = Phase::Idle;
+    CycleFaults cycleFaults;
     float actual = NAN;
     bool sensorOK = false, relay = false, demand = false, dirty = false;
     // relay conserva su nombre interno: ahora solicita solo la resistencia (SSR).
@@ -137,6 +144,7 @@ class Oven
     void restore(const Record& r, uint32_t now)
     {
         tune = Autotune{};
+        cycleFaults = {};
         output(false, now);
         program = ProgramRun{};
         program.manualTemp = r.temp;
@@ -189,6 +197,17 @@ class Oven
             ventilation.cancel();
         if (phase != p)
         {
+            if (active(phase) || (phase == Phase::SensorFault && active(suspendedPhase)))
+            {
+                switch (p)
+                {
+                    case Phase::SensorFault: ++cycleFaults.sensor; break;
+                    case Phase::Overheat: ++cycleFaults.overheat; break;
+                    case Phase::StorageFault: ++cycleFaults.storage; break;
+                    case Phase::SystemFault: ++cycleFaults.system; break;
+                    default: break;
+                }
+            }
             phase = p;
             dirty = true;
         }
@@ -392,6 +411,7 @@ class Oven
         if (active(phase) || fault(phase) || tune.running() || !fresh(now) || actual >= cfg::HIGH_LIMIT)
             return false;
         ventilation.cancel();
+        cycleFaults = {};
         regulator.reset(now);
         elapsedMs = 0;
         if (program.combined())

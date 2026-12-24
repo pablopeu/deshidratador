@@ -31,13 +31,14 @@ QueueHandle_t commands = nullptr, replies = nullptr, notices = nullptr, portalRe
 std::atomic<bool> connected{false}, ap{false}, botReady{false}, otaUpdating{false};
 std::atomic<unsigned> otaProgress{0};
 std::atomic<uint32_t> stationIP{0};
-std::atomic<uint32_t> cycleTransitions{0};
+std::atomic<uint32_t> cycleStatus{0};
 std::atomic<int> disconnectReason{-1};
 OtaGate otaGate;
 // Buffers propios de red: evitar sumar varios KB al stack mientras TLS esta activo.
 Reply controlReply;
 RecipeOutput recipeOutput;
-static_assert(sizeof(Command) <= 192 && sizeof(Reply) <= 1600, "Presupuesto de colas");
+// Cada respuesta incluye cuatro contadores de fallas de 32 bits.
+static_assert(sizeof(Command) <= 192 && sizeof(Reply) <= 1616, "Presupuesto de colas");
 
 // Teclado de respuesta de Telegram, no botones inline.
 constexpr char keyboard[] =
@@ -47,7 +48,7 @@ constexpr char keyboard[] =
 constexpr char telegramHelp[] =
     "Ayuda del horno\n\n"
     "/start: estado y teclado; no inicia.\n"
-    "/estado: temperatura, fase, contador y paso.\n"
+    "/estado: temperatura, fase, contador, paso y fallas del ciclo.\n"
     "/b1, /b2, /b3: estado cada 1, 2 o 3 h durante un ciclo. /b1 a /b99; /b0 apaga.\n"
     "/iniciar: ciclo NUEVO desde cero y primer paso; requiere estar sin falla.\n"
     "/detener: cancela todo, tambien una reanudacion pendiente por sensor.\n\n"
@@ -87,7 +88,7 @@ constexpr char telegramHelp[] =
     "Ayuda, /ayuda o /help: muestra este texto sin cerrar el borrador.";
 static_assert(sizeof(telegramHelp) < 4096, "Ayuda dentro del limite de Telegram");
 // Construir texto de estado a partir de una copia recibida de control.
-String report(const Snapshot& s)
+String report(const Snapshot& s, bool includeCycleFaults = false)
 {
     char b[300], t[20];
     if (s.sensorOK)
@@ -177,6 +178,21 @@ String report(const Snapshot& s)
     }
     else if (s.phase == Phase::Overheat)
         result += "\nSobretemperatura enclavada: RESET exclusivamente local.";
+    if (includeCycleFaults)
+    {
+        const auto& counts = s.cycleFaults;
+        const unsigned long total = (unsigned long)counts.sensor + counts.overheat +
+                                    counts.storage + counts.system;
+        if (total)
+            snprintf(b, sizeof(b),
+                     "\nFallas del ciclo desde el arranque: %lu\n"
+                     "Sensor: %lu | Sobretemperatura: %lu | Memoria: %lu | Sistema: %lu",
+                     total, (unsigned long)counts.sensor, (unsigned long)counts.overheat,
+                     (unsigned long)counts.storage, (unsigned long)counts.system);
+        else
+            snprintf(b, sizeof(b), "\nFallas del ciclo desde el arranque: 0");
+        result += b;
+    }
     return result;
 }
 
@@ -893,7 +909,7 @@ void task(void*)
                                     if (c.action == Action::ResetDisplay && r.ok)
                                         out = "Recuperacion del LCD solicitada.";
                                     else
-                                        out += report(r.state);
+                                        out += report(r.state, c.action == Action::Status);
                                     if (c.action == Action::Status)
                                         out += String("\n") + beaconStatus();
                                     if (c.action == Action::RestartSensorCycle && r.ok)
@@ -964,7 +980,7 @@ void task(void*)
                 }
             }
         }
-        const uint32_t cycle = cycleTransitions.load();
+        const uint32_t cycle = cycleStatus.load();
         const uint32_t beaconNow = millis();
         beacon.observe(cycle, beaconNow);
         if (bot && online && !inAP && beacon.due(beaconNow) && time(nullptr) > 1700000000)
@@ -973,10 +989,10 @@ void task(void*)
             beacon.attempted(beaconNow);
             Command query{Action::Status, 0, ++seq, beaconNow};
             if (requestControl(query, controlReply) && controlReply.ok &&
-                active(controlReply.state.phase) && cycleTransitions.load() == cycle)
+                active(controlReply.state.phase) && cycleStatus.load() == cycle)
             {
-                const String message = String("Aviso periodico\n") + report(controlReply.state);
-                if (cycleTransitions.load() == cycle)
+                const String message = String("Aviso periodico\n") + report(controlReply.state, true);
+                if (cycleStatus.load() == cycle)
                     sendReply(message.c_str(), false);
             }
         }
@@ -1027,13 +1043,10 @@ void networkPortal(bool on)
         xQueueOverwrite(portalRequests, &on);
 }
 
-void networkCycleActive(bool active)
+void networkCycleStatus(uint32_t serial, bool active)
 {
-    // Solo el loop de control escribe. La red puede detectar un cambio de
-    // ciclo aunque no haya observado una parada breve entre dos iteraciones.
-    const uint32_t cycle = cycleTransitions.load();
-    if (active != bool(cycle & 1u))
-        cycleTransitions.store(cycle + 1);
+    // Publicar identidad y fase activa en una sola operación entre núcleos.
+    cycleStatus.store((serial << 1) | (active ? 1u : 0u));
 }
 
 bool networkConnected()

@@ -302,4 +302,35 @@ int main()
         assert(o.acknowledge(4000) && o.phase == Phase::Idle && !o.relay);
         puts("PASS thermal reset requires fresh sensor below 83 C and never starts heat");
     }
+    // Registrar episodios, no muestras; reanudar conserva el resumen del ciclo.
+    {
+        Oven o;
+        at(o, 0, 60);
+        assert(o.start(0));
+        at(o, 1000, -127);
+        at(o, 2000, -127);
+        assert(o.cycleFaults.sensor == 1);
+        at(o, 3000, 60);
+        at(o, 4000, 60);
+        at(o, 5000, 60);
+        assert(o.resumeSensorCycle(5000) && o.cycleFaults.sensor == 1);
+        at(o, 6000, -127);
+        assert(o.cycleFaults.sensor == 2);
+        at(o, 7000, 85);
+        assert(o.cycleFaults.overheat == 1);
+        at(o, 8000, 60);
+        assert(o.acknowledge(8000) && o.cycleFaults.sensor == 2);
+        assert(o.start(8000) && o.cycleFaults.sensor == 0 && o.cycleFaults.overheat == 0);
+        o.fail(Phase::SystemFault, 9000);
+        o.fail(Phase::SystemFault, 9100);
+        assert(o.cycleFaults.system == 1 && o.cycleFaults.storage == 0);
+        o.restore(o.record(0), 0);
+        assert(o.phase == Phase::SystemFault && o.cycleFaults.system == 0);
+        Oven storage;
+        at(storage, 0, 60);
+        assert(storage.start(0));
+        storage.fail(Phase::StorageFault, 1000);
+        assert(storage.cycleFaults.storage == 1 && storage.cycleFaults.system == 0);
+        puts("PASS cycle fault counts track distinct incidents, resume, restart and fault types");
+    }
 }

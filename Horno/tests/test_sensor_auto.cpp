@@ -136,6 +136,7 @@ int main()
         bench.at(14000, 40);
         assert(bench.result == SensorRestartResult::Started && bench.autoResumes == 1);
         assert(bench.oven.phase == Phase::Running && !bench.oven.sensorAutoPending);
+        assert(bench.oven.cycleFaults.sensor == 1);
         assert(bench.oven.elapsedMs == 7u * 3600000u && bench.memory.writes == 2);
         assert(bench.oven.program.index == original.index && bench.oven.program.serial == original.serial);
         assert(!memcmp(bench.oven.program.steps, original.steps, sizeof(original.steps)));

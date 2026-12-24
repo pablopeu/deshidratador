@@ -1,5 +1,5 @@
 #pragma once
 namespace cfg
 {
-constexpr char VERSION[] = "2.0.1";
+constexpr char VERSION[] = "2.0.2";
 }

@@ -1518,3 +1518,14 @@ normales del SSR quedan fuera del disparo.
 - Build ESP32 aprobado. Aplicación 1.323.504 / 1.966.080 bytes y RAM global de
   61.384 bytes. Dos slots OTA verificados.
 - Pendiente confirmar la entrega programada en el bot y ESP32 reales.
+
+## 2026-12-23 — 2.0.2: fallas del ciclo en el estado por Telegram
+
+- Pasaron 154 bloques C++ y 39 pruebas JavaScript. Se verificaron episodios de
+  sensor, sobretemperatura, memoria y sistema, deduplicación, conservación al
+  reanudar, reinicio del recuento al empezar otro ciclo y conservación del plazo
+  del aviso tras una pausa del mismo ciclo.
+- Chromium verificó el sitio exportado. Build ESP32 aprobado. Aplicación de
+  1.323.888 / 1.966.080 bytes (67,34 %) y RAM global de 61.416 bytes. Dos slots OTA
+  verificados.
+- Pendiente confirmar el resumen en el bot y ESP32 reales.

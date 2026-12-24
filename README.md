@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión 2.0.1](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.1).
+Esta guía corresponde a la [versión 2.0.2](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.2).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -712,7 +712,7 @@ privado autorizado en la configuración.
 | Mensaje o botón | Qué hace |
 | --- | --- |
 | `/start` | Muestra el estado y el teclado. No inicia el ciclo. |
-| `/estado` o **Estado** | Consulta temperatura, fase, tiempo, intervalo de avisos y, si corresponde, programa y paso. |
+| `/estado` o **Estado** | Consulta temperatura, fase, tiempo, fallas del ciclo, intervalo de avisos y, si corresponde, programa y paso. |
 | `/b1`, `/b2`, `/b3` | Envía el estado cada 1, 2 o 3 horas durante un ciclo. Admite de `/b1` a `/b99`. |
 | `/b0` | Desactiva el estado periódico. |
 | `/pantalla` | Resincroniza el LCD y redibuja la vista. La respuesta confirma la solicitud y un aviso informa el resultado de la comunicación I²C. |
@@ -739,6 +739,12 @@ envían en precalentamiento y durante el ciclo, y cesan al parar, finalizar o
 entrar en falla. El enfriamiento conserva sus propios avisos de inicio y fin.
 Si no hay conexión, el bot puede enviar un estado actual al volver la red,
 si el ciclo sigue activo.
+
+El aviso periódico y `/estado` muestran el total de fallas del ciclo y la
+cantidad por tipo: sensor, sobretemperatura, memoria y sistema. Una falla
+enclavada cuenta una vez. Si el ciclo se reanuda tras una falla de sensor,
+conserva el recuento y el plazo del aviso. El recuento empieza de cero en
+un ciclo nuevo o al reiniciar el ESP32.
 
 ### Crear letras desde Telegram
 

@@ -48,14 +48,13 @@ public:
         return hours;
     }
 
-    // El contador impar identifica un período activo entre dos transiciones.
+    // El bit inferior indica marcha; los restantes identifican el ciclo.
+    // Una pausa por sensor conserva el plazo del mismo ciclo.
     void observe(uint32_t state, uint32_t now)
     {
-        if (state != cycle)
-        {
-            cycle = state;
+        if ((state >> 1) != (cycle >> 1))
             since = now;
-        }
+        cycle = state;
     }
 
     bool due(uint32_t now) const

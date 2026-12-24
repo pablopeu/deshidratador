@@ -148,6 +148,7 @@ struct Snapshot
     TuneStability tuneStability{};
     float power = 0;
     char diagnostic[120]{};
+    CycleFaults cycleFaults{};
 };
 // Respuesta de la tarea de control al bot, con estado actualizado.
 struct Reply
@@ -166,7 +167,7 @@ void networkBegin();
 bool networkRead(Command& c);
 void networkReply(const Reply& r);
 void networkNotice(const char* s);
-void networkCycleActive(bool active);
+void networkCycleStatus(uint32_t serial, bool active);
 void networkPortal(bool on);
 bool networkConnected();
 // IPv4 STA en orden de octetos a.b.c.d, o cero si no hay IP.

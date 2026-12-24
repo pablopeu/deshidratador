@@ -29,17 +29,17 @@ int main()
 
     constexpr uint32_t hour = 3600000;
     StatusBeacon beacon;
-    beacon.observe(1, 0);
+    beacon.observe(3, 0);
     assert(!beacon.due(hour));
     beacon.configure(2, 100);
-    beacon.observe(1, hour);
+    beacon.observe(3, hour);
     assert(!beacon.due(2 * hour + 99) && beacon.due(2 * hour + 100));
     beacon.attempted(2 * hour + 100);
     assert(!beacon.due(2 * hour + 101));
     beacon.observe(2, 3 * hour);
     assert(!beacon.due(8 * hour));
     beacon.observe(3, 8 * hour);
-    assert(!beacon.due(9 * hour) && beacon.due(10 * hour));
+    assert(beacon.due(8 * hour));  // El mismo ciclo estuvo suspendido.
     beacon.observe(5, 10 * hour);  // La red no llego a observar la parada intermedia.
     assert(!beacon.due(10 * hour) && beacon.due(12 * hour));
     beacon.configure(0, 12 * hour);

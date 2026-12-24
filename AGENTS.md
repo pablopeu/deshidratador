@@ -269,6 +269,10 @@ verificada en horno-net/beacon-hours, default OFF. El plazo se cuenta por ciclo
 activo en Preheat/Running y al cambiar el intervalo. Fuera de esas fases no
 envía estados periódicos. La tarea de red consulta un snapshot fresco por la
 cola de Estado y evita acumular avisos durante una desconexión.
+El resumen de ciclo informa episodios por tipo (sensor, sobretemperatura,
+memoria y sistema), una vez por entrada en falla. Los contadores son RAM
+y se reinician con INICIO nuevo o al arrancar el ESP32. Reanudar el ciclo
+tras una falla de sensor conserva esos contadores y el plazo del aviso.
 
 ArduinoOTA horno-esp32.local UDP 3232, solamente inactivo y AP cerrado. No detener
 un ciclo para actualizar. Excluir inicio mientras OTA y viceversa; progreso LCD y ambas salidas
