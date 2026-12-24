@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v2.0.7
+// Horno de deshidratacion ESP32 - v2.0.8
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -40,6 +40,8 @@ RejectReason commandReject = RejectReason::Unavailable;
 OneWire ow(cfg::ONE_WIRE);
 DallasTemperature ds(&ow);
 SensorReader sensorReader;
+SensorTelemetry sensorTelemetry;
+SensorRomState sensorRom = SensorRomState::Missing;
 // Indicadores de salud; distinguir RTC ausente, hora invalida, NVS y watchdog.
 bool rtcPresent = false, rtcOK = false, storageOK = false, watchdogOK = false, conversion = false;
 bool rtcManual = false, inputOK = false;
@@ -88,21 +90,36 @@ void debugReport(uint32_t now)
                   tuneName(oven.tune.state));
 }
 
+uint32_t clockStamp()
+{
+    if (rtcOK)
+        return lastStamp;
+    const time_t systemStamp = time(nullptr);
+    return systemStamp >= CLOCK_MIN_STAMP && systemStamp < CLOCK_MAX_STAMP
+               ? static_cast<uint32_t>(systemStamp) : 0;
+}
+
 // Unico punto de conmutacion durante el funcionamiento. La demanda logica no basta: NVS, watchdog
 // y sensor deben estar sanos.
 void applyOutputs()
 {
-    driveOutputs(requestedOutputs(oven, millis(), storageOK, watchdogOK, networkOTAUpdating()),
+    const uint32_t now = millis();
+    const bool paused = oven.sensorObserving();
+    sensorTelemetry.observePause(paused, now, paused && !sensorTelemetry.isPaused() ? clockStamp() : 0,
+                                 oven.sensorFaultIssue);
+    driveOutputs(requestedOutputs(oven, now, storageOK, watchdogOK, networkOTAUpdating()),
                  physical,
                  [](bool on)
                  {
                      digitalWrite(cfg::HEATER_SSR, on != cfg::HEATER_ACTIVE_LOW ? HIGH : LOW);
+                     sensorTelemetry.edge(on ? SensorEdge::HeaterOn : SensorEdge::HeaterOff, millis());
                      Serial.printf("[SSR] %s real=%.2f C objetivo=%d C\n", on ? "ON" : "OFF",
                                    oven.actual, oven.temp);
                  },
                  [](bool on)
                  {
                      digitalWrite(cfg::FAN_RELAY, on != cfg::FAN_ACTIVE_LOW ? HIGH : LOW);
+                     sensorTelemetry.edge(on ? SensorEdge::FanOn : SensorEdge::FanOff, millis());
                      Serial.printf("[VENTILADOR] %s\n", on ? "ON" : "OFF");
                  });
     lcdRecovery.observe(millis(), active(oven.phase) || oven.tune.running(),
@@ -112,13 +129,8 @@ void applyOutputs()
 // Copia del estado para LCD y cola de respuestas. No se comparte Oven entre nucleos.
 Snapshot snapshot()
 {
-    const time_t systemStamp = time(nullptr);
-    const uint32_t clockStamp = rtcOK ? lastStamp
-                                : systemStamp >= CLOCK_MIN_STAMP && systemStamp < CLOCK_MAX_STAMP
-                                    ? (uint32_t)systemStamp
-                                    : 0;
     Snapshot state{oven.temp,     oven.hours,    oven.actual, oven.elapsedMs, oven.phase,
-                   physical.heater, oven.sensorOK, rtcOK,     outageApprox,   clockStamp,
+                   physical.heater, oven.sensorOK, rtcOK,     outageApprox,   clockStamp(),
                    rtcPresent,    timeView,      oven.program};
     if (oven.program.combined())
         memcpy(state.programName, library.programs[oven.program.selected].name,
@@ -142,6 +154,8 @@ Snapshot snapshot()
     state.tuneTimeout = oven.tune.timeout;
     state.tuneRise = oven.tune.temperatureRise();
     state.cycleFaults = oven.cycleFaults;
+    state.sensorRom = sensorRom;
+    state.sensorReport = sensorTelemetry.snapshot();
     state.power = oven.control.enabled() && !oven.tune.running()
                       ? oven.regulator.percent() : physical.heater ? 100 : 0;
     return state;
@@ -347,8 +361,44 @@ void reconcile(uint32_t now)
     }
 }
 
-// Conversion DS18B20 no bloqueante. A 12 bits se esperan 800 ms antes de leer; el loop sigue
-// atendiendo el control.
+// Seleccionar la ROM con las salidas apagadas. Si no responde al arrancar,
+// la última ROM válida permite esperar a esa misma sonda sin redescubrirla.
+void configureSensor()
+{
+    constexpr char key[] = "sensor-rom";
+    DeviceAddress saved{}, found{}, verified{};
+    const bool haveSaved = storageOK && storage.isKey(key) &&
+                           storage.getBytes(key, saved, sizeof(saved)) == sizeof(saved) &&
+                           ds.validAddress(saved) && ds.validFamily(saved);
+    ds.begin();
+    if (!ds.getAddress(found, 0))
+    {
+        if (haveSaved)
+        {
+            sensorReader.bind(saved);
+            sensorRom = SensorRomState::Saved;
+        }
+        return;
+    }
+    sensorReader.bind(found);
+    ds.setResolution(found, 12);
+    if (haveSaved && !memcmp(saved, found, sizeof(found)))
+    {
+        sensorRom = SensorRomState::Same;
+        return;
+    }
+    sensorRom = haveSaved ? SensorRomState::Changed : SensorRomState::First;
+    if (!storageOK || storage.putBytes(key, found, sizeof(found)) != sizeof(found) ||
+        storage.getBytes(key, verified, sizeof(verified)) != sizeof(verified) ||
+        memcmp(found, verified, sizeof(found)))
+    {
+        Serial.println("[DS] No se pudo guardar y verificar la ROM para el próximo arranque.");
+        if (!haveSaved)
+            sensorRom = SensorRomState::Unverified;
+    }
+}
+
+// Una sola conversión por segundo. La relectura por CRC usa la misma conversión.
 SensorReading readTemperature(const uint8_t* address)
 {
     if (millis() - conversionStart > cfg::SENSOR_TIMEOUT_MS)
@@ -358,10 +408,24 @@ SensorReading readTemperature(const uint8_t* address)
         const float value = ds.getTempC(address);
         return {value, value == DEVICE_DISCONNECTED_C ? SensorIssue::Unknown : SensorIssue::None};
     }
-    uint8_t data[9];
-    if (!ds.readScratchPad(address, data))
-        return {NAN, SensorIssue::NoPresence};
-    return decodeDs18b20(data, ow.crc8(data, 8) == data[8]);
+    return readDs18b20(ow, address);
+}
+
+void recordSensorReading(SensorReading reading, uint32_t now)
+{
+    if (oven.sensorOK && !oven.fresh(now))
+        reading = {NAN, SensorIssue::Expired};
+    if (cfg::SERIAL_VERBOSE)
+        Serial.printf("[DS] t=%.2f C\n", reading.temperature);
+    if (active(oven.phase) || oven.sensorObserving())
+        sensorTelemetry.attempt(now, reading);
+    const Phase previous = oven.phase;
+    oven.sample(reading.temperature, now, reading.issue);
+    if (!oven.relay)
+        applyOutputs();
+    if (oven.phase != previous && fault(oven.phase))
+        Serial.printf("[FALLA NUEVA] %s, lectura=%.2f C\n", phaseName(oven.phase),
+                      reading.temperature);
 }
 
 void sensorService(uint32_t now)
@@ -369,38 +433,25 @@ void sensorService(uint32_t now)
     if (conversion && now - conversionStart >= cfg::SENSOR_CONVERSION_MS)
     {
         conversion = false;
-        auto reading = sensorReader.read(
-            [](uint8_t* address)
-            {
-                if (ds.getAddress(address, 0))
-                    return SensorIssue::None;
-                return ow.reset() ? SensorIssue::Address : SensorIssue::NoPresence;
-            }, readTemperature);
+        const auto reading = sensorReader.read(readTemperature);
         const uint32_t readAt = millis();
-        if (readAt - conversionStart > cfg::SENSOR_TIMEOUT_MS ||
-            (oven.sensorOK && !oven.fresh(readAt)))
-            reading = {NAN, SensorIssue::Expired};
-        if (cfg::SERIAL_VERBOSE)
-            Serial.printf("[DS] t=%.2f C espera=%lu ms\n", reading.temperature,
-                          (unsigned long)(now - conversionStart));
-        Phase previousPhase = oven.phase;
-        oven.sample(reading.temperature, readAt, reading.issue);
-        if (reading.crcRecovered && oven.sensorOK && (active(oven.phase) || oven.sensorObserving()))
-            ++oven.cycleFaults.crcRecovered;
-        if (oven.phase != previousPhase && fault(oven.phase))
-            Serial.printf("[FALLA NUEVA] %s, lectura=%.2f C\n", phaseName(oven.phase),
-                          reading.temperature);
-        if (!oven.relay)
-            applyOutputs();
+        recordSensorReading(readAt - conversionStart > cfg::SENSOR_TIMEOUT_MS
+                                ? SensorReading{NAN, SensorIssue::Expired} : reading, readAt);
     }
 
-    // Solicitar la proxima conversion solo cuando la anterior haya terminado.
     if (!conversion && now - lastRequest >= cfg::SENSOR_PERIOD_MS)
     {
-        ds.requestTemperatures();
-        conversion = true;
-        conversionStart = millis();
         lastRequest = now;
+        const uint8_t* address = sensorReader.rom();
+        if (!address)
+            recordSensorReading({NAN, SensorIssue::Address}, millis());
+        else if (!requestSensorConversion(ow, address, ds.isParasitePowerMode()))
+            recordSensorReading({NAN, SensorIssue::ConversionPresence}, millis());
+        else
+        {
+            conversionStart = millis();
+            conversion = true;
+        }
     }
 }
 
@@ -470,6 +521,8 @@ bool execute(Action a, int v, const LocalCommand* local = nullptr)
             // Durante cooldown Control conserva la reserva, sin liberarla ni competir con OTA.
             ok = storageOK && watchdogOK && !active(oven.phase) && !fault(oven.phase) &&
                  (oven.ventilation.cooling() || networkReserveStart()) && oven.start(now);
+            if (ok)
+                sensorTelemetry.startCycle();
             break;
         case Action::Stop:
             ok = oven.stop(now);
@@ -787,26 +840,8 @@ void setup()
         resumed = false;
     }
 
-    // Iniciar la primera conversion sin esperar bloqueando el loop.
-    ds.begin();
-    if (cfg::SERIAL_VERBOSE)
-    {
-        Serial.printf("[DS] Dispositivos: %u\n", (unsigned)ds.getDeviceCount());
-        DeviceAddress address;
-        if (ds.getAddress(address, 0))
-        {
-            Serial.print("[DS] ROM: ");
-            for (int i = 0; i < 8; ++i)
-                Serial.printf("%02X ", address[i]);
-            Serial.println();
-        }
-    }
-    ds.setResolution(12);
-    ds.setWaitForConversion(false);
-    ds.requestTemperatures();
-    conversion = true;
-    conversionStart = millis();
-    lastRequest = conversionStart;
+    configureSensor();
+    lastRequest = millis() - cfg::SENSOR_PERIOD_MS;
     // Configurar entradas de usuario. La pulsacion emite una accion, no toca el rele.
     display.begin();
     lcdRecovery.finished(millis());
@@ -823,6 +858,12 @@ void setup()
         }
     }
     networkBegin();
+    if (sensorRom == SensorRomState::Changed)
+    {
+        const char* notice = "Sensor: se detecto una sonda distinta al arrancar. ROM fijada para esta sesion.";
+        networkNotice(notice);
+        Serial.println(notice);
+    }
     announced = oven.phase;
     announcedStep = oven.program.index;
     announcedSerial = oven.program.serial;

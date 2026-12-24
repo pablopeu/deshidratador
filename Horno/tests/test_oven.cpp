@@ -357,26 +357,29 @@ int main()
     }
     {
         SensorReader reader;
-        unsigned searches = 0, reads = 0;
-        const auto find = [&searches](uint8_t* address)
+        unsigned reads = 0;
+        const auto read = [&reads](const uint8_t* address) -> SensorReading
         {
-            address[0] = static_cast<uint8_t>(++searches);
-            return SensorIssue::None;
-        };
-        const auto read = [&reads, &searches](const uint8_t* address) -> SensorReading
-        {
-            assert(address[0] == searches);
+            assert(address[0] == 0x28);
             if (++reads == 1 || reads == 4 || reads == 5)
                 return {NAN, SensorIssue::Crc};
+            if (reads == 6)
+                return {NAN, SensorIssue::BeforeReadPresence};
             return {55};
         };
-        auto reading = reader.read(find, read);
-        assert(reading.crcRecovered && reading.temperature == 55 && searches == 1 && reads == 2);
-        reading = reader.read(find, read);
-        assert(!reading.crcRecovered && searches == 1 && reads == 3);
-        reading = reader.read(find, read);
-        assert(reading.issue == SensorIssue::Crc && searches == 1 && reads == 5);
-        assert(reader.read(find, read).issue == SensorIssue::None && searches == 2 && reads == 6);
-        puts("PASS cached sensor address survives valid readings and a single CRC retry; repeated failure rediscovers");
+        assert(reader.read(read).issue == SensorIssue::Address && reads == 0);
+        const uint8_t rom[8] = {0x28};
+        reader.bind(rom);
+        auto reading = reader.read(read);
+        assert(reading.crcRecovered && reading.temperature == 55 && reads == 2);
+        reading = reader.read(read);
+        assert(!reading.crcRecovered && reads == 3);
+        reading = reader.read(read);
+        assert(reading.issue == SensorIssue::Crc && reads == 5);
+        assert(reader.read(read).issue == SensorIssue::BeforeReadPresence && reads == 6);
+        const uint8_t other[8] = {0x29};
+        reader.bind(other);
+        assert(reader.read(read).temperature == 55 && reads == 7);
+        puts("PASS one CRC retry and fixed sensor ROM survive sustained communication failures");
     }
 }

@@ -4,6 +4,7 @@
 #include "TelegramPolicy.h"
 #include "TelegramPrograms.h"
 #include "StationRetry.h"
+#include "RtcClock.h"
 #include <ArduinoOTA.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/ArduinoOTA
 #include <ESPmDNS.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/ESPmDNS
 #include <mdns.h>  // https://github.com/espressif/esp-protocols/tree/master/components/mdns
@@ -38,7 +39,7 @@ OtaGate otaGate;
 Reply controlReply;
 RecipeOutput recipeOutput;
 // La respuesta incluye el desglose de sensor y los datos del ensayo.
-static_assert(sizeof(Command) <= 192 && sizeof(Reply) <= 1668, "Presupuesto de colas");
+static_assert(sizeof(Command) <= 192 && sizeof(Reply) <= 1888, "Presupuesto de colas");
 
 // Teclado de respuesta de Telegram, no botones inline.
 constexpr char keyboard[] =
@@ -87,8 +88,97 @@ constexpr char telegramHelp[] =
     "Los avisos y /estado muestran el diagnostico de fallas. ERROR SISTEMA se reconoce en el LCD.\n\n"
     "Ayuda, /ayuda o /help: muestra este texto sin cerrar el borrador.";
 static_assert(sizeof(telegramHelp) < 4096, "Ayuda dentro del limite de Telegram");
+
+const char* sensorRomText(SensorRomState state)
+{
+    switch (state)
+    {
+        case SensorRomState::First: return "ROM registrada al arrancar";
+        case SensorRomState::Same: return "misma ROM que en el arranque anterior";
+        case SensorRomState::Changed: return "sonda distinta detectada al arrancar";
+        case SensorRomState::Saved: return "usando la ROM guardada; no respondio al arrancar";
+        case SensorRomState::Unverified: return "ROM identificada; guardado sin verificar";
+        default: return "sin ROM identificada al arrancar";
+    }
+}
+
+void sensorDuration(char* text, size_t size, uint64_t ms)
+{
+    const auto seconds = static_cast<unsigned long long>(ms / 1000u);
+    snprintf(text, size, "%llu:%02llu:%02llu", seconds / 3600, seconds / 60 % 60, seconds % 60);
+}
+
+void appendSensorCounts(String& result, const char* scope, const SensorCounters& stats)
+{
+    char b[300], duration[24];
+    sensorDuration(duration, sizeof(duration), stats.pauseMs);
+    snprintf(b, sizeof(b),
+             "\nSensor %s: %lu intentos, %lu fallidos, %lu CRC recuperados."
+             "\nPausas: %lu. Tiempo en pausa: %s h."
+             "\nSin presencia (conversion / antes de leer / despues de leer): %lu / %lu / %lu.",
+             scope, (unsigned long)(stats.total.valid + stats.total.failed),
+             (unsigned long)stats.total.failed, (unsigned long)stats.total.retried,
+             (unsigned long)stats.pauses, duration,
+             (unsigned long)stats.presence[0], (unsigned long)stats.presence[1],
+             (unsigned long)stats.presence[2]);
+    result += b;
+}
+
+void appendSensorReport(String& result, const Snapshot& s, const SensorCounters* base)
+{
+    constexpr const char* edgeNames[] = {"SSR ON", "SSR OFF", "Ventilador ON", "Ventilador OFF"};
+    const auto& stats = s.sensorReport;
+    result += "\nSonda: ";
+    result += sensorRomText(s.sensorRom);
+    result += '.';
+    appendSensorCounts(result, "en el ciclo", stats.counts);
+    const auto period = base ? stats.counts.since(*base) : stats.counts;
+    if (base)
+        appendSensorCounts(result, "desde el ultimo aviso", period);
+    result += base ? "\nConmutaciones desde el ultimo aviso (validos al primer intento / CRC recuperados / fallidos):"
+                   : "\nConmutaciones del ciclo (validos al primer intento / CRC recuperados / fallidos):";
+    char b[144];
+    for (unsigned i = 0; i <= SENSOR_EDGES; ++i)
+    {
+        const auto& attempts = i == SENSOR_EDGES ? period.quiet : period.near[i];
+        snprintf(b, sizeof(b), "\n- %s %s%lu ms: %lu / %lu / %lu",
+                 i == SENSOR_EDGES ? "Sin conmutacion en" : edgeNames[i],
+                 i == SENSOR_EDGES ? "" : "hasta ",
+                 (unsigned long)SENSOR_EDGE_WINDOW_MS,
+                 (unsigned long)(attempts.valid - attempts.retried),
+                 (unsigned long)attempts.retried, (unsigned long)attempts.failed);
+        result += b;
+    }
+    if (stats.counts.pauses)
+        result += "\nUltimas pausas (hora local y antiguedad de conmutaciones al fallar):";
+    for (unsigned i = 0; i < 2 && i < stats.counts.pauses; ++i)
+    {
+        const auto& episode = stats.recent[i];
+        char hour[24] = "sin hora", duration[24];
+        if (validClockStamp(episode.stamp))
+        {
+            const auto local = localClockFields(episode.stamp);
+            snprintf(hour, sizeof(hour), "%02d/%02d %02d:%02d:%02u", local.day, local.month,
+                     local.hour, local.minute, (unsigned)(episode.stamp % 60));
+        }
+        sensorDuration(duration, sizeof(duration), episode.durationMs);
+        snprintf(b, sizeof(b), "\n- %s | %s h%s | %s", hour, duration,
+                 i == 0 && s.sensorObserving ? " en curso" : "", sensorIssueText(episode.issue));
+        result += b;
+        for (unsigned edge = 0; edge < SENSOR_EDGES; ++edge)
+        {
+            if (episode.edgeAge[edge] == NO_EDGE_AGE)
+                snprintf(b, sizeof(b), "%s%s sin registro", edge ? "; " : "\n  ", edgeNames[edge]);
+            else
+                snprintf(b, sizeof(b), "%s%s hace %lu ms", edge ? "; " : "\n  ", edgeNames[edge],
+                         (unsigned long)episode.edgeAge[edge]);
+            result += b;
+        }
+    }
+}
+
 // Construir texto de estado a partir de una copia recibida de control.
-String report(const Snapshot& s, bool includeCycleFaults = false)
+String report(const Snapshot& s, bool includeCycleFaults = false, const SensorCounters* beaconBase = nullptr)
 {
     char b[300], t[20];
     if (s.sensorOK)
@@ -208,9 +298,7 @@ String report(const Snapshot& s, bool includeCycleFaults = false)
                 result += b;
             }
         }
-        snprintf(b, sizeof(b), "\nCRC recuperados por relectura: %lu",
-                 (unsigned long)counts.crcRecovered);
-        result += b;
+        appendSensorReport(result, s, beaconBase);
     }
     return result;
 }
@@ -381,6 +469,8 @@ void task(void*)
         Serial.println("[NET] ERROR: NVS de red no disponible");
     constexpr char beaconKey[] = "beacon-hours";
     StatusBeacon beacon;
+    SensorCounters lastBeacon{};
+    uint32_t lastBeaconSerial = 0;
     if (netStorageOK)
         beacon.configure(p.getUChar(beaconKey, 0), millis());
     auto beaconStatus = [&]()
@@ -1004,15 +1094,21 @@ void task(void*)
         beacon.observe(cycle, beaconNow);
         if (bot && online && !inAP && beacon.due(beaconNow) && time(nullptr) > 1700000000)
         {
-            // Consultar un estado nuevo. Un intento fallido no acumula avisos.
+            // Una falla de envio conserva el corte del ultimo aviso entregado.
             beacon.attempted(beaconNow);
             Command query{Action::Status, 0, ++seq, beaconNow};
             if (requestControl(query, controlReply) && controlReply.ok &&
                 active(controlReply.state.phase) && cycleStatus.load() == cycle)
             {
-                const String message = String("Aviso periodico\n") + report(controlReply.state, true);
-                if (cycleStatus.load() == cycle)
-                    sendReply(message.c_str(), false);
+                const Snapshot& state = controlReply.state;
+                if (lastBeaconSerial != state.program.serial)
+                {
+                    lastBeacon = {};
+                    lastBeaconSerial = state.program.serial;
+                }
+                const String message = String("Aviso periodico\n") + report(state, true, &lastBeacon);
+                if (cycleStatus.load() == cycle && sendReply(message.c_str(), false))
+                    lastBeacon = state.sensorReport.counts;
             }
         }
         vTaskDelay(pdMS_TO_TICKS(20));

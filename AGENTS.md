@@ -280,6 +280,16 @@ Los avisos de enfriamiento muestran motivo, duración y lectura fresca si existe
 Sobretemperatura separa lectura de disparo y actual. Autotune distingue plazo
 total, plazo de tramo y subida insuficiente sin cambiar los límites.
 
+La ROM 1-Wire se selecciona solo en setup, con las salidas OFF, y se verifica
+contra la última guardada en horno/sensor-rom. Con sonda ausente al arrancar
+se conserva la ROM guardada, si existe. Los intentos se clasifican por presencia
+al pedir conversión, antes y después de leer. Mantener cadencia de 1 Hz y
+relectura única por CRC. El beacon resta los contadores del último envío
+confirmado y muestra también el acumulado. Correlación por salida y sentido
+en 250 ms con denominadores; hora local, duración y edad de conmutación de
+las últimas dos pausas. El diagnóstico no altera permisos, registros de ciclo
+ni política de recuperación.
+
 ArduinoOTA horno-esp32.local UDP 3232, solamente inactivo y AP cerrado. No detener
 un ciclo para actualizar. Excluir inicio mientras OTA y viceversa; progreso LCD y ambas salidas
 OFF. No comenzar OTA durante cooldown. El nombre mDNS permanece;

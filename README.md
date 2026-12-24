@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión 2.0.7](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.7).
+Esta guía corresponde a la [versión 2.0.8](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.8).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -758,8 +758,22 @@ al cable o a su alimentación hace falta comprobar el montaje.
 
 Un CRC incorrecto admite una sola relectura de la misma conversión antes de
 considerarla inválida. El beacon y `/estado` muestran esos CRC recuperados en
-un contador aparte, sin contarlos como pausas del ciclo. El ESP32 recuerda la
-dirección de la sonda y la vuelve a buscar si pierde la comunicación.
+un contador aparte, sin contarlos como pausas del ciclo.
+
+El ESP32 busca la sonda al arrancar y conserva su ROM durante toda la sesión.
+Si detecta una sonda distinta, lo registra y avisa por Telegram. Si al arrancar
+la sonda no responde, usa la última ROM que pudo guardar. Si todavía no tiene
+una ROM guardada, hace falta reiniciar con la sonda conectada para identificarla.
+
+El beacon compara el acumulado del ciclo con el intervalo desde el último aviso
+entregado. Incluye intentos, fallos, CRC recuperados, cantidad de pausas y tiempo
+total en pausa. Separa las pérdidas de presencia al pedir conversión, antes de
+leer y después de leer. Para cada encendido y apagado del SSR y del ventilador,
+cuenta lecturas correctas al primer intento, CRC recuperados y fallos dentro
+de los **250 ms** siguientes. Una lectura puede coincidir con dos conmutaciones.
+También cuenta los intentos fuera de esas ventanas y muestra la hora local,
+duración y antigüedad de cada conmutación en los dos últimos episodios.
+Las estadísticas de diagnóstico se mantienen en RAM.
 
 Al terminar el enfriamiento, Telegram indica el motivo, cuánto duró y la
 temperatura final si tiene una lectura fresca. En sobretemperatura, el

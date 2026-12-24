@@ -1583,3 +1583,14 @@ normales del SSR quedan fuera del disparo.
   verificados.
 - Queda verificar en el horno el bus compartido LCD/RTC a 50 kHz y la frecuencia
   de caracteres mezclados con las cargas reales.
+
+## 2026-12-24 — 2.0.8: ROM fija y telemetría del DS18B20
+
+- 161 bloques nativos y 39 pruebas JavaScript aprobados. Se verificaron un
+  reintento de CRC, ROM fija tras errores, las tres etapas de presencia,
+  denominadores por conmutación, pausas y últimos episodios. Se comprobó el
+  formato del beacon con datos de ejemplo, incluidos los incrementos.
+- Compilación ESP32: 1.328.624 / 1.966.080 bytes (67,58 %) y RAM global de
+  61.872 bytes. Dos slots OTA verificados. Chromium comprobó el sitio exportado.
+- Pendiente verificar en el horno el reemplazo de sonda detectado en arranque
+  y las estadísticas reales por Telegram.

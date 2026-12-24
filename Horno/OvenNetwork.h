@@ -1,4 +1,5 @@
 #pragma once
+#include "SensorTelemetry.h"
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include "Oven.h"
 #include "TimeDisplay.h"
@@ -151,6 +152,8 @@ struct Snapshot
     CycleFaults cycleFaults{};
     TuneTimeout tuneTimeout = TuneTimeout::None;
     float tuneRise = 0;
+    SensorRomState sensorRom = SensorRomState::Missing;
+    SensorReport sensorReport{};
 };
 // Respuesta de la tarea de control al bot, con estado actualizado.
 struct Reply

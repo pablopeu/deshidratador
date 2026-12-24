@@ -60,7 +60,6 @@ inline const char* phaseName(Phase p)
 struct CycleFaults
 {
     uint32_t sensor = 0, overheat = 0, storage = 0, system = 0;
-    uint32_t crcRecovered = 0;
     uint32_t sensorByIssue[static_cast<unsigned>(SensorIssue::Count)]{};
 
     void addSensor(SensorIssue issue)
@@ -258,7 +257,7 @@ class Oven
         const bool continuous = sampled && fresh(now);
         lastSample = now;
         sampled = true;
-        sensorOK = isfinite(t) && t >= -30.0f && t <= 125.0f;
+        sensorOK = validSensorTemperature(t);
         actual = sensorOK ? t : NAN;
         if (!continuous || !sensorOK || t >= cfg::HIGH_LIMIT - 2)
             sensorStableReadings = 0;
