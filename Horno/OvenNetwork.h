@@ -25,7 +25,11 @@ enum class Action : uint8_t
     SelectManual,
     RenameProgram,
     RestartSensorCycle,
-    ResetSensorFault
+    ResetSensorFault,
+    StartAutotune,  // Solo local; value contiene objetivo 30..75 C.
+    SaveControl,    // Solo local; value contiene ControlMode.
+    CancelAutotune,  // Solo local; remoto usa /detener ya autorizado.
+    ResetDisplay   // Recuperacion del LCD desde el chat autorizado.
 };
 
 // Lista positiva: ninguna accion local nueva puede entrar desde Telegram por omision.
@@ -36,7 +40,7 @@ inline bool remoteActionAllowed(Action a)
            a == Action::SaveSlot || a == Action::DeleteSlot || a == Action::SaveProgram ||
            a == Action::DeleteProgram || a == Action::RenameProgram || a == Action::SelectProgram ||
            a == Action::SelectManual || a == Action::RestartSensorCycle ||
-           a == Action::ResetSensorFault;
+           a == Action::ResetSensorFault || a == Action::ResetDisplay;
 }
 
 struct LocalCommand
@@ -62,7 +66,11 @@ enum class RejectReason : uint8_t
     StepLimit,
     EmptyProgram,
     SensorNotReady,
-    NoSuspendedCycle
+    NoSuspendedCycle,
+    Tuning,
+    NoCalibration,
+    Watchdog,
+    Encoder
 };
 inline const char* rejectText(RejectReason reason)
 {
@@ -92,6 +100,14 @@ inline const char* rejectText(RejectReason reason)
             return "Sensor no recuperado";
         case RejectReason::NoSuspendedCycle:
             return "Sin ciclo a retomar";
+        case RejectReason::Tuning:
+            return "Sintonizando SSR";
+        case RejectReason::NoCalibration:
+            return "Falta calibracion";
+        case RejectReason::Watchdog:
+            return "Watchdog no listo";
+        case RejectReason::Encoder:
+            return "Encoder no listo";
         default:
             return "No disponible";
     }
@@ -122,6 +138,16 @@ struct Snapshot
     bool sensorRestartReady = false;
     bool sensorRecovered = false;
     bool sensorObserving = false;
+    bool fan = false;
+    bool cooling = false;
+    ControlSettings control{};
+    ControlSettings tuneResult{};
+    TuneState tune = TuneState::None;
+    uint32_t tuneTarget = 60, tuneElapsed = 0;
+    unsigned tuneCycles = 0;
+    TuneStability tuneStability{};
+    float power = 0;
+    char diagnostic[120]{};
 };
 // Respuesta de la tarea de control al bot, con estado actualizado.
 struct Reply
@@ -134,7 +160,7 @@ struct Reply
 };
 struct Notice
 {
-    char text[100];
+    char text[160];
 };
 void networkBegin();
 bool networkRead(Command& c);
@@ -147,7 +173,7 @@ uint32_t networkStationIP();
 bool networkAP();
 bool networkBotReady();
 
-// Control task: reserve BEFORE starting; release only after relay is physically OFF.
+// Reservar antes de iniciar; liberar tras ciclo/cooldown y ambas salidas OFF.
 bool networkReserveStart();
 void networkReleaseStart();
 // Network task owns all ArduinoOTA calls; LCD reads only these atomics.

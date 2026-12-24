@@ -921,3 +921,591 @@ como rama de publicacion activa del sitio, sin fusionar sus archivos generados.
 La limpieza exige que cada rama sea ancestro de main local y remoto; se usa borrado
 normal, sin force, manteniendo historia y tags. Las ayudas y la logica de firmware
 no cambian respecto a la release ya probada; las pruebas fisicas siguen pendientes.
+
+
+## 2026-12-04 — 1.8.0, rama feature/control-ssr: salidas y cooldown
+
+Alcance: implementación y simulación de PC, sin ESP32 conectado a este Debian.
+Por orden del usuario el relé existente queda en GPIO 23 para ventilador y el
+SSR Hirelay HSR-1DA4810 usa GPIO 4 para resistencia. Las pruebas térmicas reales
+se posponen hasta la integración prevista dentro de cuatro días; no bloquean
+las verificaciones de software.
+
+- [x] Antes de editar: suites C++ originales y 26 tests JavaScript originales
+  reproducidos sin fallas.
+- [x] `make test`: 17 ejecutables nativos, 128 grupos PASS. Incluye originales
+  de control, migraciones/prioridad/corrupción/interrupción/idempotencia, sensor,
+  programas, LCD, STA, autorización Telegram y OtaGate concurrente.
+- [x] Nuevas pruebas nativas: GPIO acordados; ventilador ON con resistencia OFF
+  durante lockout/histéresis/bajada y barrera de guardado de pasos; fan ON antes
+  de SSR ON y SSR OFF antes de fan OFF; NVS/watchdog/OTA inhiben salida.
+- [x] Fin manual y último paso combinado abren cooldown; contador y Done intactos;
+  ≤35 °C por 30 s continuos; excursión/invalidez/stale/hueco reinician estabilidad;
+  corte exacto a 20 min sin extender el plazo; tolerancia a rollover de millis.
+- [x] SensorFault durante cooldown no permite calor ni reanudación sin origen;
+  sensor válido recuperado puede completar estabilidad sin reconocer la falla.
+  PARAR y Overheat/StorageFault/SystemFault cancelan y apagan ambas salidas.
+- [x] Done restaurado abre cooldown acotado sin calor, conservando NVS y contador;
+  INICIO explícito sigue permitido y cancela cooldown. Reserva Control protegida
+  durante ventilación y nuevo ciclo; OTA solo después de ambas salidas OFF.
+- [x] LCD nativo: ENFRIANDO, PARAR confirmado, prioridad de RESET SENSOR/fallas y
+  regreso a FINALIZADO. WiFi CGRAM y temperatura grande conservados.
+- [x] `node --test tests/*.test.cjs`: 30/30. Cuatro pruebas nuevas de cooldown,
+  salidas independientes, persistencia del contador, sensor inválido, Stop,
+  memoria, sobretemperatura, inicio explícito y restauración de Done.
+- [x] Planta artificial C++ de enfriamiento: ambiente 25 °C → corte a 255 s y
+  33,45 °C por estabilidad; ambiente 40 °C → corte a 1200 s y 40,02 °C por límite.
+  Modelo exponencial con constante 180 s, no calibrado. Estos valores no son
+  mediciones ni predicciones del horno; prueban ambas condiciones de salida.
+- [x] `make build` con toolchain.lock intacto: sketch 1.306.595 bytes; aplicación
+  OTA 1.306.736 / 1.966.080 bytes (66,46 %); RAM global 60.944 / 327.680 bytes
+  (18 %). Dos slots OTA verificados. Advertencia LCD de arquitectura ya existente.
+- [x] Ayudas LCD/Telegram, README, AGENTS, plan, simulador y mapa revisados. El
+  mapa agrega cooldown sin un nuevo valor Phase. RunStorage/CycleStorage,
+  ProgramStorage, autorización, STA y transporte OTA revisados sin cambios de
+  formato/protocolo: la separación de salidas no los requiere.
+- [x] Exportación local `python3 scripts/export-pages.py`, sintaxis JS y
+  `git diff --check`. El sitio de la rama sirve solo HTML/CSS/JS públicos.
+- [x] Chromium sobre rutas exportadas bajo `/deshidratador/`: 80 celdas,
+  SSR y ventilador separados, cooldown y fin sin cambiar contador, escritorio
+  1440 px y móvil 390 px sin desborde de página, mapa de cooldown y galería;
+  sin errores JavaScript/HTTP. Capturas locales en build/qa, excluidas de Git.
+- [x] `make secrets`: archivos, índice, claves locales conocidas e historial
+  completo; gitleaks sin hallazgos. Repetir sobre el commit final antes del push.
+
+Publicación: esta etapa pertenece a una rama de desarrollo. `main`, su README y
+GitHub Pages se revisan sin cambios: siguen representando 1.7.8 hasta integrar
+explícitamente la rama. La exportación 1.8.0 se verifica localmente; no reemplaza
+la web estable. Una pre-release identifica las fuentes de desarrollo, sin marcarla
+como latest ni adjuntar binarios/ZIP. La ayuda instalada no cambia sin carga.
+
+Pendiente físico (ningún ítem se marca ejecutado por simulación):
+
+- [ ] Accionamiento eléctrico del SSR a 3,3 V, corriente de entrada y disipación.
+- [ ] Pin físico GPIO 4, polaridad y OFF en reset de ambas salidas.
+- [ ] Ventilación real, descensos de programa y respuesta de cooldown con carga.
+- [ ] Curvas térmicas reales para revisar 35 °C / 30 s / 20 min.
+- [x] Carga USB de 1.8.0 autorizada y ejecutada posteriormente; ver registro siguiente.
+- [ ] Pruebas reales de LCD/bot/OTA de 1.8.0, solo por orden explícita.
+
+PI/PID y autotune todavía no están implementados en 1.8.0. Su implementación,
+pruebas sintéticas y validación física posterior están en PLAN_CONTROL_SSR.md.
+Se conserva histéresis ±2 °C y bloqueo de resistencia de 10 s.
+
+
+## 2026-12-04 — carga USB real de 1.8.0 y comprobación serie
+
+El usuario conectó nuevamente el ESP32 a Debian y ordenó programarlo. El estado
+sin conexión de la etapa de simulación anterior corresponde a ese momento;
+esta carga posterior no incluye integración térmica del horno.
+
+- Puerto único CP2102 en `/dev/ttyUSB0`, con enlace estable por ID utilizado por
+  el script. Propietario root:dialout; pablo ya figura como miembro de dialout en
+  la configuración, pero el proceso del agente no tiene ese grupo suplementario.
+  Acceso verificado mediante `sg dialout`, igual que en las cargas anteriores.
+  No se ejecutaron chown/chmod/usermod ni se solicitó contraseña al usuario.
+- `sg dialout -c 'make usb PORT=/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0'`
+  terminó con código 0. Compilación de las mismas fuentes del tag v1.8.0:
+  aplicación OTA 1.306.736 bytes, RAM global 60.944 bytes, slots verificados.
+- Esptool identificó ESP32-D0WD-V3 revisión 3.1, cristal 40 MHz. Verificó el
+  bootloader y aplicación escritos, la tabla de particiones ya coincidente y
+  boot_app0. La receta USB no borró ni escribió la región NVS; sin erase-all.
+  Reinicio final por RTS como parte de la carga autorizada.
+- Comprobación serie posterior a 115200, sin solicitar un reset adicional:
+  EN MARCHA, objetivo 28 C, duración 10 h. Contador observado de 460591 a
+  470594 ms; continúa avanzando. Lecturas DS18B20 de 25,00–25,06 C;
+  sensorOK=1, RTC=1, NVS=1, WDT=1. No hubo captura previa del checkpoint en esta
+  carga: no se afirma igualdad al milisegundo ni tiempo perdido exacto.
+- Telemetría de resistencia ON y ventilador ON, cooldown=0. Es orden de salida,
+  no medición eléctrica ni verificación de movimiento/contactos. GPIO compilados:
+  relé existente de ventilador 23; SSR de resistencia 4.
+- WiFi=0 durante la ventana observada. No se cambian credenciales, no se abre AP
+  ni se envían órdenes al bot. Sin WiFi la regulación local y el contador siguen.
+- No se envió PARAR, INICIAR, cambios de objetivo/duración ni reconocimiento de
+  fallas. No se probó cooldown físico, potencia, corte eléctrico, LCD/encoder,
+  Telegram ni OTA. Permanecen pendientes la integración y validación térmicas.
+- Captura cruda guardada solo en .local/ con permisos privados y excluida de Git;
+  esta documentación conserva únicamente el resumen saneado.
+
+Fuentes del firmware idénticas al tag v1.8.0; la carga no requiere una versión
+nueva. Este registro documental se agrega a la rama de desarrollo. main,
+la release estable y GitHub Pages se revisan sin cambios en 1.7.8.
+
+
+## 2026-12-04 — comprobación de salidas informada por el usuario
+
+Tras cargar 1.8.0, el usuario confirma que el SSR se activa al iniciar y se apaga
+al parar; usa el relé incluido como testigo. También escucha al relé mecánico
+encenderse y apagarse. Se registra como comprobación funcional de ambas salidas
+informada por el usuario. No implica prueba térmica, medición de corriente,
+disipación, flujo de aire ni OFF durante reset. No se enviaron órdenes adicionales
+al equipo para obtener este informe.
+
+
+## 2026-12-04 — 1.9.0, PI/PID y autotune local: validación de PC
+
+Desarrollo autorizado tras confirmar el usuario las dos salidas de 1.8.0.
+El usuario aclara que no corresponde usar impeccable en este repositorio; no se
+rediseñan estilos. Durante esta fase de PC se conservó 1.8.0 instalado, sin órdenes
+al equipo/bot real. La carga USB posterior de 1.9.0 se registra abajo; la integración
+térmica sigue pendiente.
+
+- [x] Baseline antes de cambiar comportamiento: 17 ejecutables nativos / 128
+  grupos PASS y 30 pruebas JS de 1.8.0 reproducidos.
+- [x] `make test`: 18 ejecutables / 140 grupos PASS. Se conservan las suites de
+  control, bibliotecas/migraciones/corrupción/interrupción/idempotencia, sensor,
+  STA, Telegram, LCD y las 100000 carreras por hilo de OtaGate.
+- [x] PI/PID: ventana SSR de 2 s, 50 % con bordes exactos, inhibición inicial,
+  no cálculo repetido por la misma conversión, anti-windup, corte inmediato sobre
+  objetivo, rechazo de lectura vieja y rollover uint32 de millis.
+- [x] Contador al primer cruce, reanudación de sensor con 10 s de inhibición,
+  cambio de objetivo sin reiniciar horas y configuración inválida bloqueada.
+- [x] Autotune: inicio local explícito y sensor estable; no cambia fase/contador/
+  identidad de secado; cancelación y sensor/85 C/memoria/reboot siempre OFF;
+  todas las acciones nuevas rechazadas por la lista remota positiva.
+- [x] Acciones compartidas entre INO y pruebas: rechazo por salud/OTA, reserva
+  durante guardado, barrera de escritura/relectura del run inactivo antes de calor,
+  aplicación de parámetros en RAM solo tras commit verificado y Guardar sin iniciar.
+- [x] Banco NVS ausente y guardado, escrituras fallidas/parciales/falso éxito/corruptas,
+  corrupción de cada byte del marcador y banco activo, staging inicial interrumpido,
+  commit alternado y ausencia de fallback ante corrupción activa. Fallo de guardado
+  deja los parámetros RAM anteriores y StorageFault, sin calor.
+- [x] Límites de autotune: sensor inválido/hueco, objetivo+8 C/83 C, 3 min sin
+  respuesta, 15 min sin poder enfriar, rechazo de amplitud inestable y 45 min
+  totales con lecturas frescas. Timeout de falta de respuesta probado con rollover.
+- [x] LCD nativo: CFG con SSR/Ayuda/Volver, borrador PI sin escritura, objetivo
+  máximo 75 C, cursor numérico, No inicial, Sí explícito, SINTONIZANDO y PARAR.
+  Timeout de secundaria no inicia/cancela el ensayo. Pantallas anteriores conservadas.
+- [x] `node --test tests/*.test.cjs`: 36/36. Incluye casos de navegación de SSR,
+  resultado RAM/Guardar/reboot, rechazo sin calibración, control/timeout/cancelación,
+  error de configuración, algoritmo sintético y 80 celdas.
+- [x] Chromium sobre exportación bajo `/deshidratador/`: escritorio 1440 y móvil
+  390, sin desborde de página, sin errores JS/HTTP; confirmación/No, autotune con
+  planta artificial, resultado sin aplicar, Guardar PID sin iniciar, parámetros,
+  timeout, 11 diagramas y galería de 320 celdas. Capturas solo en build/qa.
+- [x] SVG de CFG/menú SSR/confirmación generados de filas de Display.cpp nativo;
+  son ejemplos, no fotos del equipo. Ayudas LCD/Telegram y valores del mockup,
+  README, mapa, plan y AGENTS sincronizados antes del tag.
+- [x] Build real con toolchain.lock sin cambios: sketch 1.315.115 bytes;
+  aplicación OTA 1.315.264 / 1.966.080 bytes (66,90 %); RAM global
+  61.152 / 327.680 bytes. Dos slots OTA verificados. Advertencia LCD heredada.
+- [x] `node --check` de los tres JS afectados, exportador y `git diff --check`.
+- [x] `make secrets`: archivos, índice, claves locales conocidas e historial
+  completo; gitleaks sin hallazgos antes de publicar.
+
+Comparación numérica obtenida de test_pid.cpp: plantas **artificiales no calibradas**,
+ambiente 25 C, ganancia térmica 80 C a potencia completa, constante 240 s, sensor
+cuantizado a 1/16 C, muestreo de 1 s y retardo indicado. Ensayo de mantenimiento
+60 C durante una hora. Pico es sobrepaso máximo sobre 60 C; MAE es error absoluto
+medio durante los últimos 1800 s. No son mediciones ni predicciones del horno.
+
+| Retardo | Histéresis: pico / MAE | PI: pico / MAE | PID: pico / MAE |
+| --- | --- | --- | --- |
+| 12 s | 4,41 / 2,04 C | 2,12 / 0,52 C | 1,61 / 0,43 C |
+| 25 s | 6,54 / 3,01 C | 2,44 / 1,12 C | 2,44 / 0,91 C |
+
+El autotune sintético obtuvo Ku/Pu 24,109/64 s y 13,835/112,5 s respectivamente.
+Se prueban en RAM del test; **no están en defaults ni se guardan en el ESP32**.
+Otra receta artificial 80→50→80 C, con ganancia 75, constante 320 s, cambio de
+ambiente 25→28 C y ruido ±0,125 C, completa los tres pasos con contador, copia
+congelada, ventilación en bajada, barrera de persistencia y cooldown final.
+
+RunStorage/Record/Phase, formatos y prioridad de migraciones, ProgramStorage,
+Input, STA y transporte/autorización Telegram/OTA se revisan sin cambios de
+layout/protocolo: sus pruebas originales siguen pasando. El controlador admite
+calor fuera del ciclo solo por el permiso auxiliar de autotune local protegido;
+ese permiso nunca se persiste ni se retoma por reboot.
+
+Por orden posterior del usuario se ejecuta el runbook para publicar también README
+y gh-pages: sitio 1.9.0 identificado como versión en desarrollo, desde el commit
+fuente de feature/control-ssr. main conserva firmware 1.7.8 y su README recibe una
+nota/enlace que distingue la guía estable del sitio de desarrollo. No se integra
+firmware. Primer despliegue verificado built en `4de9d2d`, con las tres rutas
+públicas HTTP 200 y hashes de mapa/UI/control iguales a la exportación.
+El cierre documental posterior vuelve a exportarse y verificarse con su commit fuente.
+La carga posterior de 1.9.0 también instala las ayudas compiladas; su navegación
+en LCD y bot real sigue sin comprobarse.
+
+Pendientes físicos: comprobar menús y pulsos PI/PID en banco con calibración válida,
+y medir respuesta/sintonizar el horno real cuando se integre.
+Ninguno de esos pendientes se marca ejecutado por simulación. No se requiere una
+prueba adicional del usuario para cerrar esta implementación de software.
+
+
+## 2026-12-04 — carga USB de 1.9.0 y arranque real en banco
+
+Continuación de la programación autorizada; el usuario confirma que el ESP32 sigue
+conectado a Debian. Banco sin horno ni carga térmica. No se enviaron PARAR, INICIO,
+órdenes de autotune ni cambios de ajustes para actualizar.
+
+- [x] Puerto inequívoco CP2102 por `/dev/serial/by-id/`, con acceso `sg dialout`,
+      sin cambiar permisos del dispositivo ni identidad/grupos globales.
+- [x] `make usb PORT=...` terminó con código 0. Aplicación de las fuentes de
+      v1.9.0: 1.315.264 bytes, dos slots de 1.966.080 bytes y RAM global 61.152.
+      esptool verificó hashes; bootloader y particiones coincidentes. No se borró
+      flash/NVS. Reinicio RTS propio de la carga autorizada.
+- [x] Antes: telemetría y checkpoint `CALENTANDO`, 28 C/10 h, contador 0 ms.
+      Después: misma fase, ajustes y contador observado; restante 36.000.000 ms.
+      No se afirma precisión temporal superior al checkpoint guardado.
+- [x] Serie pasiva a 115200: sensorOK=1, RTC=1, NVS=1, WDT=1; WiFi=0.
+      Resistencia ordenada ON, ventilador ordenado ON y cooldown=0.
+      Son órdenes GPIO observadas por telemetría, no medidas de contactos/corriente.
+- [x] Control `HISTERESIS potencia=100.0% tune=SIN SINTONIZAR`.
+      No se guardaron ganancias artificiales ni se inició un autotune real.
+- [x] Logs completos privados en `.local/`; firmware idéntico al tag v1.9.0.
+      Esta anotación documental no cambia versión, binario ni tag.
+
+Esto comprueba carga y arranque; las pruebas sintéticas de PI/PID no se convierten
+por ello en una validación térmica física. No se requiere otra prueba del usuario
+para cerrar el desarrollo de software. Quedan para la integración del horno la
+sintonía, respuesta térmica y validación del cooldown. LCD, bot y OTA reales no se
+probaron durante esta carga.
+
+
+## 2026-12-04 — 1.9.1: distribución de CFG
+
+Cambio pedido por el usuario: Reloj RTC, WiFi, Tiempo y SSR a la izquierda, sin
+corchetes; versión a la derecha en fila 2, Ayuda en fila 3 y Volver en fila 4.
+Se trasladan también sus focos del encoder. No cambia el control, NVS ni red.
+
+- [x] Baseline original reproducido: 18 ejecutables nativos / 140 grupos PASS,
+      36 pruebas JS antes de modificar.
+- [x] Misma suite completa aprobada después del cambio. Se adaptan las comprobaciones
+      existentes de distribución, navegación circular, acceso a ayuda y SSR,
+      retorno y timeout, sin agregar pruebas que dupliquen el renderizado.
+- [x] Compilación ESP32: sketch 1.315.119 bytes, aplicación 1.315.264 / 1.966.080
+      (66,90 %), RAM global 61.152 / 327.680. Dos slots OTA verificados.
+- [x] CFG SVG regenerado desde Display.cpp nativo. Simulador y documentación reflejan
+      las cuatro filas, versión 1.9.1 y focos antes del texto sin tapar letras.
+- [x] Chromium sobre exportación /deshidratador/: layout exacto, 80 celdas,
+      entrada SSR, borradores/confirmación/autotune sintético/Guardar sin iniciar,
+      timeout, escritorio/móvil sin desborde, once diagramas y galería 320 celdas;
+      sin errores JavaScript/HTTP. Sintaxis JS, exportador y diff --check aprobados.
+- [x] Ayuda LCD/Telegram y acciones revisadas, sin cambios: sus explicaciones y
+      permisos siguen vigentes. La ayuda contextual web de CFG sí describe el layout.
+
+Sin carga, reset ni órdenes al ESP32/bot real en esta entrega: el equipo conserva
+1.9.0 instalado y la distribución anterior. 1.9.1 requiere una nueva orden de carga.
+Se publica como pre-release en feature/control-ssr; main conserva firmware 1.7.8.
+README principal y Pages se actualizan según el runbook y se verifica el commit built.
+
+
+## 2026-12-04 — carga USB de 1.9.1 autorizada
+
+Por orden explícita «subila al esp32» se instala la corrección de CFG.
+
+- [x] Puerto CP2102 único por `/dev/serial/by-id/`, acceso `sg dialout`.
+      `make usb PORT=...` terminó con código 0, hashes verificados y reset RTS final.
+      Firmware idéntico al tag v1.9.1; aplicación 1.315.264 bytes, RAM 61.152.
+- [x] Sin PARAR, INICIO, autotune, cambios de ajustes ni borrado de NVS.
+      Lectura serie pasiva antes/después: CALENTANDO, 28 C/10 h, contador 0 ms,
+      restante 36.000.000 ms; sensorOK/RTC/NVS/WDT=1, WiFi=0.
+- [x] Control HISTERESIS, potencia ordenada 100 %, SIN SINTONIZAR; resistencia
+      y ventilador ordenados ON, cooldown=0. No se instalaron ganancias sintéticas.
+- [x] Se comprobó carga y arranque, no navegación física por CFG ni contactos.
+      Logs completos privados en `.local/`, sin secretos publicados.
+
+El párrafo anterior de 1.9.1 sin cargar describe la fase de PC, previa a esta orden.
+La ayuda compilada ya está instalada. Sigue pendiente la integración térmica real.
+README y registro actualizados; publicación documental según runbook, sin cambiar
+firmware, versión ni tag.
+
+
+## 2026-12-05 — 1.9.2: PID-Autotune, guía y pantallas actuales
+
+El usuario pide renombrar SSR y ordenar CFG como Reloj RTC, WiFi, PID-Autotune y
+Tiempo; conserva versión/Ayuda/Volver a la derecha. También pide regenerar todos
+los mockups del README, explicar elección y ajuste de histéresis/PI/PID y cargar
+el firmware al finalizar. El ESP32 sigue conectado a Debian, en banco sin horno.
+
+- [x] Pausa solicitada al llegar la cuota de cinco horas al 8 %, handoff guardado
+      y timer hasta el reinicio de ventana. Se retomó tras confirmar la cuota nueva.
+- [x] Baseline antes de modificar: 18 ejecutables nativos / 140 grupos PASS y
+      36 pruebas JavaScript. Mismas suites completas aprobadas después del cambio.
+- [x] Focos y retornos de PID-Autotune/Tiempo actualizados. Pulsar para salir de
+      Ayuda conserva su propio foco: la siguiente pulsación abre Ayuda otra vez,
+      sin entrar por error al regulador. Timeout/ciclo/persistencia no cambian.
+- [x] Nombre nuevo sincronizado en ayuda LCD, Telegram, avisos y /estado; no se
+      agregan comandos remotos de sintonía. Líneas LCD ASCII de hasta 20 columnas.
+- [x] 29 SVG regenerados desde Display.cpp con `scripts/render-readme.py` y su
+      harness nativo: todas las pantallas anteriores y ejemplos nuevos de modos,
+      PI*, ensayo en curso y resultado. Filas, caracteres CGRAM, foco y cursor se
+      leen del LCD virtual, sin reconstruir textos a mano. Editor de ayudas PNG
+      capturado de la interfaz HTML actual en Chromium, escritorio.
+- [x] Comprobadas las 27 imágenes referenciadas en README y los 29 SVG completos
+      del directorio; todos corresponden a 1.9.2. Revisión visual del conjunto.
+- [x] Guía de selección, histéresis fija, significado del asterisco, requisitos y
+      procedimiento de autotune, guardado, abortos/cooldown, comparación PI/PID,
+      parámetros y límites. Contrastada con código real y fuentes técnicas enlazadas.
+      Números de las ilustraciones marcados como ejemplo, nunca calibración real.
+- [x] Chromium sobre exportación /deshidratador/: orden/texto exactos de CFG,
+      retornos de Tiempo/PID-Autotune/Ayuda, 80 celdas, borrador/confirmación/No,
+      autotune sintético y Guardar sin iniciar; timeout, 1440/390 px sin desborde,
+      once diagramas y galería 320 celdas. Sin errores JavaScript/HTTP.
+- [x] `make build`: sketch 1.315.171 bytes; aplicación 1.315.312 / 1.966.080
+      (66,90 %), RAM global 61.152 / 327.680. Dos slots OTA verificados.
+- [x] Control térmico, SSR/fan GPIO, NVS y migraciones revisados sin cambios;
+      siguen pasando sus pruebas originales. No se inicia autotune sin horno.
+
+La carga USB y su resultado real se registran a continuación.
+Publicación pre-release en feature/control-ssr, sin integrar firmware en main;
+README principal y gh-pages se actualizan con el runbook y built exacto.
+
+
+### Carga USB real de 1.9.2, 2026-12-05
+
+- [x] Orden explícita del usuario al pedir estos cambios; equipo conectado a Debian.
+      Puerto CP2102 único por by-id y acceso `sg dialout`, sin cambiar permisos.
+- [x] `make usb PORT=...` terminó con código 0; aplicación 1.315.312 bytes,
+      hashes verificados, bootloader/particiones coincidentes, reset RTS propio
+      de la carga. No se borró flash ni región NVS.
+- [x] Serie pasiva a 115200 antes y después: CALENTANDO, 28 C/10 h, contador 0 ms
+      del checkpoint, restante 36.000.000 ms; sensorOK/RTC/NVS/WDT=1, WiFi=0.
+- [x] HISTERESIS, potencia ordenada 100 %, SIN SINTONIZAR; resistencia y ventilador
+      ordenados ON y cooldown=0. No son mediciones de contactos ni de corriente.
+- [x] Sin PARAR, INICIO, autotune ni cambios de ajustes para actualizar. Logs completos
+      privados en `.local/`. Se instala también la ayuda compilada actualizada.
+
+Arranque y carga comprobados; navegación física de CFG, Telegram y OTA no se
+probaron en esta carga. La integración térmica y sintonía del horno real siguen
+pendientes. No se requiere otra prueba del usuario para cerrar esta entrega.
+
+
+## 2026-12-05 — 1.9.3: estados explícitos del regulador y guía de uso
+
+El usuario pide retirar Modo: PI* y expresar la falta de calibración con palabras;
+también quitar la historia del firmware del README público.
+
+- [x] Baseline antes de modificar: 18 ejecutables / 140 grupos PASS y 36 pruebas JS.
+      Mismas suites completas aprobadas tras los cambios.
+- [x] Primera opción sin prefijo ni asterisco: PI/PID Sin Calibrar si no hay
+      parámetros disponibles; Sin Guardar para modo/resultado pendiente con
+      parámetros disponibles; Calibrado solo confirmado. Un ensayo nuevo exige
+      guardar aunque el modo coincida con el guardado. Histeresis pendiente se
+      abrevia HIST. Sin Guardar para entrar completa en 19 columnas.
+- [x] Selector Histeresis/PI/PID. Se prueban falta de calibración, cambio de modo
+      con calibración, guardado/restauración y resultado nuevo con el mismo modo.
+      Elegir sin guardar no escribe ni aplica; el rechazo sin calibración sigue vigente.
+- [x] Mockup sincronizado. Chromium sobre exportación /deshidratador/ comprueba
+      ambos estados Sin Calibrar/Sin Guardar, guardado sin iniciar, retornos y
+      timeout, escritorio/móvil sin desborde, once grafos y galería sin errores JS/HTTP.
+- [x] 30 SVG actuales desde Display.cpp, incluido ejemplo adicional de Sin Guardar;
+      captura HTML actual del editor. README explica estados actuales, sin narrar
+      entregas/cargas anteriores ni fases de desarrollo de funcionalidades.
+- [x] Notas de compilación, pinout y compatibilidad separadas en REFERENCIA_TECNICA;
+      se conservan límites de downgrade relevantes fuera de la guía de uso.
+      README principal recibe la misma limpieza manteniendo sus instrucciones
+      correspondientes al firmware de main; no se integra firmware nuevo.
+- [x] Build ESP32: sketch 1.315.271 bytes, aplicación 1.315.424 / 1.966.080
+      (66,91 %), RAM global 61.152 / 327.680. Dos slots OTA verificados.
+- [x] Control, autotune, persistencia y GPIO revisados sin cambios de comportamiento.
+      Se modifican presentación y documentación; ayudas/comandos revisados sin cambios.
+
+Durante la fase de PC no se cargó firmware ni se enviaron órdenes al equipo.
+La carga posterior de 1.9.3 se registra abajo. Publicación pre-release,
+README y Pages según runbook; no se marca ninguna prueba física por simulación.
+
+
+### Carga USB de 1.9.3, 2026-12-05
+
+Por orden explícita «subilo/release y al esp32», con la release ya publicada:
+
+- [x] `make usb PORT=...` por CP2102 único by-id y `sg dialout`, código 0.
+      Aplicación 1.315.424 bytes y RAM global 61.152. Hashes verificados,
+      bootloader/particiones coincidentes, reset RTS final. Sin erase-all ni NVS borrada.
+- [x] Captura serie pasiva antes/después: CALENTANDO, 28 C/10 h, contador 0 ms
+      guardado y restante 36.000.000 ms; sensorOK/RTC/NVS/WDT=1 y WiFi=1.
+- [x] HISTERESIS, potencia ordenada 100 %, SIN SINTONIZAR; ventilador ordenado ON,
+      cooldown=0. Son órdenes GPIO, no medidas de contactos/corriente.
+- [x] Sin PARAR, INICIO, autotune ni cambios de ajustes para actualizar. Logs privados
+      en `.local/`. Firmware idéntico al tag v1.9.3; este registro no cambia el binario.
+- [x] README de uso y README principal revisados sin cambios: ya describen las guías
+      actuales y no se añade una cronología de cargas a la documentación de usuario.
+      Notas de release actualizadas con el resultado y sitio reexportado desde este cierre.
+
+Arranque y carga reales comprobados; navegación física de LCD, bot y OTA no se
+probaron en esta carga. La validación térmica real sigue pendiente de integrar el
+horno. No se inicia autotune en el banco sin horno.
+
+
+## 2026-12-06 — 1.9.4: FIN grande al completar el ciclo
+
+Solicitud: FIN de la altura de los números grandes, centrado; el primer giro o
+pulsación lo cierra sin otra acción y no reaparece para ese ciclo.
+
+- [x] Baseline antes de modificar: 18 ejecutables / 140 grupos PASS y 36 pruebas JS.
+- [x] Final: 18 ejecutables / 145 grupos PASS y 39 pruebas JS. Cobertura de
+      primer giro/pulsación sin acciones, foco conservado, no repetición por tiempo,
+      segundo gesto normal, rearme con ciclo nuevo y último paso de programa.
+- [x] FIN ocupa filas 2/3, columnas 4..15, sin texto adicional ni cursor. Reutiliza
+      CGRAM 2–5 y agrega solo diagonal 7 al inicializar; WiFi 1 y segmentos 2–6 no
+      se redefinen durante el uso. Fuente nativa y mockup verificadas.
+- [x] Aviso solo por transición activa→Done observada. PARAR, pasos intermedios,
+      autotune y Done restaurado no generan un aviso nuevo. Ninguna marca de UI
+      se guarda en NVS. Cerrar FIN no cambia contador, fase ni cooldown.
+- [x] Menús/borradores no son tapados; interacción allí reconoce el aviso pendiente.
+      Fallas, sensor inválido y OTA tienen prioridad y no reactivan el cartel al salir.
+      Carrera fin/input antes del refresco consume exactamente un gesto.
+- [x] Build real: sketch 1.315.731 bytes; aplicación 1.315.872 / 1.966.080 (66,93 %),
+      RAM global 61.160 / 327.680. Dos slots OTA verificados. El primer proceso de
+      build devolvió SIGTERM tras emitir el resumen completo; repetición terminó
+      con código 0 y los mismos tamaños, sin modificar fuentes.
+- [x] Chromium exportado /deshidratador/: FIN real por finalización simulada,
+      primer gesto y no repetición, relé OFF/ventilador ON, CFG y control previos,
+      escritorio/móvil sin desborde, once grafos y galería 400 celdas con ejemplo FIN.
+      Sin errores JS/HTTP. Revisión visual del rótulo centrado y legible.
+- [x] README, mapa, simulador, galería e ilustraciones actuales: 32 SVG desde
+      Display.cpp, incluidos FIN y principal después de cerrarlo. Ayudas LCD/Telegram
+      revisadas sin cambios: el cartel no agrega órdenes ni acciones de control.
+- [x] Oven, migraciones, NVS, red, watchdog y GPIO revisados sin cambios. Sus pruebas
+      originales permanecen aprobadas. Solo cambian presentación y reconocimiento local.
+
+Durante la fase de PC no se cargó firmware ni se enviaron órdenes al equipo.
+La carga posterior de 1.9.4 se registra abajo. La prueba de FIN completo es simulada
+en PC, no en el horno real. Publicación pre-release, README y Pages según runbook.
+
+
+### Carga USB de 1.9.4, 2026-12-06
+
+Por orden explícita «cargalo en el esp32»:
+
+- [x] Puerto CP2102 único por by-id, acceso `sg dialout`; `make usb PORT=...`
+      terminó con código 0. Aplicación 1.315.872 bytes, RAM global 61.160.
+      Hashes verificados, bootloader/particiones coincidentes y reset RTS final.
+      Sin borrado de flash/NVS ni cambios de permisos del dispositivo.
+- [x] Serie pasiva antes/después: FINALIZADO, objetivo 23 C, 10 h, contador
+      36.000.000 ms y restante 0; sensorOK/RTC/NVS/WDT/WiFi=1.
+      Esos ajustes y el fin ya estaban presentes antes de la carga: no se cambiaron.
+- [x] Resistencia ordenada OFF y potencia 0 %, HISTERESIS, SIN SINTONIZAR.
+      Ventilador inicialmente OFF; al restaurar Done se abrió el cooldown previsto.
+      Captura posterior confirma ventilador ordenado OFF y cooldown=0 otra vez,
+      sin enviar PARAR ni otra orden de control. Son órdenes GPIO por telemetría,
+      no una medición de contactos, corriente o flujo.
+- [x] Sin INICIO, autotune, edición de ajustes ni manipulación de fase/contador.
+      Logs completos privados en `.local/`; fuentes Horno idénticas al tag v1.9.4.
+- [x] README de uso/principal y ayudas revisados sin cambios: no se añade una
+      cronología de cargas al README público. Registro y notas de release actualizados,
+      sitio reexportado desde el commit documental y build de Pages verificado.
+
+Carga y arranque reales comprobados; no se forzó una finalización ni se verificó
+FIN físicamente en esta carga. El ciclo restaurado ya estaba finalizado y no debe
+crear un aviso FIN nuevo. Quedan los ensayos térmicos para la integración del horno.
+
+
+## 2026-12-23 — 1.9.5: recuperación local y diagnóstico por Telegram
+
+- Pruebas nativas aprobadas con 147 bloques PASS. Se verifican confirmación y
+  rechazo visible, exclusión OTA, comprobaciones de salud, guardado antes de
+  liberar la fase y salidas OFF. Una escritura fallida deja ERROR MEMORIA.
+- Las 39 pruebas JavaScript y Chromium sobre la exportación pasaron.
+- Build ESP32 aprobado. Aplicación 1318288 de 1966080 bytes y RAM global 61328 bytes.
+- Telegram recibe los diagnósticos por la cola de avisos y los muestra en /estado.
+  Una falla restaurada sin diagnóstico previo indica que su causa no fue registrada.
+  No se cambia el formato de NVS. La autorización de comandos remotos sigue vigente.
+- Compilación y simulación en PC. El usuario hará la actualización OTA en el
+  horno integrado. Entrega real de Telegram y recuperación física pendientes.
+
+## 2026-12-23 — 1.9.6: recuperación del LCD tras la primera conmutación
+
+En el horno integrado el usuario observó caracteres aleatorios al iniciar.
+El control siguió funcionando y aceptó la parada por Telegram. El RTC siguió
+normal y reiniciar el equipo recuperó el LCD.
+
+La recuperación se programa 300 ms después del primer ON del ventilador o
+calefactor del ciclo o autotune. Se agrupan flancos cercanos. Se resincroniza
+el HD44780 por pasos, se repone CGRAM y se redibuja. Si una transacción I²C
+falla, se corta el intento. No se llama a la inicialización de la biblioteca
+en marcha. Temporización, salidas y persistencia siguen a cargo del control.
+
+- 149 bloques nativos y 39 pruebas JavaScript aprobados. Hay cobertura de
+  flancos cercanos y separados, pulsos posteriores, cancelación, rollover,
+  secuencia I²C, redibujado y fallo de comunicación.
+- Chromium aprobado con la exportación 1.9.6.
+- Falta comprobar si el aviso visual desaparece en el horno real. La prueba
+  de PC comprueba la recuperación lógica, sin reproducir la perturbación física.
+- Build ESP32 aprobado. Aplicación 1.318.992 de 1.966.080 bytes y RAM global
+  de 61.344 bytes. Dos slots OTA verificados.
+
+## 2026-12-23 — 1.9.7: 15 segundos para PID-Autotune
+
+El usuario confirmó en el horno integrado que los caracteres se alteraron al
+arrancar y el LCD volvió rápidamente a mostrar texto legible por sí solo con
+la 1.9.6. Observación informada por el usuario, sin instrumentación eléctrica.
+
+PID-Autotune y sus subpantallas tienen 15 s de inactividad, incluso la
+confirmación y el rechazo de una operación. CFG conserva 5 s. El vencimiento
+no inicia ni cancela un ensayo. El borrador se descarta sin guardar.
+
+- Pasaron 150 bloques de pruebas nativas y 39 de JavaScript. Se comprobó que
+  la confirmación permanece abierta y vence a los 15 s sin emitir una acción.
+  Los ensayos iniciados siguen activos al vencer la vista de parámetros.
+- Chromium verificó la exportación y la confirmación de autotune.
+- Build ESP32 aprobado. Aplicación 1.319.040 de 1.966.080 bytes y RAM global
+  de 61.344 bytes. La prueba física de esta versión queda pendiente.
+
+## 2026-12-23 — 1.9.8: recuperación del LCD desde Telegram
+
+El comando exacto /pantalla pasa por la lista permitida y los controles de
+chat, remitente y antigüedad. El loop del ESP32 solicita la resincronización y
+avisa el resultado por la cola de Telegram. Se admite durante ciclos, fallas y
+autotune. Se rechaza durante una transferencia OTA. La solicitud no cambia
+fase, tiempo, ajustes, salidas ni NVS. Se conserva la política del sensor.
+
+- Pasaron 150 bloques nativos y 39 pruebas JavaScript. El comando se verifica
+  en la política de Telegram. El LCD diferencia recuperación completada de un
+  fallo de comunicación y conserva el redibujado en la prueba de I²C.
+- Chromium aprobó la exportación. Build ESP32 aprobado con aplicación de
+  1.319.424 bytes y RAM global de 61.344 bytes. Dos slots OTA verificados.
+- La ejecución física y la recepción por el bot real quedan pendientes.
+
+## 2026-12-23 — 1.9.9: detalle de SIN ESTABILIDAD en Telegram
+
+El aviso de autotune identifica el criterio que falló y muestra la medición.
+El estado de Telegram conserva las cuatro parejas evaluadas de amplitud y
+período mientras el resultado del ensayo siga en RAM. El primer período
+transitorio queda fuera de esas cuatro parejas. Los umbrales y las protecciones
+del ensayo se conservan.
+
+- Pasaron 151 bloques nativos y 39 pruebas JavaScript. Se comprobaron una
+  oscilación inestable simulada, período variable y promedios fuera de rango.
+- Chromium verificó la exportación. Build ESP32 aprobado con aplicación de
+  1.320.688 bytes y RAM global de 61.368 bytes. Dos slots OTA verificados.
+- Queda probar la entrega del aviso por el bot real tras actualizar el horno.
+
+## 2026-12-23 — 1.9.10: recuperar el LCD al detener y apagar el ventilador
+
+Se programa la resincronización 300 ms después de una parada o fin de ciclo
+o autotune y después de la orden OFF al ventilador, incluso al final del
+enfriamiento. Las conmutaciones próximas agrupan la recuperación. Los pulsos
+normales del SSR quedan fuera del disparo.
+
+- Pasaron 151 bloques nativos, 39 pruebas JavaScript y Chromium. Se probaron
+  parada simultánea, apagado posterior del ventilador y ausencia de repetición.
+- Build ESP32 aprobado. Aplicación 1.320.752 de 1.966.080 bytes y RAM global
+  de 61.376 bytes. Dos slots OTA verificados.
+- Pendiente probar el comportamiento y los avisos Telegram en el horno real.
+
+## 2026-12-23 — 1.9.11: resincronización del LCD y redescubrimiento de OTA
+
+- Pasaron 151 bloques nativos y 39 pruebas JavaScript. Se comprobaron ráfagas
+  del encoder, intervalo mínimo, recuperación periódica, prioridad de las
+  conmutaciones, rollover y exclusión de OTA durante el enfriamiento.
+- Chromium verificó los 11 diagramas, el simulador y la galería exportados.
+  Ayuda LCD y `/pantalla` revisadas. Los comandos y las ayudas siguen vigentes.
+- Build ESP32 aprobado. Aplicación de 1.321.824 / 1.966.080 bytes (67,23 %) y
+  RAM global de 61.384 bytes. Dos slots OTA verificados.
+- Pendiente verificar en el horno la resincronización y el redescubrimiento de
+  OTA tras PARAR y tras fin natural con el ventilador apagado.
+
+## 2026-12-23 — 2.0.0: integración en main
+
+- Pasaron 151 bloques nativos y 39 pruebas JavaScript. El autotune rechaza
+  amplitud media de 0,69 °C y admite 0,70 °C con período estable. Se conservan los
+  criterios de estabilidad, límites térmicos y el formato persistente.
+- Chromium verificó las tres vistas exportadas, diagramas, navegación, LCD y
+  galería. Se regeneraron las 32 ilustraciones del README desde el firmware.
+- Build ESP32 aprobado con aplicación de 1.321.840 / 1.966.080 bytes (67,23 %)
+  y RAM global de 61.384 bytes. Dos slots OTA verificados.
+- La última carga comprobada en el horno fue 1.9.11 por OTA desde Debiandev.
+  El ESP32 confirmó la transferencia y volvió a anunciar OTA tras reiniciar.
+  La carga de 2.0.0 y su validación en el horno quedan pendientes.

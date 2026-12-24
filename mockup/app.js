@@ -100,7 +100,7 @@
         $('run-mode').textContent=model.isCombined()?pname(model.state.selected):'MANUAL';
         $('run-summary').textContent=active(r.phase)
             ? r.kind==='program' ? `Paso ${r.index+1} de ${r.steps.length} · ${r.phase==='Preheat'?'esperando temperatura':'mantenimiento'}. Acumulado ${duration(passed)} de ${duration(total)} de mantenimiento.` : `Ciclo manual · ${r.phase==='Preheat'?'precalentando':'en marcha'} · ${duration(r.elapsed)} transcurrido.`
-            : fault(r.phase)?'Falla enclavada. La salida simulada está OFF.':r.phase==='Done'?'Finalizado. Un nuevo inicio vuelve al primer paso.':'Sin ciclo activo.';
+            : fault(r.phase)?`Falla enclavada. Resistencia OFF; ventilador ${model.fan?'ON':'OFF'}.`:model.cooling?'Enfriando: resistencia OFF; ventilador hasta 35 °C durante 30 s o máximo 20 min.':r.phase==='Done'?'Finalizado. Un nuevo inicio vuelve al primer paso.':'Sin ciclo activo.';
         const serial=JSON.stringify([r.steps,r.index,r.phase]);
         if(serial===lastRun) return;
         lastRun=serial;
@@ -120,10 +120,10 @@
             if(v.inverse[index]) cells[index].classList.add('inverse');
             if(v.cursor && index===v.cursor.row*20+v.cursor.col) cells[index].classList.add(v.cursor.blink?'blink':'underline');
         });
-        lcd.setAttribute('aria-label',v.reading?`Temperatura real ${model.actual.toFixed(1)} grados Celsius. ${v.rows.slice(2).join('. ')}`:v.rows.join('. '));
+        lcd.setAttribute('aria-label',v.finish?'FIN. Ciclo completo. Girar o pulsar vuelve a la principal.':v.reading?`Temperatura real ${model.actual.toFixed(1)} grados Celsius. ${v.rows.slice(2).join('. ')}`:v.rows.join('. '));
         $('context-title').textContent=v.title;
         $('context-help').textContent=v.description;
-        $('page-number').textContent=v.reading?'LECTURA':model.page==='main'?'PRINCIPAL':'MENÚ';
+        $('page-number').textContent=v.finish?'FIN':v.reading?'LECTURA':model.page==='main'?'PRINCIPAL':'MENÚ';
         $('timeout-label').textContent=model.pauseTimeout?'Timeout pausado':v.timeout?`Vuelve en ${v.remaining.toFixed(1)} s`:'Sin timeout';
         $('timeout-bar').style.width=`${v.timeout?100*v.remaining/v.timeout:0}%`;
         $('draft-state').textContent=model.slotDraft || model.programDraft?'Sin guardar':'';
@@ -134,6 +134,7 @@
         }
         $('save-state').textContent=model.state.run.phase==='StorageFault'?'ERROR':'LOCAL';
         $('relay-state').textContent=model.relay?'ON':'OFF';
+        $('fan-state').textContent=model.fan?'ON':'OFF';
         $('relay-light').classList.toggle('on',model.relay);
         $('temperature-value').textContent=`${model.actual.toFixed(1)} °C`;
         $('temperature').value=model.actual;

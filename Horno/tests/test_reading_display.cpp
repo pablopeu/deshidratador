@@ -1,5 +1,6 @@
 #include "../Display.h"
 #include "../LargeTemperature.h"
+#include "../LargeFinish.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -50,6 +51,19 @@ void noCommand(Display& display)
     LocalCommand command;
     assert(!display.read(command));
 }
+bool finished()
+{
+    for (unsigned col = 0; col < 20; ++col)
+    {
+        if (LiquidCrystal_I2C::cells[0][col] != ' ' || LiquidCrystal_I2C::cells[3][col] != ' ')
+            return false;
+        for (unsigned row = 1; row <= 2; ++row)
+            if (LiquidCrystal_I2C::cells[row][col] !=
+                (col >= 4 && col < 16 ? (char)largeFinish::LETTERS[row - 1][col - 4] : ' '))
+                return false;
+    }
+    return true;
+}
 
 int main()
 {
@@ -80,7 +94,7 @@ int main()
     assert(LiquidCrystal_I2C::createCalls[0] == 0);
     for (int i = 1; i < 7; ++i)
         assert(LiquidCrystal_I2C::createCalls[i] == 1);
-    assert(LiquidCrystal_I2C::createCalls[7] == 0);
+    assert(LiquidCrystal_I2C::createCalls[7] == 1);
     noCommand(view);
     puts("PASS reading view starts at 30 seconds, updates real temperature differentially and preserves WiFi/counter");
 
@@ -122,7 +136,7 @@ int main()
     assert(!memcmp(LiquidCrystal_I2C::cells[0], "DETENER EL HORNO?", 16));
     puts("PASS inactivity handles millis rollover and waking over PARAR never opens confirmation on first press");
 
-    for (Phase phase : {Phase::Idle, Phase::Done, Phase::SensorFault, Phase::Overheat,
+    for (Phase phase : {Phase::Idle, Phase::SensorFault, Phase::Overheat,
                         Phase::StorageFault, Phase::SystemFault})
     {
         s.phase = Phase::Running;
@@ -137,7 +151,7 @@ int main()
         assert(!large());
         noCommand(d);
     }
-    puts("PASS stop, done and every fault automatically restore the normal screen");
+    puts("PASS stop and every fault automatically restore the normal screen");
 
     s.phase = Phase::Preheat;
     s.program.selected = 0;
@@ -203,4 +217,115 @@ int main()
     assert(!large() && !memcmp(LiquidCrystal_I2C::cells[0], "Real", 4));
     noCommand(visible);
     puts("PASS an event before the next LCD refresh wakes the still-visible reading view without opening an action");
+
+    s.program = {};
+    s.phase = Phase::Running;
+    s.sensorOK = true;
+    s.actual = 59.4f;
+    s.elapsedMs = 3600000;
+    s.hours = 1;
+    for (bool rotate : {false, true})
+    {
+        Display end;
+        end.begin();
+        draw(end, s, 1000);
+        s.phase = Phase::Done;
+        s.fan = s.cooling = true;
+        draw(end, s, 2000);
+        assert(finished() && !LiquidCrystal_I2C::visible && !LiquidCrystal_I2C::blinking);
+        noCommand(end);
+        const int before = LiquidCrystal_I2C::writes;
+        draw(end, s, 100000);
+        assert(finished() && LiquidCrystal_I2C::writes == before);
+        if (rotate)
+            end.rotate(3, s);
+        else
+            end.press(s);
+        draw(end, s, 100100);
+        assert(!finished() && !LiquidCrystal_I2C::blinking);
+        assert(s.phase == Phase::Done && s.elapsedMs == 3600000 && s.fan && s.cooling);
+        noCommand(end);
+        draw(end, s, 500000);
+        assert(!finished());
+        end.press(s);
+        draw(end, s, 500100);
+        assert(LiquidCrystal_I2C::blinking);  // Solo el segundo gesto permite editar.
+        s.phase = Phase::Running;
+        s.cooling = false;
+    }
+    puts("PASS FIN centered for full completion; first press/turn only dismisses once and preserves cycle/cooldown");
+
+    Display once;
+    draw(once, s, 1000);
+    s.phase = Phase::Done;
+    draw(once, s, 2000);
+    once.press(s);
+    draw(once, s, 2100);
+    s.phase = Phase::Running;
+    draw(once, s, 3000);
+    s.phase = Phase::Done;
+    draw(once, s, 4000);
+    assert(finished());
+    s.phase = Phase::Overheat;
+    draw(once, s, 4100);
+    assert(!finished() && !memcmp(LiquidCrystal_I2C::cells[3], "EXCESO TEMP", 11));
+    s.phase = Phase::Done;
+    draw(once, s, 4300);
+    assert(!finished());
+    Display restored;
+    draw(restored, s, 5000);
+    assert(!finished());
+    puts("PASS a new completed cycle rearms FIN; fault and restored Done cannot repeat it");
+
+    s.phase = Phase::Running;
+    Display race;
+    draw(race, s, 1000);
+    draw(race, s, 31000);
+    s.phase = Phase::Done;
+    race.press(s);  // Fin entre render e input: no editar ni rearmar el cartel.
+    race.press(s);
+    draw(race, s, 31100);
+    assert(!finished() && LiquidCrystal_I2C::blinking);
+    noCommand(race);
+    puts("PASS completion before LCD refresh consumes exactly one gesture");
+
+    s.phase = Phase::Running;
+    Display menu;
+    draw(menu, s, 1000);
+    menu.rotate(3, s);
+    menu.press(s);
+    draw(menu, s, 1200);
+    s.phase = Phase::Done;
+    draw(menu, s, 1400);
+    assert(!finished() && !memcmp(LiquidCrystal_I2C::cells[0] + 1, "Reloj", 5));
+    menu.rotate(1, s);  // Interactuar en el menu reconoce el fin pendiente.
+    draw(menu, s, 1500);
+    draw(menu, s, 7000);
+    assert(!finished());
+    noCommand(menu);
+    puts("PASS FIN does not cover menus; input there prevents a later popup");
+
+    for (bool invalid : {false, true})
+    {
+        Display priority;
+        s.phase = Phase::Running;
+        draw(priority, s, 1000);
+        s.phase = Phase::Done;
+        draw(priority, s, 2000);
+        assert(finished());
+        if (invalid)
+            s.sensorOK = false;
+        else
+            ota = true;
+        draw(priority, s, 2200);
+        assert(!finished());
+        if (!invalid)
+            assert(!memcmp(LiquidCrystal_I2C::cells[0], "ACTUALIZANDO FW", 14));
+        ota = false;
+        s.sensorOK = true;
+        draw(priority, s, 2400);
+        assert(!finished());
+        noCommand(priority);
+    }
+    puts("PASS OTA and invalid sensor override FIN without allowing it to return");
 }

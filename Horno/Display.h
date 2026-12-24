@@ -8,6 +8,9 @@ class Display
 {
    public:
     void begin();
+    enum class Recovery { Idle, InProgress, Completed, Failed };
+    void requestRecovery();
+    Recovery serviceRecovery();
     void rotate(int d, const Snapshot& s, const ProgramLibrary* library = nullptr);
     void press(const Snapshot& s, const ProgramLibrary* library = nullptr);
     void render(const Snapshot& s, const ProgramLibrary* library = nullptr);
@@ -40,17 +43,25 @@ class Display
         HelpPrograms,
         HelpConfig,
         Execution,
-        Outcome
+        Outcome,
+        ControlMenu,
+        ControlModes,
+        TuneConfirm,
+        ControlInfo
     };
     Page page = Main;
     int focus = 0, draft = 0, origin = 3;
     ClockFields clockDraft;
+    ControlMode controlDraftMode = ControlMode::Hysteresis;
+    int tuneTarget = 60;
     bool editing = false, pending = false;
     Action action = Action::Status;
     int value = 0;
     uint32_t interacted = 0, lastDraw = 0;
     bool force = true, wifiWasAP = false;
     bool readingView = false, observedActive = false;
+    bool finishPending = false, finishView = false;
+    Phase previousPhase = Phase::Idle;
     uint32_t readingSince = 0;
     unsigned slotId = 0, programId = 0, stepIndex = 0, letterOperation = 0, helpOffset = 0;
     ProgramSlot slotDraft;
@@ -65,8 +76,11 @@ class Display
     bool cursorVisible = false, cursorBlink = false;
     int cursorRow = -1, cursorCol = -1;
     LiquidCrystal_I2C lcd{cfg::LCD_ADDR, 20, 4};
+    uint8_t recoveryStep = 0;
+    uint32_t recoveryAt = 0;
     void writeChanges(char (&rows)[4][21]);
     void updateCursor(bool visible, bool blink, int col, int row);
+    void observeFinish(const Snapshot& s);
     int count(const Snapshot& s, const ProgramLibrary& library) const;
     int letterAt(int index, const ProgramLibrary& library) const;
     int programAt(int index, const ProgramLibrary& library) const;

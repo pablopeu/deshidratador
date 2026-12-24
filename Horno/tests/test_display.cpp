@@ -1,4 +1,5 @@
 #include "../Display.h"
+#include <Wire.h>  // Doble nativo del bus
 #include "../Version.h"
 #include <cassert>
 #include <cstdio>
@@ -280,7 +281,7 @@ int main()
     assert(!cancelClock.read(action, value) && !LiquidCrystal_I2C::blinking);
     assert(!memcmp(LiquidCrystal_I2C::cells[2] + 9, "CFG]", 4));
     puts("PASS clock editor cancel and timeout leave RTC unchanged");
-    // CONFIG sin titulo: version corta a la derecha del tercer renglon, Volver debajo.
+    // CONFIG sin titulo: cuatro opciones izquierdas y version/Ayuda/Volver a la derecha.
     Display menu;
     menu.begin();
     menu.rotate(3, s);
@@ -290,16 +291,17 @@ int main()
     draw(menu, s);
     assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "Reloj RTC", 9));
     assert(!memcmp(LiquidCrystal_I2C::cells[1] + 1, "WiFi", 4));
-    assert(!memcmp(LiquidCrystal_I2C::cells[2] + 1, "Tiempo", 6));
-    assert(!memcmp(LiquidCrystal_I2C::cells[3], "[Ayuda]", 7));
-    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 12, "[Volver]", 8));
+    assert(!memcmp(LiquidCrystal_I2C::cells[2] + 1, "PID-Autotune", 12));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 1, "Tiempo", 6));
+    assert(!memcmp(LiquidCrystal_I2C::cells[2] + 15, "Ayuda", 5));
+    assert(!memcmp(LiquidCrystal_I2C::cells[3] + 14, "Volver", 6));
     char version[32];
     snprintf(version, sizeof(version), "v%s", cfg::VERSION);
-    assert(!memcmp(LiquidCrystal_I2C::cells[2] + 20 - strlen(version), version, strlen(version)));
+    assert(!memcmp(LiquidCrystal_I2C::cells[1] + 20 - strlen(version), version, strlen(version)));
     assert(!menu.read(action, value));
     menu.rotate(-1, s);
     draw(menu, s);
-    assert(LiquidCrystal_I2C::cells[3][12] == '>');
+    assert(LiquidCrystal_I2C::cells[3][13] == '>');
     menu.rotate(1, s);
     draw(menu, s);
     assert(LiquidCrystal_I2C::cells[0][0] == '>');
@@ -391,7 +393,7 @@ int main()
     s.timeView = TimeView::Elapsed;
     mode.rotate(3, s);
     mode.press(s);
-    mode.rotate(2, s);
+    mode.rotate(3, s);
     mode.press(s);
     draw(mode, s);
     assert(!memcmp(LiquidCrystal_I2C::cells[0], "Transcurrido", 12));
@@ -463,5 +465,158 @@ int main()
     draw(checking, s);
     assert(!memcmp(LiquidCrystal_I2C::cells[0], "RECONOCER ERROR?", 16));
     puts("PASS sensor observation shows ESPERE/REVISANDO and blocks RESET dialog until manual intervention is required");
+
+    Display cooling;
+    cooling.begin();
+    s.phase = Phase::Done;
+    s.cooling = s.fan = true;
+    s.relay = false;
+    draw(cooling, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[3], "ENFRIANDO", 9));
+    assert(!memcmp(LiquidCrystal_I2C::cells[2], "[PARAR ]", 8));
+    cooling.rotate(2, s);
+    cooling.press(s);
+    cooling.rotate(1, s);
+    cooling.press(s);
+    assert(cooling.read(action, value) && action == Action::Stop);
+    s.phase = Phase::SensorFault;
+    draw(cooling, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[3], "RESET SENSOR", 12));
+    s.cooling = s.fan = false;
+    s.phase = Phase::Done;
+    draw(cooling, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[3], "FINALIZADO", 10));
+    puts("PASS LCD cooldown ENFRIANDO, confirmed Stop, fault priority and completed state without heat");
+
+    // SSR: borradores, confirmacion explicita y timeout sin acciones de control.
+    Display control;
+    control.begin();
+    s.cooling = s.fan = false;
+    s.phase = Phase::Idle;
+    control.rotate(3, s);
+    control.press(s);
+    control.rotate(2, s);
+    control.press(s);
+    draw(control, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "Histeresis", 10));
+    control.press(s);
+    control.rotate(1, s); // PI como borrador, sin escritura.
+    control.press(s);
+    assert(!control.read(action, value));
+    draw(control, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "PI Sin Calibrar", 15));
+    s.control = {ControlMode::Hysteresis, 32000, 60000, 60};
+    draw(control, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "PI Sin Guardar", 14));
+    s.control.mode = ControlMode::Pi;
+    draw(control, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "PI Calibrado", 12));
+    s.tune = TuneState::Ready;
+    s.tuneResult = s.control;
+    draw(control, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0] + 1, "PI Sin Guardar", 14));
+    s.tune = TuneState::None;
+    s.control = {};
+    control.rotate(1, s);
+    control.press(s);
+    control.rotate(100, s);
+    draw(control, s);
+    assert(LiquidCrystal_I2C::blinking && LiquidCrystal_I2C::col == 16);
+    control.press(s);
+    control.rotate(1, s);
+    control.press(s);
+    draw(control, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "AUTOTUNE A 75C?", 15));
+    control.press(s); // No: vuelve sin emitir.
+    assert(!control.read(action, value));
+    control.press(s); // Otra vez confirmacion.
+    control.rotate(1, s);
+    control.press(s);
+    assert(control.read(action, value) && action == Action::StartAutotune && value == 75);
+    control.result(true, RejectReason::None);
+    s.tune = TuneState::Running;
+    s.tuneTarget = 75;
+    s.tuneElapsed = 123000;
+    draw(control, s);
+    assert(!memcmp(LiquidCrystal_I2C::cells[3], "SINTONIZANDO", 12));
+    assert(!memcmp(LiquidCrystal_I2C::cells[1], "AUTOTUNE 02:03", 14));
+    control.press(s);
+    control.rotate(1, s);
+    control.press(s);
+    assert(control.read(action, value) && action == Action::Stop);
+    puts("PASS SSR LCD draft mode/temperature, 75 C bound, explicit tune confirmation, progress and protected Stop");
+
+    // El RESET de sistema presenta el motivo que devuelve el controlador.
+    Display system;
+    system.begin();
+    Snapshot blocked = s;
+    blocked.phase = Phase::SystemFault;
+    blocked.tune = TuneState::None;
+    system.rotate(2, blocked);
+    system.press(blocked);
+    system.press(blocked);  // No inicial.
+    assert(!system.read(action, value));
+    system.press(blocked);
+    system.rotate(1, blocked);
+    system.press(blocked);
+    assert(system.read(action, value) && action == Action::Acknowledge);
+    system.result(false, RejectReason::Watchdog);
+    draw(system, blocked);
+    assert(!memcmp(LiquidCrystal_I2C::cells[1], "Watchdog no listo", 17));
+    puts("PASS system RESET confirmation and visible health rejection");
+
+
+    Display recovery;
+    recovery.begin();
+    Snapshot running = blocked;
+    running.phase = Phase::Running;
+    draw(recovery, running);
+    const unsigned before = Wire.transactions;
+    recovery.requestRecovery();
+    fakeMillis += 5;
+    assert(recovery.serviceRecovery() == Display::Recovery::InProgress);
+    assert(Wire.address == cfg::LCD_ADDR);
+    assert((Wire.bytes == std::vector<uint8_t>{0x38, 0x3c, 0x38}));
+    for (unsigned step = 2; step <= 71; ++step)
+    {
+        fakeMillis += 5;
+        assert(recovery.serviceRecovery() == (step < 71 ? Display::Recovery::InProgress
+                                                       : Display::Recovery::Completed));
+    }
+    assert(Wire.transactions == before + 71);
+    const int writesBeforeRedraw = LiquidCrystal_I2C::writes;
+    draw(recovery, running);
+    assert(LiquidCrystal_I2C::writes == writesBeforeRedraw + 80);
+    assert(!recovery.read(action, value));
+
+    recovery.requestRecovery();
+    Wire.error = 2;
+    fakeMillis += 5;
+    assert(recovery.serviceRecovery() == Display::Recovery::Failed);
+    assert(recovery.serviceRecovery() == Display::Recovery::Idle && Wire.transactions == before + 72);
+    Wire.error = 0;
+    puts("PASS LCD resync uses bounded bus steps, redraws without a control action and stops on NACK");
+
+    Display tuneTimeout;
+    tuneTimeout.begin();
+    Snapshot tuneSetup = running;
+    tuneSetup.phase = Phase::Idle;
+    tuneSetup.tune = TuneState::None;
+    tuneTimeout.rotate(3, tuneSetup);
+    tuneTimeout.press(tuneSetup);
+    tuneTimeout.rotate(2, tuneSetup);
+    tuneTimeout.press(tuneSetup);
+    tuneTimeout.rotate(2, tuneSetup);
+    tuneTimeout.press(tuneSetup);
+    const uint32_t confirmationOpened = fakeMillis;
+    draw(tuneTimeout, tuneSetup);
+    fakeMillis = confirmationOpened + cfg::CONTROL_MENU_TIMEOUT_MS - 200;
+    tuneTimeout.render(tuneSetup);
+    assert(!memcmp(LiquidCrystal_I2C::cells[0], "AUTOTUNE A ", 11));
+    fakeMillis = confirmationOpened + cfg::CONTROL_MENU_TIMEOUT_MS;
+    tuneTimeout.render(tuneSetup);
+    assert(LiquidCrystal_I2C::cells[2][8] == '>');
+    assert(!tuneTimeout.read(action, value));
+    puts("PASS autotune confirmation has 15 seconds and expires to CFG without starting");
 
 }

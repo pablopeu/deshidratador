@@ -15,12 +15,13 @@ DS18B20 a tres hilos y encoder rotativo con pulsador.
 | SDA / SCL | 21 / 22 |
 | Encoder A / B / SW | 19 / 18 / 17 |
 | DS18B20 DQ | 16 |
-| Relé conjunto de resistencia y ventilador | 23 |
+| Relé del ventilador | 23 |
+| SSR de la resistencia | 4 |
 
-La salida es activa HIGH. Este firmware de main usa un relé compartido para
-resistencia y ventilador. El firmware con salidas separadas y PI/PID está en la
-[rama de desarrollo](https://github.com/pablopeu/deshidratador/tree/feature/control-ssr).
-El estado mostrado es una orden GPIO, no una medición de contactos o corriente.
+Ambas salidas son activas HIGH. GPIO 4 pertenece al mismo lateral del NodeMCU
+que las conexiones del sensor y encoder. El ventilador se ordena ON antes de
+permitir calor; la resistencia se apaga antes de detener el ventilador. El
+firmware informa órdenes GPIO, no mide contactos, corriente ni flujo de aire.
 Pinout y contratos completos en [AGENTS.md](../AGENTS.md).
 
 ## Preparar Debian y compilar
@@ -76,7 +77,11 @@ Compilar, publicar o cambiar de rama Git no autoriza por sí solo una carga.
 
 ## OTA en la LAN
 
-Solo inactivo y con portal cerrado:
+Para este Debian, ver el [runbook de carga OTA](RUNBOOK_OTA_DEBIAN.md).
+
+Solo inactivo, sin cooldown ni autotune y con portal cerrado. El nombre `horno-esp32.local` conserva su servicio mDNS durante el ciclo.
+El anuncio `_arduino._tcp` y la escucha OTA se retiran mientras el control
+tiene la reserva. Se restablecen con ambas salidas apagadas y el portal cerrado.
 
 ```sh
 make ota HOST=horno-esp32.local
@@ -110,6 +115,11 @@ Una clave existente corrupta bloquea sin rescatar datos antiguos. Las migracione
 conservan ajustes, fase/contador cuando el formato lo permite y fallas. WiFi,
 `horno-net/token`, `chat`, `time-view` y `rtc-manual` conservan sus formatos.
 
+La calibración usa dos bancos `control-a`/`control-b` y un marcador `control-head`:
+se verifica el banco inactivo antes de confirmar el marcador. Un registro activo
+corrupto bloquea; no se aplican parámetros no confirmados. No hay un borrado
+remoto ni un reformateo automático para resolver una falla.
+
 Compatibilidad que debe comprobarse antes de instalar firmware anterior:
 
 | Firmware destino | Limitación |
@@ -124,14 +134,15 @@ Cambiar de rama o de tag no convierte la NVS.
 Los checkpoints activos son cada 30 s. Tras un reset normal se recupera lo guardado
 sin sumar apagado, transferencia ni arranque; puede perderse el intervalo sin guardar.
 Watchdog/panic con ciclo activo bloquea con SystemFault. Las transiciones de paso
-se guardan juntas antes de permitir calor. Ver [plan de programas](PLAN_PROGRAMAS.md) para contratos y migraciones completos.
+se guardan juntas antes de permitir calor. Ver [contrato de control](PLAN_CONTROL_SSR.md)
+y [referencia de programas](PLAN_PROGRAMAS.md) para contratos y migraciones completos.
 
 ## Mockup, imágenes y entrega
 
 `make mockup` muestra la URL LAN y sirve exclusivamente `mockup/`. El navegador no
 se comunica con el ESP32. Detalles en [README del mockup](../mockup/README.md).
-Las ilustraciones del README representan el LCD de este firmware; la captura HTML
-del editor se actualiza desde el navegador.
+`python3 scripts/render-readme.py` regenera todas las ilustraciones LCD desde
+Display.cpp; la captura HTML del editor se actualiza desde el navegador.
 
 Para publicar, seguir el [runbook de entrega](RUNBOOK_ENTREGAS.md). Ejecutar
 `make secrets` antes de cualquier push: audita archivos, índice, historial completo

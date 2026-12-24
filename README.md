@@ -2,23 +2,16 @@
 
 **[Mapa de funcionamiento y simulador LCD](https://pablopeu.github.io/deshidratador/)**
 
-El mapa y simulador públicos documentan la **pre-release 1.9.11 en desarrollo**
-([fuentes](https://github.com/pablopeu/deshidratador/releases/tag/v1.9.11),
-[rama feature/control-ssr](https://github.com/pablopeu/deshidratador/tree/feature/control-ssr)).
-Esta guía y el firmware de `main` conservan la versión estable **1.7.8**.
-Publicar el sitio no instala firmware ni integra la rama de desarrollo.
-La [guía de desarrollo](https://github.com/pablopeu/deshidratador/blob/feature/control-ssr/README.md#elegir-histéresis-pi-o-pid) explica histéresis, PI/PID, calibración y las pantallas actuales.
-
 Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-**Esta guía describe la versión 1.7.8, en la rama `main`.** Podés ver la versión instalada entrando
-en **CFG**, a la derecha de la tercera fila. Las fuentes están en la
-[release v1.7.8](https://github.com/pablopeu/deshidratador/releases/tag/v1.7.8).
+Esta guía corresponde a la [versión 2.0.0](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.0).
+La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
-Los mockups de LCD que siguen muestran las mismas cuatro filas y veinte columnas
-que dibuja el firmware. Son ejemplos de interfaz, con datos ilustrativos.
+Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
+incluidos foco y cursor. Son ejemplos con datos ilustrativos, no fotografías ni
+mediciones del horno. Para regenerarlos: `python3 scripts/render-readme.py`.
 
 ![Pantalla principal en modo manual](docs/imagenes/principal.svg)
 
@@ -28,12 +21,13 @@ que dibuja el firmware. Son ejemplos de interfaz, con datos ilustrativos.
 - [Hacer un ciclo manual](#hacer-un-ciclo-manual)
 - [Crear subprogramas y combinarlos](#crear-subprogramas-y-combinarlos)
 - [Seguir, detener y cambiar un programa](#seguir-detener-y-cambiar-un-programa)
+- [Elegir histéresis, PI o PID](#elegir-histéresis-pi-o-pid)
 - [Configurar reloj, WiFi y tiempo mostrado](#configurar-reloj-wifi-y-tiempo-mostrado)
 - [Usar Telegram](#usar-telegram)
 - [Qué pasa al cortar la alimentación o ante una falla](#qué-pasa-al-cortar-la-alimentación-o-ante-una-falla)
 - [Probar la interfaz y editar las ayudas en el navegador](#probar-la-interfaz-y-editar-las-ayudas-en-el-navegador)
 - [Preguntas frecuentes](#preguntas-frecuentes)
-- [Notas técnicas: instalación, firmware, memoria y pruebas](#notas-técnicas)
+- [Instalación y documentación técnica](#instalación-y-documentación-técnica)
 
 ## Primer uso: perilla y pantalla
 
@@ -90,12 +84,22 @@ Pas/Res/Fin y el reloj. **CAL** significa calentando; **MANT**, mantenimiento;
 **El primer giro o pulsación solo vuelve a la principal actual**, conservando el
 foco: no edita, no abre un menú y no para el ciclo. El siguiente gesto funciona
 normalmente. Cada actividad renueva los 30 segundos. Los menús y borradores
-conservan sus plazos; esta vista no los tapa mientras están abiertos. Al parar,
-finalizar o detectar una falla aparece automáticamente la principal normal.
+conservan sus plazos; esta vista no los tapa mientras están abiertos. Al parar o detectar una falla aparece automáticamente la principal normal.
+Al completar todo el ciclo se muestra el aviso FIN descrito más abajo.
 
 Los [mockups navegables](mockup/lectura.html) muestran manual, precalentamiento,
 programa y espera de bajada con los mismos segmentos usados por el firmware.
 También se puede abrir la galería desde el simulador local con `make mockup`.
+
+Al empezar un ciclo o autotune, el LCD se resincroniza después del primer
+encendido del ventilador y de la resistencia. También lo hace al parar o
+finalizar un ciclo o autotune y al apagarse el ventilador. La pantalla puede mostrar una
+pausa breve y vuelve a dibujarse. El aviso y los menús conservan su estado.
+La resincronización no modifica la fase, el contador ni las salidas.
+También se programa al girar o pulsar el encoder, al terminar el gesto y con al
+menos 15 segundos entre recuperaciones por uso del mando. Si pasan 5 minutos
+desde la última recuperación, el LCD se resincroniza automáticamente cuando
+el encoder queda quieto. El mando conserva su función habitual.
 
 ### Cuánto tiempo queda abierto cada menú
 
@@ -105,7 +109,8 @@ giro o pulsación renueva el tiempo disponible.
 | Pantalla | Sin tocar la perilla durante… | Qué sucede |
 | --- | --- | --- |
 | PRG/Pxx y sus listas, editores, ayudas y ejecución | **20 segundos** | Vuelve a la principal; descarta lo que todavía no guardaste. |
-| CFG y sus pantallas, incluida su ayuda | **5 segundos** | Vuelve a la principal; descarta borradores. |
+| PID-Autotune y sus subpantallas | **15 segundos** | Vuelve a la principal sin aplicar borradores ni cancelar un ensayo iniciado. |
+| CFG, WiFi, Tiempo, Reloj RTC y Ayuda | **5 segundos** | Vuelve a la principal; descarta borradores. |
 | Confirmaciones de parada o RESET | **5 segundos** | Se cancelan sin ejecutar la acción. |
 | Edición de temperatura u horas en la principal | **30 segundos** | Cancela el número que todavía no confirmaste. |
 
@@ -134,7 +139,8 @@ Al iniciar, primero aparece el precalentamiento. El contador de mantenimiento
 empieza **cuando la lectura alcanza la temperatura objetivo por primera vez**.
 Por ejemplo, 8 h a 60 °C significa llegar a 60 °C y después contar 8 h. Durante
 esas 8 h el contador sigue avanzando aunque la lectura oscile alrededor del objetivo.
-Al completar el tiempo aparece el estado finalizado y se apaga la salida.
+Al completar el tiempo aparece **FIN grande** y se apaga la resistencia.
+El enfriamiento del ventilador continúa de forma independiente.
 
 Mientras un ciclo manual está activo podés cambiar Obj y Dur con el mismo
 procedimiento. Se conserva el tiempo transcurrido: si llevás las horas a un
@@ -244,9 +250,8 @@ como acceso a la misma revisión.
 
 Son **11 horas de mantenimiento más el tiempo de las esperas térmicas**.
 El comienzo de cada paso espera su objetivo antes de contar sus horas.
-Cuando tiene que bajar, se apaga la salida y espera el enfriamiento pasivo;
-el ventilador comparte la salida con la resistencia, así que no hay una
-función independiente de ventilación para acelerar esa bajada.
+Cuando tiene que bajar, se apaga la resistencia y el ventilador sigue encendido
+hasta alcanzar el objetivo. El tiempo de esa espera no cuenta como mantenimiento.
 
 ![Segundo paso del programa, esperando bajar a 50 grados](docs/imagenes/programa-en-marcha.svg)
 
@@ -258,6 +263,253 @@ aún está esperando llegar a 50 °C. Pas y Res siempre corresponden al **paso a
 Para consultar el avance general, entrá a **P01 > Ejecución**. Esa opción aparece mientras está activo
 un ciclo combinado. Permite recorrer el paso actual y los tiempos de mantenimiento
 del conjunto; las esperas térmicas no se suman como horas de mantenimiento.
+
+### Al completar: FIN grande
+
+Al terminar el ciclo manual o el **último paso** de un programa, aparece **FIN**
+del tamaño de los números grandes, centrado en la pantalla.
+
+![FIN grande centrado al completar el ciclo](docs/imagenes/fin-ciclo.svg)
+
+El **primer giro o pulsación** quita el cartel y vuelve a la principal, conservando
+el foco. Ese gesto no edita, no inicia otro ciclo ni cancela el enfriamiento.
+Después de cerrarlo, **FIN no vuelve a aparecer para ese ciclo**, aunque pase tiempo
+sin interactuar. Solo se habilita otra vez cuando se completa un ciclo nuevo.
+
+No aparece entre pasos, al pulsar PARAR ni al finalizar autotune. No tapa menús,
+borradores, fallas ni OTA; interactuar en un menú también descarta el aviso pendiente.
+Un ciclo ya finalizado que se restaura al reiniciar no vuelve a mostrar este cartel.
+
+### Enfriamiento al finalizar
+
+Al terminar un ciclo manual o el último paso de un programa comienza el enfriamiento.
+Después de cerrar FIN, la principal muestra **ENFRIANDO** mientras siga ventilando.
+La resistencia queda apagada y el ventilador continúa hasta medir **35 °C o menos
+durante 30 segundos continuos**, con un máximo de **20 minutos**. No suma tiempo
+al ciclo ni cambia el contador terminado. También se aplica si acortás las horas
+a lo ya transcurrido.
+
+Si falla el sensor, mantiene ventilación hasta confirmar la temperatura o alcanzar
+el máximo; la resistencia sigue apagada y la falla queda enclavada. Llegar al
+límite de tiempo **no confirma que haya enfriado a 35 °C**. Sobretemperatura,
+memoria o sistema apagan ambas salidas. Son valores iniciales aceptados para
+simulación, pendientes de validación térmica real.
+
+**PARAR** (con confirmación) o `/detener` cancela también el enfriamiento y apaga
+ambas salidas. Una parada anticipada no abre cooldown. `/iniciar` permite comenzar
+un ciclo nuevo durante cooldown, sujeto a las protecciones habituales; no retoma
+el ciclo terminado. OTA permanece bloqueada mientras ventila.
+
+Después de un reinicio con Done guardado repite una ventana acotada de ventilación
+desde ese arranque. No reconstruye el enfriamiento anterior ni vuelve a calentar.
+
+### Elegir histéresis, PI o PID
+
+Entrá a **CFG > PID-Autotune**. El nombre del menú reúne los tres modos y la
+calibración automática; **autotune es un ensayo temporal**, no un cuarto modo
+para secar. El modo confirmado se aplica tanto al ciclo manual como a los pasos
+de programas. La calibración es única para el equipo: no hay una distinta por
+receta, paso o temperatura.
+
+![Opciones de PID-Autotune](docs/imagenes/control-ssr.svg)
+
+| Modo | Qué hace | Cuándo elegirlo en este proyecto | Qué hay que ajustar |
+| --- | --- | --- | --- |
+| **Histéresis** | Enciende y apaga con una banda fija de ±2 °C y conserva la demanda dentro de ella. | Para empezar sin calibración, comparar resultados o cuando la oscilación observada ya sea aceptable para el proceso. | Solo objetivo y duración del ciclo; la banda y los 10 s de bloqueo no se editan desde el menú. |
+| **PI** | La parte proporcional responde a la diferencia con el objetivo; la integral acumula el error para corregir una desviación sostenida. | Es la primera opción que propongo probar después del autotune. Permite evaluar la mejora sin añadir el término derivativo. | Autotune real, elegir PI y **Guardar control**. |
+| **PID** | Añade a PI una corrección por la velocidad de cambio de la temperatura medida, con filtro. | Para comparar con PI si queda un sobrepaso o una recuperación que querés mejorar. Conservarlo solo si la curva real resulta mejor y estable. | Puede reutilizar la calibración guardada: elegir PID y **Guardar control**. |
+
+La elección depende de la respuesta térmica y del proceso. Como criterio de prueba: **histéresis como referencia, luego
+PI y después PID si hace falta**. La derivada puede responder al ruido del sensor;
+el filtro reduce ese efecto, pero no garantiza que PID mejore a PI. La explicación
+general de P, I y D está en [MathWorks](https://www.mathworks.com/discovery/pid-control.html),
+y la del ruido y filtrado de derivada en su [video sobre filtrado PID](https://www.youtube.com/watch?v=7dUVdrs1e18).
+
+![Selector de los tres modos](docs/imagenes/control-modos.svg)
+
+#### Cómo funciona la histéresis y cómo seleccionarla
+
+Con objetivo **60 °C**, durante mantenimiento pide encender a **58 °C o menos**
+y apaga a **62 °C o más**. Entre esos valores mantiene la demanda anterior.
+Durante precalentamiento pide calor por debajo del objetivo. Siempre respetan
+las protecciones y el bloqueo de diez segundos antes de volver a encender.
+
+La banda describe los umbrales de decisión, **no promete que la temperatura física
+quede entre 58 y 62 °C**: la inercia puede hacerla seguir subiendo después del corte.
+El SSR facilita la conmutación, pero no elimina esa inercia.
+
+Para usar este modo, con el ciclo parado:
+
+1. Entrá a **CFG > PID-Autotune**, pulsá la primera opción y elegí **Histeresis**.
+2. Seleccioná **Guardar control**. Se confirma y verifica la escritura; guardar no inicia.
+3. Volvé a la principal, elegí objetivo y duración y usá **INICIO** cuando corresponda.
+
+No necesita autotune. Si antes había una calibración guardada, pasar a histéresis
+la conserva y permite volver a PI/PID sin repetir el ensayo. Sin una calibración
+válida guardada, el equipo usa histéresis por defecto; no inventa ganancias.
+
+#### Qué indica la primera opción del menú
+
+La primera línea de **PID-Autotune** muestra el modo elegido y su estado. Pulsala
+para elegir **Histeresis**, **PI** o **PID**; después usá **Guardar control** para
+confirmar. El texto indica si hay calibración disponible y si la elección está confirmada.
+
+| Texto | Significado y siguiente paso |
+| --- | --- |
+| **PI Sin Calibrar** / **PID Sin Calibrar** | No hay una calibración válida disponible. Primero ejecutar autotune y guardar su resultado; no se puede activar PI/PID sin él. |
+| **PI Sin Guardar** / **PID Sin Guardar** | Ya hay parámetros disponibles, pero el modo elegido o el resultado nuevo del ensayo todavía no está confirmado. Pulsar **Guardar control** para aplicarlo. |
+| **PI Calibrado** / **PID Calibrado** | Modo y parámetros confirmados. Guardar no inicia un ciclo. |
+| **Histeresis** | Control por banda fija, sin necesidad de calibración. |
+| **HIST. Sin Guardar** | Se eligió histéresis o hay un resultado nuevo pendiente de confirmar; guardar aplica la elección. Se abrevia solo para que el estado entre completo en la fila. |
+
+![PI elegido sin calibración disponible](docs/imagenes/control-borrador.svg)
+
+![PI con parámetros disponibles y pendiente de guardar](docs/imagenes/control-sin-guardar.svg)
+
+**Sin calibrar y sin guardar son estados distintos.** Una calibración guardada
+permite cambiar entre PI y PID sin repetir el ensayo; elegir el nuevo modo sigue
+requiriendo Guardar. Un resultado nuevo de autotune también requiere Guardar aunque
+se conserve el mismo modo. Volver o 15 segundos sin interacción descartan la
+selección de modo, sin aplicarla; el resultado del ensayo permanece en RAM.
+
+#### Preparar una sintonía real
+
+El autotune necesita observar cómo calienta y enfría el horno real. Sin un horno que responda térmicamente, no se obtienen parámetros útiles: el ensayo
+puede terminar **SIN RESPUESTA**.
+Los resultados de las plantas artificiales de las pruebas nunca se cargan como
+calibración del equipo.
+
+Usá una disposición representativa de bandejas, ventilación,
+carga y posición del sensor, y mantenela durante el ensayo. Anotá la condición
+para poder repetir la comparación. Una calibración con una disposición puede no
+servir igual después de cambiar resistencia, sensor, ventilación o carga.
+
+Antes de iniciar:
+
+- El ciclo debe estar **parado**, sin falla, sin cooldown y sin OTA.
+- Debe haber lecturas válidas y frescas: al menos tres conversiones separadas por
+  800 ms, que cubran dos segundos y estén por debajo de 83 °C. Esto confirma
+  continuidad del sensor; no exige una temperatura completamente inmóvil.
+- Elegí **Objetivo tune** entre **30 y 75 °C**, próximo al uso que querés evaluar y
+  al menos **2 °C por encima** de la lectura actual. Si está demasiado caliente,
+  esperá a que enfríe. El objetivo del ensayo no cambia el del ciclo preparado.
+
+#### Procedimiento de autotune y guardado
+
+1. Entrá a **CFG > PID-Autotune** y ajustá **Objetivo tune**. El límite de 75 °C
+   pertenece a la sintonía; el objetivo normal de secado conserva su rango 20–80 °C.
+2. Elegí **Iniciar autotune**. La confirmación empieza en **No**: girá a **Sí** y pulsá.
+   El ensayo aplica calor y mantiene el ventilador; no inicia un programa ni cuenta
+   horas de mantenimiento.
+
+![Confirmación de autotune, inicialmente en No](docs/imagenes/autotune-confirmar.svg)
+
+3. La principal muestra **SINTONIZANDO** y el tiempo del ensayo. Puede encender y
+   apagar la resistencia varias veces: busca oscilaciones alrededor del objetivo.
+   El timeout de los menús vuelve a principal sin cancelar el ensayo.
+
+![Ensayo en curso, sin contar horas de secado](docs/imagenes/autotune-en-marcha.svg)
+
+4. Al terminar, entrá otra vez a **CFG > PID-Autotune > Ver parametros**.
+   **LISTO: GUARDAR** indica un resultado válido todavía en RAM. Si aparece una
+   causa de aborto, consultá la tabla siguiente: no hay un ajuste nuevo para guardar.
+5. Para la primera prueba, pulsá la primera opción y elegí **PI**; al abrir el menú después
+   de una primera sintonía lista se propone PI. Revisá los parámetros y pulsá
+   **Guardar control**. La escritura y relectura de NVS deben terminar correctamente.
+6. Guardar confirma modo y calibración y **no inicia** el ciclo. Volvé a la principal,
+   verificá objetivo y duración y usá **INICIO** explícitamente para probar la regulación.
+   Si sigue el cooldown del ensayo, podés esperar su fin; un nuevo INICIO explícito
+   puede interrumpirlo bajo las protecciones habituales.
+
+![Resultado ilustrativo pendiente de guardar](docs/imagenes/autotune-listo.svg)
+
+**Los números de esta imagen son un ejemplo didáctico del renderizado, no una
+calibración del horno ni valores para copiar.** El resultado real depende de su curva.
+
+El resultado del ensayo queda disponible en RAM aunque expire el menú, hasta que
+se guarde, se reemplace por otro ensayo o se reinicie. Un reinicio no retoma el
+autotune ni recupera un resultado sin guardar. La calibración ya confirmada sí
+persiste; un registro activo corrupto bloquea con error de memoria, sin rescatar
+silenciosamente otro banco.
+
+#### Qué hace el ensayo y cuándo aborta
+
+El autotune ordena 0/100 % de resistencia alrededor de una banda de **±0,5 °C**.
+Descarta el primer período transitorio y evalúa cuatro períodos completos: amplitud
+y período deben mantenerse dentro del 25 % de sus respectivos promedios. La amplitud
+media debe ser al menos 0,7 °C y el período estar entre 20 y 1.800 segundos.
+Estos son criterios del algoritmo, no ajustes accesibles desde el encoder.
+
+| Mensaje o situación | Qué significa y qué hacer |
+| --- | --- |
+| **SIN RESPUESTA** | No observó una subida de al menos 1 °C en tres minutos desde el inicio. Revisá la respuesta térmica y las conexiones antes de repetir; no se corrige eligiendo PID. |
+| **TIEMPO AGOTADO** | Llegó a 45 minutos totales o a 15 minutos sin cambiar de tramo de calentamiento/enfriamiento. Puede que el sistema no cruce la banda con suficiente rapidez. |
+| **SIN ESTABILIDAD** | El aviso de Telegram indica qué criterio falló y el valor medido. En `/estado` se pueden consultar la amplitud y el período de los cuatro ciclos evaluados. |
+| **LIMITE TEMPERATURA** | Alcanzó objetivo+8 °C o 83 °C. Se corta el ensayo; el enclavamiento general de sobretemperatura a 85 °C sigue siendo independiente. |
+| **FALLO DE SENSOR** | Lectura inválida, ausente o discontinuidad de conversiones. No guarda un resultado nuevo; resolver la lectura antes de repetir. |
+| **PARAR** o `/detener` | Cancela el ensayo y las salidas. El botón **Cancelar / parar** del menú también permite cancelarlo. No confirma una calibración. |
+| Error al guardar | No aplica el nuevo ajuste en RAM sin escritura verificada. Una falla de memoria mantiene las protecciones; no reintentar energizar para ignorarla. |
+
+Al completar normalmente o abortar por límite térmico, tiempo, falta de respuesta
+o inestabilidad, se corta la resistencia y se abre el cooldown acotado del
+ventilador. Una falla de sensor o crítica aplica su política de seguridad. Una
+parada explícita cancela también el cooldown.
+
+#### Cómo comparar PI y PID sin repetir innecesariamente el autotune
+
+Con una calibración guardada, el firmware calcula los coeficientes de ambos modos.
+Para pasar de PI a PID, pará el ciclo de prueba de forma explícita o esperá a que
+termine, elegí **PID** desde la primera opción de PID-Autotune y pulsá
+**Guardar control**. Después
+iniciá otro ciclo. Para volver a PI, repetí la selección y el guardado. No se puede
+cambiar el modo confirmado durante un ciclo activo; el borrador por sí solo no actúa.
+
+Compará con la misma temperatura, condición inicial, bandejas y carga. Observá:
+
+- El máximo sobrepaso después de llegar por primera vez al objetivo.
+- Cuánto tarda en asentarse y qué oscilación mantiene después.
+- Si queda una diferencia sostenida respecto del objetivo.
+- Cómo se recupera ante los cambios que realmente tendrá el proceso.
+
+El control dispone de potencia de calentamiento **0–100 %**, no de refrigeración
+activa. En una bajada de programa, la resistencia queda apagada y el ventilador
+continúa; PI o PID no pueden exigir enfriamiento adicional al disponible.
+No cambies de modo por ver solo el primer pico: registrá también el mantenimiento.
+Si PI ya cumple lo que necesitás, podés conservarlo. Si PID mejora las mediciones
+sin oscilación problemática, guardalo. Si ninguno resulta adecuado, podés volver
+a histéresis y revisar la configuración térmica antes de repetir la sintonía.
+
+Repetí autotune cuando las condiciones cambien de forma relevante o la calibración
+no represente el uso. Repetirlo requiere que termine el cooldown y que vuelva a
+cumplirse la condición de temperatura inicial. El ajuste no se adapta solo durante
+un ciclo; tampoco hay autotune ni edición de ganancias por Telegram.
+
+#### Qué muestran Kp, Ti y Td
+
+**Ver parametros** muestra el modo del borrador, Kp, Ti y Td, el objetivo usado para
+calibrar y la ventana SSR de 2 s. Con un resultado nuevo listo muestra ese resultado;
+en otro caso, la calibración confirmada. No es un editor manual de números.
+
+| Parámetro | Interpretación en este firmware |
+| --- | --- |
+| **Kp** | Puntos porcentuales de potencia por cada °C de error proporcional. |
+| **Ti** | Tiempo integral en segundos. La contribución integral corrige el error persistente y tiene protección para no acumular una demanda que empeore la saturación. |
+| **Td** | Tiempo derivativo en segundos; en PI vale cero. PID usa la pendiente filtrada de la medición, para evitar un salto derivativo al cambiar el objetivo. |
+| **SSR %** | Potencia calculada/ordenada, no una medición eléctrica. 25 % corresponde aproximadamente a 0,5 s ON por ventana de 2 s, sujeto a cortes y protecciones. El ventilador no sigue estos pulsos. |
+
+Para quien quiera revisar el cálculo: del ensayo se estiman Ku y Pu; se aplican
+**Tyreus–Luyben**, PI: `Kp=Ku/3,2`, `Ti=2,2·Pu`; PID: `Kp=Ku/2,2`,
+`Ti=2,2·Pu`, `Td=Pu/6,3`. La [tabla de Michigan Technological University](https://pages.mtu.edu/~tbco/cm416/zn.html)
+documenta esos factores. La implementación concreta está en
+[SsrControl.h](Horno/SsrControl.h) y [Autotune.h](Horno/Autotune.h).
+No hace falta calcular ni ingresar estos valores a mano.
+
+PI/PID conservan sensor fresco, corte general de 85 °C, NVS/watchdog y exclusión
+OTA. Los diez segundos de inhibición se aplican al arranque, nuevo ciclo,
+cambio de objetivo/paso y recuperación; los pulsos de cada ventana no esperan
+diez segundos entre sí. Además se corta de inmediato al alcanzar objetivo+2 °C,
+sin garantizar ausencia de sobrepaso por inercia. Estas protecciones no alteran el
+inicio del contador al primer cruce del objetivo ni la copia congelada de un programa.
 
 ### Detener un ciclo
 
@@ -312,7 +564,9 @@ Entrá a **CFG** desde la principal. El menú no tiene un título que ocupe una 
 
 ![CFG con reloj, WiFi, tiempo, versión, Ayuda y Volver](docs/imagenes/cfg.svg)
 
-**Ayuda** queda abajo a la izquierda y **Volver**, alineado a la derecha.
+A la izquierda aparecen **Reloj RTC**, **WiFi**, **PID-Autotune** y **Tiempo**, una opción
+por fila, sin corchetes. A la derecha se alinean la versión en la segunda fila,
+**Ayuda** en la tercera y **Volver** en la cuarta. PID-Autotune abre los modos y la calibración del regulador.
 Recordá que CFG vuelve a la principal tras **5 segundos** sin usar la perilla.
 
 ### Ajustar fecha y hora
@@ -360,6 +614,11 @@ El portal permanece abierto hasta **5 minutos**. También podés cerrarlo desde
 El regreso del LCD a la principal después de 5 segundos **no cierra esa red**.
 El portal se abre solo cuando lo pedís; perder WiFi no lo abre automáticamente.
 Al salir, el controlador intenta recuperar su conexión habitual.
+
+El puerto OTA de `horno-esp32.local` vuelve a anunciarse después de **PARAR** o,
+si el ciclo terminó por sí solo, cuando se apaga el ventilador del enfriamiento.
+Si el IDE tarda en mostrarlo, consultá la IP del equipo en **CFG > WiFi** para
+distinguir la conexión WiFi del descubrimiento del puerto OTA.
 
 El portal también permite configurar Telegram: **Token Telegram** y
 **ID de TU usuario de Telegram (no del bot)**. En un equipo ya configurado,
@@ -438,8 +697,7 @@ Las dos vías de reanudación y el RESET remoto verifican sensor estable, NVS/wa
 y reserva OTA, y guardan/releen el resultado antes de permitir calor. Se conserva
 el bloqueo OFF→ON de 10 s: retomar el contador no significa encendido inmediato.
 **85 °C enclava sobretemperatura inmediata**, incluso durante la observación.
-Sobretemperatura sigue requiriendo RESET local; memoria/sistema no se reconocen
-con estas órdenes. Una falla guardada no vuelve a abrir la ventana automática al
+Sobretemperatura y ERROR SISTEMA requieren RESET local. ERROR MEMORIA requiere resolver la causa. Una falla guardada no vuelve a abrir la ventana automática al
 reiniciar el ESP32: necesita orden explícita.
 
 La ayuda del bot está en **Ayuda**, `/ayuda` o `/help`, incluso durante un borrador.
@@ -455,6 +713,7 @@ privado autorizado en la configuración.
 | --- | --- |
 | `/start` | Muestra el estado y el teclado. No inicia el ciclo. |
 | `/estado` o **Estado** | Consulta temperatura, fase, tiempo y, si corresponde, programa y paso. |
+| `/pantalla` | Resincroniza el LCD y redibuja la vista. La respuesta confirma la solicitud y un aviso informa el resultado de la comunicación I²C. |
 | `/iniciar` o **Iniciar** | Arranca el modo que dejaste seleccionado desde el control o Telegram: manual o P01–P10. |
 | `/detener` o **Detener** | Cancela todo el ciclo, incluida una reanudación pendiente por sensor. |
 | `/reanudar` o `/reiniciar` | Tras SensorFault recuperado estable, retoma fase, contador y paso guardados. |
@@ -566,15 +825,18 @@ no significa que se haya reconocido la falla.
 | `RESET SENSOR`, con lectura normal | El sensor volvió a responder. Durante los primeros 5 s puede retomar automáticamente; después, /reanudar retoma el ciclo guardado. /reset_sensor reconoce y deja parado. |
 | `EXCESO TEMP` | Se alcanzó el límite de protección de 85 °C. Esperar a que la lectura sea válida y menor de 83 °C antes de reconocer. |
 | Error de memoria | Resolver el problema de guardado antes de intentar iniciar. No borrar la memoria para ocultar el error. |
-| Error de sistema tras un reinicio anormal | Revisar la causa del reinicio; un ciclo activo no se retoma automáticamente tras watchdog, panic o una causa desconocida. |
+| `ERROR SISTEMA` | Consultá el diagnóstico en Telegram. Elegí **RESET > Sí** en el LCD. Si las comprobaciones pasan, queda **PARADO** con los ajustes guardados. |
 
 ![Sensor recuperado con RESET pendiente](docs/imagenes/reset-sensor.svg)
 
 Cuando corresponde reconocer la falla y el sensor está fresco y por debajo de
 83 °C, elegí **RESET** en la principal y confirmá **Sí**. El equipo queda parado;
 **no arranca por reconocer el error**. Hace falta un INICIO explícito.
-Si el RESET se rechaza o persiste un error de memoria/sistema, necesitás revisar
-el diagnóstico técnico. Las excepciones remotas son `/reanudar` y `/reset_sensor` para SensorFault
+Para ERROR SISTEMA, el RESET comprueba watchdog, encoder, memoria, sensor
+estable por debajo de 83 °C y disponibilidad del control frente a OTA. Si se rechaza,
+el LCD indica el motivo. Con Telegram configurado, las fallas detectadas generan
+un aviso y su diagnóstico aparece en `/estado`. Un bloqueo guardado por una versión
+anterior puede carecer de causa original. Las excepciones remotas son `/reanudar` y `/reset_sensor` para SensorFault
 recuperado estable; la sobretemperatura sigue siendo exclusivamente local.
 
 ## Diagrama de funcionamiento completo
@@ -582,10 +844,10 @@ recuperado estable; la sobretemperatura sigue siendo exclusivamente local.
 El [mapa de flujo](mockup/flujo.html) documenta estados, arranque y memoria,
 configuración, programas, recuperación del sensor, Telegram, OTA y bloqueos sin
 RESET de usuario. Se puede consultar en el [sitio público de GitHub Pages](https://pablopeu.github.io/deshidratador/)
-o en la [red local](http://192.168.68.117:8136/flujo.html), enlazado desde el simulador.
+o iniciarlo en la red local con `make mockup`, enlazado desde el simulador.
 Elegí un tema y pulsá un nodo para leer sus condiciones y salidas. Tiene zoom,
 descarga SVG y una tabla de recuperación de los ocho estados. Está basado en
-v1.7.8; es documentación, sin conexión con el ESP32.
+el funcionamiento del controlador; es documentación, sin conexión con el ESP32.
 
 ## Probar la interfaz y editar las ayudas en el navegador
 
@@ -640,13 +902,13 @@ ESP32: todavía hay que integrarlo en el código, compilar y cargar una nueva ve
 El mockup guarda recetas y ayudas en el navegador. **No se comunica con el ESP32**
 ni modifica el ciclo real. Las pruebas virtuales no son pruebas físicas del equipo.
 Las instrucciones para iniciarlo están al final, en
-[Herramienta de práctica local](#herramienta-de-práctica-local).
+[Instalación y documentación técnica](#instalación-y-documentación-técnica).
 
 ## Preguntas frecuentes
 
 | Duda | Explicación |
 | --- | --- |
-| ¿Dónde veo la versión instalada? | En CFG, a la derecha de la tercera fila del firmware de main. |
+| ¿Dónde veo la versión instalada? | En CFG, a la derecha de la segunda fila. |
 | El contador está en cero, aunque ya inicié. | Todavía puede estar esperando alcanzar la temperatura del primer paso. Las horas cuentan después. |
 | El tiempo total no coincide con las 11 h del ejemplo. | Las 11 h son solo mantenimiento; faltan las esperas para subir o bajar la temperatura. |
 | Guardé P01: ¿cómo lo uso? | Entrá a PRG > P01 > Elegir P01. El pie muestra P01 PARADO; INICIO comienza el ciclo. PRG pasa a P01 mientras corre. |
@@ -663,7 +925,8 @@ Las instrucciones para iniciarlo están al final, en
 ## Instalación y documentación técnica
 
 Para compilar, instalar por USB/OTA o consultar pinout, almacenamiento y compatibilidad,
-ver la [referencia técnica](docs/REFERENCIA_TECNICA.md). Para practicar sin equipo,
+ver la [referencia técnica](docs/REFERENCIA_TECNICA.md) y el
+[runbook para carga OTA desde Debian](docs/RUNBOOK_OTA_DEBIAN.md). Para practicar sin equipo,
 ejecutá `make mockup` y consultá el [README del simulador](mockup/README.md).
 
 Las fuentes publicadas están en [Releases](https://github.com/pablopeu/deshidratador/releases).

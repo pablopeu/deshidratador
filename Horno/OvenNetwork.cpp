@@ -5,6 +5,8 @@
 #include "TelegramPrograms.h"
 #include "StationRetry.h"
 #include <ArduinoOTA.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/ArduinoOTA
+#include <ESPmDNS.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/ESPmDNS
+#include <mdns.h>  // https://github.com/espressif/esp-protocols/tree/master/components/mdns
 #include <WiFi.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/WiFi
 #include <WiFiClientSecure.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/NetworkClientSecure
 #include <WiFiManager.h>  // https://github.com/tzapu/WiFiManager
@@ -47,6 +49,14 @@ constexpr char telegramHelp[] =
     "/estado: temperatura, fase, contador y paso.\n"
     "/iniciar: ciclo NUEVO desde cero y primer paso; requiere estar sin falla.\n"
     "/detener: cancela todo, tambien una reanudacion pendiente por sensor.\n\n"
+    "Resistencia por SSR y ventilador independiente. Al finalizar, ENFRIANDO: resistencia OFF, "
+    "ventilador hasta 35 C durante 30 s o maximo 20 min. Con sensor invalido completa el limite. "
+    "OTA espera el fin del enfriamiento. /iniciar puede comenzar un ciclo nuevo; "
+    "/detener apaga ambas salidas.\n\n"
+    "CFG > PID-Autotune (solo local): Histeresis, PI o PID calibrado. Sin calibracion usa histeresis. "
+    "Autotune local confirmado: 30-75 C, hasta 45 min, sin contar horas de secado. "
+    "Al terminar, revisar y Guardar control; no inicia un ciclo. PI/PID usan ventanas SSR de 2 s. "
+    "Durante autotune siguen disponibles las consultas, /detener y /pantalla.\n\n"
     "Sensor y recuperacion:\n"
     "Ante falla, salida OFF inmediata. En un ciclo activo, con una lectura correcta de "
     "hasta 5 s de antiguedad y <83 C, observa hasta 5 s. Si confirma 3 lecturas frescas <83 C durante "
@@ -70,6 +80,8 @@ constexpr char telegramHelp[] =
     "Atajos: /sub A 80 2; /programa P01 A-B-A-C; /nombre P01 FRUTAS; /usar P01; "
     "/manual; /borrar P01. Nombres ASCII de hasta 8 caracteres.\n"
     "/cancelar: descarta el borrador.\n"
+    "/pantalla: resincroniza solo el LCD y redibuja la vista.\n"
+    "Los avisos y /estado muestran el diagnostico de fallas. ERROR SISTEMA se reconoce en el LCD.\n\n"
     "Ayuda, /ayuda o /help: muestra este texto sin cerrar el borrador.";
 static_assert(sizeof(telegramHelp) < 4096, "Ayuda dentro del limite de Telegram");
 // Construir texto de estado a partir de una copia recibida de control.
@@ -84,11 +96,53 @@ String report(const Snapshot& s)
                   remaining = (uint32_t)s.hours * 60u > m ? (uint32_t)s.hours * 60u - m : 0;
     snprintf(b, sizeof(b),
              "Estado: %s\nTemperatura: %s / %d C\nTiempo: %d h\nTranscurrido: "
-             "%02lu:%02lu\nRestante: %02lu:%02lu\nResistencia y ventilador: %s\nRTC: %s",
+             "%02lu:%02lu\nRestante: %02lu:%02lu\nResistencia SSR: %s\nVentilador: %s\nRTC: %s",
              s.program.combined() && s.phase == Phase::Preheat ? "ESPERA TEMP" : phaseName(s.phase),
              t, s.temp, s.hours, m / 60, m % 60, remaining / 60, remaining % 60,
-             s.relay ? "ON" : "OFF", s.rtcOK ? "OK" : "ERROR");
+             s.relay ? "ON" : "OFF", s.fan ? "ON" : "OFF", s.rtcOK ? "OK" : "ERROR");
     String result(b);
+    if (s.diagnostic[0])
+    {
+        result += "\nDiagnostico: ";
+        result += s.diagnostic;
+    }
+    snprintf(b, sizeof(b), "\nControl: %s; potencia solicitada %.0f%%; calibracion: %s",
+             controlName(s.control.mode), s.power, s.control.calibrated() ? "SI" : "NO");
+    result += b;
+    if (s.tune != TuneState::None)
+    {
+        snprintf(b, sizeof(b), "\nAutotune: %s; objetivo %lu C. %s", tuneName(s.tune),
+                 (unsigned long)s.tuneTarget,
+                 s.tune == TuneState::Ready ? "Revisar y Guardar solo en CFG > PID-Autotune."
+                                           : "Inicio y guardado solo locales.");
+        result += b;
+        if (s.tune == TuneState::Unstable)
+        {
+            describeTuneInstability(b, sizeof(b), s.tuneStability);
+            result += "\n";
+            result += b;
+            const auto& d = s.tuneStability;
+            if (d.reason != TuneInstability::None)
+            {
+                snprintf(b, sizeof(b),
+                         "\n4 ciclos (amplitud C / periodo s): %.2f/%.1f, %.2f/%.1f, %.2f/%.1f, %.2f/%.1f.",
+                         d.amplitudes[0], d.periods[0] / 1000.0f,
+                         d.amplitudes[1], d.periods[1] / 1000.0f,
+                         d.amplitudes[2], d.periods[2] / 1000.0f,
+                         d.amplitudes[3], d.periods[3] / 1000.0f);
+                result += b;
+            }
+        }
+        if (s.tune == TuneState::Running)
+        {
+            snprintf(b, sizeof(b), "\nEnsayo: %lu:%02lu; periodos %u/5, maximo 45 min.",
+                     (unsigned long)(s.tuneElapsed / 60000),
+                     (unsigned long)(s.tuneElapsed / 1000 % 60), s.tuneCycles);
+            result += b;
+        }
+    }
+    if (s.cooling)
+        result += "\nENFRIANDO: hasta 35 C durante 30 s o maximo 20 min. OTA espera; /iniciar comienza nuevo.";
     if (s.program.combined())
     {
         const uint64_t left = s.program.totalMs() - s.program.passedMs(s.elapsedMs);
@@ -326,6 +380,8 @@ void task(void*)
     ArduinoOTA.setHostname(cfg::OTA_HOSTNAME);
     ArduinoOTA.setPort(cfg::OTA_PORT);
     ArduinoOTA.setPassword(cfg::OTA_PASSWORD);
+    // Mantener el nombre local aunque se retire el anuncio de actualizaciones.
+    ArduinoOTA.setMdnsEnabled(false);
     ArduinoOTA.setRebootOnSuccess(true);
     ArduinoOTA.onStart(
         []()
@@ -351,9 +407,17 @@ void task(void*)
             Serial.printf("OTA: error %u\n", (unsigned)error);
         });
     bool otaStarted = false;
+    bool mdnsStarted = false, otaAdvertised = false;
+    constexpr uint32_t otaDiscoveryRetryMs = 2000;
+    uint32_t lastOtaDiscoveryAttempt = 0;
     // Dejar de anunciar OTA cuando el ciclo esta activo, no hay WiFi o se abre el portal.
     auto stopOTA = [&]()
     {
+        if (otaAdvertised)
+        {
+            MDNS.disableArduino();
+            otaAdvertised = false;
+        }
         if (otaStarted)
         {
             ArduinoOTA.end();
@@ -588,8 +652,29 @@ void task(void*)
             {
                 ArduinoOTA.begin();
                 otaStarted = true;
-                Serial.printf("OTA: %s.local (%s), puerto %u\n", cfg::OTA_HOSTNAME,
-                              WiFi.localIP().toString().c_str(), cfg::OTA_PORT);
+                lastOtaDiscoveryAttempt = now - otaDiscoveryRetryMs;
+                Serial.printf("OTA: %s, puerto %u\n", address.toString().c_str(), cfg::OTA_PORT);
+            }
+            if (!otaAdvertised && now - lastOtaDiscoveryAttempt >= otaDiscoveryRetryMs)
+            {
+                lastOtaDiscoveryAttempt = now;
+                if (!mdnsStarted)
+                    mdnsStarted = MDNS.begin(cfg::OTA_HOSTNAME);
+                if (mdnsStarted)
+                {
+                    // Mismos datos que ArduinoOTA para que el IDE solicite la clave.
+                    mdns_txt_item_t txt[] = {
+                        {"board", ARDUINO_VARIANT}, {"tcp_check", "no"},
+                        {"ssh_upload", "no"}, {"auth_upload", "yes"}
+                    };
+                    const esp_err_t result = mdns_service_add(nullptr, "_arduino", "_tcp",
+                                                              cfg::OTA_PORT, txt, 4);
+                    otaAdvertised = result == ESP_OK;
+                    if (otaAdvertised)
+                        Serial.printf("OTA: anunciado %s.local\n", cfg::OTA_HOSTNAME);
+                    else
+                        Serial.printf("OTA: fallo anuncio mDNS (%s)\n", esp_err_to_name(result));
+                }
             }
             ArduinoOTA.handle();
             // Success normally reboots before returning. On failure, the old app continues.
@@ -683,6 +768,8 @@ void task(void*)
                                 c.action = Action::Start;
                             else if (text == "Detener" || text == "/detener")
                                 c.action = Action::Stop;
+                            else if (telegramScreenReset(text.c_str()))
+                                c.action = Action::ResetDisplay;
                             else if (telegramSensorReset(text.c_str()))
                                 c.action = Action::ResetSensorFault;
                             else if (telegramSensorRestart(text.c_str()) &&
@@ -773,7 +860,10 @@ void task(void*)
                                     String out = r.ok ? String("")
                                                       : String("Operacion rechazada: ") +
                                                             rejectText(r.reason) + ".\n";
-                                    out += report(r.state);
+                                    if (c.action == Action::ResetDisplay && r.ok)
+                                        out = "Recuperacion del LCD solicitada.";
+                                    else
+                                        out += report(r.state);
                                     if (c.action == Action::RestartSensorCycle && r.ok)
                                     {
                                         programDialog.reset();

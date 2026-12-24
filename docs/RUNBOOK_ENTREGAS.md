@@ -53,6 +53,11 @@ ASCII y nombres en mayúsculas. El resaltado invertido pertenece al mockup. Camb
 el editor o su localStorage no cambia las fuentes: llevar lo confirmado a
 Horno/HelpText.h y a los valores iniciales de mockup/ui.js. Revisar programas y CFG.
 
+**Ilustraciones del README:** ejecutar `python3 scripts/render-readme.py` para
+regenerar todas las pantallas LCD con Display.cpp actual, incluidos CGRAM y cursor.
+Revisar los datos de ejemplo, las imágenes nuevas y la captura HTML del editor de
+ayudas. Son ilustraciones, no fotografías ni evidencia de hardware.
+
 **Mapa y simulador:** revisar el comportamiento, no solo cambiar la versión impresa.
 El mockup no emula necesariamente cada función del firmware: mantener explícitas
 sus limitaciones en mockup/README.md y no presentar una simulación como prueba física.

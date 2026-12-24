@@ -79,3 +79,50 @@ test('mockup y firmware comparten cinco patrones, diez dígitos y c minúscula s
         assert.ok(rows.flat().every(c=>c.charCodeAt(0)!==0 && c.charCodeAt(0)!==1));
     }
 });
+
+test('FIN solo al completar: centrado, primer gesto sin acciones y no reaparece',()=>{
+    for(const input of ['press','rotate']) {
+        const m=manual();m.state.run.elapsed=m.state.run.hours*3600-1;m.tick(1);
+        assert.equal(m.state.run.phase,'Done');assert.equal(m.view().finish,true);
+        const rows=m.view().rows;
+        assert.equal(rows[0],' '.repeat(20));assert.equal(rows[3],' '.repeat(20));
+        for(const row of rows.slice(1,3)) {assert.equal(row.slice(0,4),'    ');assert.equal(row.slice(16),'    ');}
+        const state=JSON.stringify(m.state),focus=m.focus;
+        assert.equal(m.relay,false);assert.equal(m.fan,true);
+        if(input==='press') m.press();else m.rotate(4);
+        assert.equal(m.view().finish,false);assert.equal(m.editing,null);assert.equal(m.focus,focus);
+        assert.equal(JSON.stringify(m.state),state);assert.equal(m.cooling,true);assert.equal(m.fan,true);
+        m.tick(60);assert.equal(m.view().finish,false);
+        const restored=new Model(m.state);assert.equal(restored.view().finish,false);
+        m.start();m.state.run.elapsed=m.state.run.hours*3600-1;m.tick(1);
+        assert.equal(m.view().finish,true);
+    }
+});
+
+test('FIN no cubre fallas o menus, y no aparece entre pasos ni por PARAR',()=>{
+    const m=manual();m.home('config');m.press();m.state.run.elapsed=m.state.run.hours*3600-1;m.tick(1);
+    assert.equal(m.page,'config');assert.equal(m.view().finish,false);
+    m.rotate(1);m.tick(5);assert.equal(m.view().finish,false);
+    for(const phase of ['SensorFault','Overheat','StorageFault','SystemFault']) {
+        const faulted=manual();faulted.state.run.elapsed=faulted.state.run.hours*3600-1;faulted.tick(1);
+        assert.equal(faulted.view().finish,true);faulted.state.run.phase=phase;
+        assert.equal(faulted.view().finish,false);
+    }
+    const stopped=manual();stopped.stop();assert.equal(stopped.view().finish,false);
+    const p=new Model();p.loadExample();p.state.selected=0;p.start();
+    for(const [temperature,hours] of [[80,2],[50,3],[80,2],[60,4]]) {
+        p.setTemperature(temperature);
+        const last=p.state.run.index===3;
+        for(let i=0;i<hours;i++)p.advanceHour();
+        assert.equal(p.view().finish,last);
+    }
+});
+
+test('FIN reutiliza segmentos y agrega solo la diagonal 7; fuente igual al firmware',()=>{
+    const header=fs.readFileSync(require.resolve('../Horno/LargeFinish.h'),'utf8');
+    assert.deepEqual(header.match(/DIAGONAL\[8\] = \{([^}]+)\}/)[1].split(',').map(Number),font.finishDiagonal);
+    const rows=Array.from({length:4},()=>Array(20).fill('x'));font.drawFinish(rows);
+    assert.equal(rows[0].join(''),' '.repeat(20));assert.equal(rows[3].join(''),' '.repeat(20));
+    assert.equal(rows.flat().filter(c=>c.charCodeAt(0)===7).length,2);
+    assert.ok(rows.flat().every(c=>c===' ' || [2,3,4,5,7].includes(c.charCodeAt(0))));
+});
