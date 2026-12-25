@@ -3,6 +3,8 @@ Para cargar la última versión estable desde Debian, con el horno parado y el v
 cd /home/pablo/horno
 ./scripts/ota-latest.sh
 
-El script selecciona la última release estable de GitHub, compila su tag y pide la clave OTA de forma oculta. Si el nombre local no resuelve, podés pasarle la IP del horno:
+El script selecciona la última release estable de GitHub, compila su tag y carga la aplicación. La clave OTA la toma de Horno/Secrets.h, así que no la pide. Si el nombre local no resuelve, podés pasarle la IP del horno:
 
 ./scripts/ota-latest.sh 192.168.68.125
+
+Si el envío falla (horno en ciclo, enfriando o con el portal abierto), repetí el mismo comando cuando esté disponible: reutiliza la compilación y no vuelve a pedir la clave. Solo recompila si cambió la release o Horno/Secrets.h.

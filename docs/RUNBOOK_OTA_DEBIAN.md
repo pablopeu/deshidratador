@@ -28,10 +28,11 @@ cd /home/pablo/horno
 ./scripts/ota-latest.sh
 ```
 
-El script consulta la última release estable en GitHub, compila su tag en un
-worktree temporal y carga la aplicación por OTA. Usa `horno-esp32.local` por
-defecto y pide la clave en forma oculta, salvo que ya esté en el entorno mediante
-`OTA_PASSWORD`. También admite una IP como argumento. Por ejemplo:
+El script consulta la última release estable en GitHub, compila su tag en el
+worktree `.local/ota-latest` y carga la aplicación por OTA. Usa `horno-esp32.local`
+por defecto. La clave OTA sale de `OTA_PASSWORD` si está en el entorno; si no, de
+`Horno/Secrets.h`, el mismo archivo con el que se compila el firmware, y solo si
+falta la pide en forma oculta. También admite una IP como argumento. Por ejemplo:
 
 ```bash
 OTA_LOCAL_IP=192.168.68.117 ./scripts/ota-latest.sh 192.168.68.125
@@ -39,6 +40,13 @@ OTA_LOCAL_IP=192.168.68.117 ./scripts/ota-latest.sh 192.168.68.125
 
 Para comprobar la descarga y la compilación sin contactar al ESP32, usá
 `./scripts/ota-latest.sh --build-only`.
+
+El worktree y el binario de la última release se conservan entre corridas con un
+sello (tag, `Secrets.h` y versión del CLI). Si el envío falla, por ejemplo porque
+el horno está en un ciclo, enfriando o con el portal abierto, esperá a que esté
+disponible y repetí el mismo comando: reutiliza la compilación y no vuelve a pedir
+la clave. Si cambia el tag o `Secrets.h`, recompila. Para retirar la caché:
+`git worktree remove --force .local/ota-latest` y borrar `.local/ota-latest.sello`.
 
 ### Cargar un tag específico
 

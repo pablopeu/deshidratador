@@ -326,7 +326,10 @@ OFF. No comenzar OTA durante cooldown. El nombre mDNS permanece;
 el anuncio _arduino._tcp y la escucha OTA vuelven al liberar control con ambas salidas OFF.
 Bloquear rutas WiFiManager /update y /u. No abrir servicios a Internet ni desactivar
 firewall. Credenciales vigentes solo en Horno/Secrets.h ignorado; ejemplo vacio versionado.
-Scripts leen clave OTA por entorno o prompt oculto y no la imprimen ni exponen por argv.
+Scripts leen clave OTA por entorno, de Horno/Secrets.h o por prompt oculto y no la imprimen ni
+exponen por argv. scripts/ota-latest.sh conserva en .local/ota-latest el worktree y el binario de
+la ultima release con un sello de tag, Secrets.h y CLI: repetir el comando no recompila si nada
+cambio y un envio fallido no borra la compilacion.
 
 ## Toolchain, Git y entrega
 

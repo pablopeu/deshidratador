@@ -1756,3 +1756,16 @@ normales del SSR quedan fuera del disparo.
   confirmado. Sin caracteres mezclados pero con errores: el bus sigue fallando y
   lo arregla la recuperación por error. Con caracteres mezclados: restaurar la
   resincronización periódica.
+
+## 2026-12-25 — scripts de OTA: reutilizar la compilación y no volver a pedir la clave
+
+- `scripts/ota-latest.sh` conserva `.local/ota-latest` con la compilación de la última
+  release y un sello de tag, `Secrets.h` y CLI. Comprobado en Debiandev con
+  `--build-only`: la primera corrida compiló v2.0.15 en 1 min 6 s; la segunda
+  reutilizó el binario en 1,5 s; modificar `Secrets.h` forzó recompilar y al
+  restaurarlo recompiló y dejó la caché válida otra vez. No se envió nada al horno.
+- `scripts/ota.py` toma la clave OTA de `OTA_PASSWORD`, si no de `Horno/Secrets.h`
+  y solo si falta la pide de forma oculta; se probó la precedencia y la
+  decodificación de escapadas del literal sin imprimir el valor.
+- Se retiró el registro de un worktree temporal varado de una corrida anterior
+  interrumpida.

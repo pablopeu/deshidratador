@@ -93,7 +93,11 @@ make ota HOST=horno-esp32.local
 # Retorno TCP opcional: OTA_LOCAL_PORT=puerto
 ```
 
-La clave se pide de forma oculta; también se acepta OTA_PASSWORD por entorno.
+La clave se toma de OTA_PASSWORD si está en el entorno; si no, de
+`cfg::OTA_PASSWORD` en `Horno/Secrets.h`, y si falta se pide de forma oculta.
+`scripts/ota-latest.sh` guarda en `.local/ota-latest` la compilación de la última
+release con un sello de tag, `Secrets.h` y CLI: repetir el comando no recompila si
+nada cambió y un envío fallido no borra el binario.
 No poner secretos en comandos guardados ni activar trazas Bash. Se usa espota.py
 del core fijado. La LAN debe permitir UDP 3232 y la conexión TCP de retorno.
 El script no detiene un ciclo ni intenta USB como alternativa si falla OTA.
