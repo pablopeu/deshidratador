@@ -131,6 +131,7 @@ bool Display::finishTransmission()
 {
     if (Wire.endTransmission() == 0)
         return true;
+    ++errorCount;
     requestRecovery();
     return false;
 }
@@ -201,6 +202,7 @@ Display::Recovery Display::serviceRecovery()
         return Recovery::InProgress;
     }
     recoveryStep = 0;
+    ++recoveryCount;
     memset(previous, 0, sizeof(previous));
     cursorCol = cursorRow = -1;
     force = true;

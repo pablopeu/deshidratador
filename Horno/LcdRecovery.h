@@ -6,15 +6,12 @@ class LcdRecovery
 {
     static constexpr uint32_t InputQuietMs = 180;
     static constexpr uint32_t InputRecoveryMs = 15000;
-    static constexpr uint32_t PeriodicMs = 300000;
-    static constexpr uint32_t HeaterPeriodicMs = 90000;
     static constexpr uint32_t SwitchQuietMs = 650;
     uint32_t switchedAt = 0;
     uint32_t lastInput = 0, lastRecovery = 0;
     bool fanSeen = false, heaterSeen = false, pending = false;
     bool wasOperating = false, fanWasOn = false;
     bool inputPending = false;
-    bool heaterOn = false;
 
 public:
     void input(uint32_t now)
@@ -43,9 +40,11 @@ public:
         heaterSeen = operating && (heaterSeen || heater);
         wasOperating = operating;
         fanWasOn = fan;
-        heaterOn = heater;
     }
 
+    // Desde 2.0.15 no hay recuperacion periodica: prueba de campo de si el bus a 50 kHz
+    // alcanza por si solo. Quedan las conmutaciones de ciclo, el mando del encoder y
+    // los errores de transmision, que solicitan la recuperacion desde Display.
     bool due(uint32_t now)
     {
         if (pending)
@@ -55,9 +54,7 @@ public:
             pending = false;
             return true;
         }
-        const uint32_t sinceRecovery = now - lastRecovery;
-        const uint32_t periodic = heaterOn ? HeaterPeriodicMs : PeriodicMs;
-        return now - lastInput >= InputQuietMs &&
-               (sinceRecovery >= periodic || (inputPending && sinceRecovery >= InputRecoveryMs));
+        return inputPending && now - lastInput >= InputQuietMs &&
+               now - lastRecovery >= InputRecoveryMs;
     }
 };

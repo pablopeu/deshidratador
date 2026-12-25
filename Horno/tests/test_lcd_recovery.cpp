@@ -57,26 +57,33 @@ int main()
     local.observe(400100, true, true, false);
     assert(!local.due(400749) && local.due(400750));
     local.finished(400950);
-    assert(!local.due(415950) && local.due(700950));
+    // Sin recuperacion periodica: el tiempo por si solo nunca la dispara.
+    assert(!local.due(415950) && !local.due(700950) && !local.due(10000000));
+    local.input(700000);
+    assert(!local.due(700179) && local.due(700180));
 
     LcdRecovery rollover;
     rollover.finished(0xfffff000u);
     rollover.input(11900);
     assert(!rollover.due(12079) && rollover.due(12080));
     rollover.finished(12300);
-    assert(!rollover.due(312299) && rollover.due(312300));
+    assert(!rollover.due(312299) && !rollover.due(312300));
+    rollover.input(312000);
+    assert(!rollover.due(312179) && rollover.due(312180));
 
+    // Prueba de campo desde 2.0.15: ni 90 s de resistencia activa ni una hora de ciclo
+    // disparan una recuperacion; solo el primer ON de cada salida.
     LcdRecovery heating;
     heating.finished(1000);
     heating.observe(1200, true, true, true);
     assert(heating.due(1850));
     heating.finished(2000);
-    assert(!heating.due(91999));
-    assert(heating.due(92000));
-    heating.observe(92000, true, true, false); // Pulso normal, intervalo de reposo.
-    assert(!heating.due(92000) && !heating.due(301999) && heating.due(302000));
+    assert(!heating.due(92000) && !heating.due(302000) && !heating.due(3602000));
+    heating.observe(92000, true, true, false); // Pulso normal del SSR: no rearma.
+    assert(!heating.due(92001) && !heating.due(92651));
     heating.observe(92001, true, true, true);
-    assert(heating.due(92001)); // Al volver a pedir calor, se aplica el intervalo corto.
+    assert(!heating.due(92652));
 
-    puts("PASS LCD recovery coalesces output changes and encoder bursts, rate-limits requests and handles periodic recovery and rollover");
+    puts("PASS LCD recovery coalesces output changes and encoder bursts, rate-limits requests, "
+         "never fires on a timer and handles rollover");
 }

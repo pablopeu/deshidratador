@@ -11,6 +11,9 @@ class Display
     void requestRecovery();
     Recovery serviceRecovery();
     bool recovering() const { return recoveryStep != 0; }
+    // Diagnostico en RAM desde el arranque: transmisiones fallidas y resincronizaciones hechas.
+    uint32_t busErrors() const { return errorCount; }
+    uint32_t recoveries() const { return recoveryCount; }
     void rotate(int d, const Snapshot& s, const ProgramLibrary* library = nullptr);
     void press(const Snapshot& s, const ProgramLibrary* library = nullptr);
     void render(const Snapshot& s, const ProgramLibrary* library = nullptr);
@@ -78,6 +81,7 @@ class Display
     uint8_t recoveryStep = 0;
     uint32_t recoveryAt = 0;
     uint16_t recoveryStartDelay = 5;
+    uint32_t errorCount = 0, recoveryCount = 0;
     bool finishTransmission();
     bool writeCommand(uint8_t command);
     void writeChanges(char (&rows)[4][21]);

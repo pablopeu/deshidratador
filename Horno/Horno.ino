@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v2.0.14
+// Horno de deshidratacion ESP32 - v2.0.15
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -159,6 +159,8 @@ Snapshot snapshot()
     state.stoppedCycle = active(oven.stoppedPhase);
     state.ota = networkOTAUpdating();
     state.preheatMs = oven.preheatElapsed(now);
+    state.lcdErrors = display.busErrors();
+    state.lcdRecoveries = display.recoveries();
     state.power = oven.control.enabled() && !oven.tune.running()
                       ? oven.regulator.percent() : physical.heater ? 100 : 0;
     return state;

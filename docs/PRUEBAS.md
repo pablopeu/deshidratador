@@ -1730,3 +1730,29 @@ normales del SSR quedan fuera del disparo.
 - Sin cambios en control, persistencia térmica ni protecciones. LCD sin cambios.
 - Pendiente verificar con el bot real: el informe normal, `/debug` alternando y que
   se recuerde tras un reinicio.
+
+## 2026-12-25 — 2.0.15: prueba de campo sin resincronización periódica del LCD
+
+- 188 bloques nativos y 39 pruebas JavaScript aprobados. `LcdRecovery` ya no
+  dispara por tiempo: se comprobó que ni 90 s de resistencia activa ni una hora
+  de ciclo la disparan, que los pulsos del SSR no la rearman y que siguen
+  actuando el primer ON de cada salida, parar/finalizar, el apagado del
+  ventilador de enfriamiento y el gesto del encoder (15 s entre recuperaciones),
+  con desborde de millis.
+- Diagnóstico nuevo en RAM: `Display` cuenta las transmisiones fallidas y las
+  resincronizaciones completadas; `/debug` los informa. Se comprobó con el doble
+  del bus que un NACK en la recuperación, un NACK de trama y un NACK de cursor
+  suman un error cada uno y que cada secuencia completa suma una
+  resincronización.
+- Compilación ESP32: 1.339.648 / 1.966.080 bytes (68,14 %) y RAM global de
+  61.904 bytes. Dos slots OTA verificados. Chromium comprobó el sitio exportado
+  con `v2.0.15`.
+- Es una prueba de campo pedida por el usuario para saber si el bus a 50 kHz
+  resuelve por sí solo los caracteres mezclados. Sin control, persistencia ni
+  protecciones modificados.
+- Pendiente en el horno (no ejecutado): un ciclo completo mirando el LCD,
+  sobre todo con la resistencia conmutando, y leer en `/debug` los errores de
+  I²C y las resincronizaciones. Sin caracteres mezclados y cero errores:
+  confirmado. Sin caracteres mezclados pero con errores: el bus sigue fallando y
+  lo arregla la recuperación por error. Con caracteres mezclados: restaurar la
+  resincronización periódica.

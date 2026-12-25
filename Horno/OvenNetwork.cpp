@@ -191,14 +191,15 @@ String debugReport(const Snapshot& s, bool includeCycleFaults, const SensorCount
     static const char* const phaseDebug[] = {"Idle",    "Preheat",  "Running", "Done",
                                              "SensorFault", "Overheat", "StorageFault",
                                              "SystemFault"};
-    static const char* const waitDebug[] = {"sin espera", "subida", "bajada"};
+    static const char* const waitDebug[] = {"sin paso", "subida", "bajada"};
     char b[300];
     String result = "\n--- DEBUG ---";
     const unsigned phase = (unsigned)s.phase;
     const unsigned wait = s.program.wait <= 2 ? s.program.wait : 0;
     if (s.program.combined())
         snprintf(b, sizeof(b),
-                 "\nFase: %s | paso %lu/%lu | espera %s | %lu s en espera | parada guardada %s",
+                 "\nFase: %s | paso %lu/%lu | direccion del paso: %s | %lu s en espera | parada "
+                 "guardada %s",
                  phaseDebug[phase < 8 ? phase : 7], (unsigned long)s.program.index + 1,
                  (unsigned long)s.program.count, waitDebug[wait],
                  (unsigned long)(s.preheatMs / 1000u), s.stoppedCycle ? "si" : "no");
@@ -210,10 +211,12 @@ String debugReport(const Snapshot& s, bool includeCycleFaults, const SensorCount
     snprintf(b, sizeof(b),
              "\nResistencia SSR (GPIO %d): %s; ventilador, rele GPIO %d: %s\n"
              "Control: %s; potencia solicitada %.0f%%; calibracion: %s\n"
-             "RTC: %s; OTA en curso: %s",
+             "RTC: %s; OTA en curso: %s\n"
+             "LCD: %lu errores de I2C; %lu resincronizaciones desde el arranque",
              cfg::HEATER_SSR, s.relay ? "ON" : "OFF", cfg::FAN_RELAY, s.fan ? "ON" : "OFF",
              controlName(s.control.mode), s.power, s.control.calibrated() ? "SI" : "NO",
-             s.rtcOK ? "OK" : "ERROR", s.ota ? "si" : "no");
+             s.rtcOK ? "OK" : "ERROR", s.ota ? "si" : "no", (unsigned long)s.lcdErrors,
+             (unsigned long)s.lcdRecoveries);
     result += b;
     if (s.diagnostic[0])
     {

@@ -601,6 +601,7 @@ int main()
     draw(recovery, running);
     assert(FakeLcd::writes == writesBeforeRedraw + 80);
     assert(!recovery.read(action, value));
+    assert(recovery.recoveries() == 2 && recovery.busErrors() == 0);
 
     recovery.requestRecovery();
     Wire.error = 2;
@@ -614,10 +615,13 @@ int main()
     ++fakeMillis;
     assert(recovery.serviceRecovery() == Display::Recovery::InProgress);
     assert(Wire.transactions == beforeFailure + 2 && Wire.bytes.size() == 3);
+    // El diagnostico cuenta la transmision fallida; la resincronizacion al completarse.
+    assert(recovery.busErrors() == 1 && recovery.recoveries() == 2);
     puts("PASS LCD resync uses bounded bus steps, redraws and retries a NACK after backoff");
 
     Display lostWrite;
     beginTestDisplay(lostWrite);
+    assert(lostWrite.recoveries() == 1 && lostWrite.busErrors() == 0);
     const int beforeLostWrite = FakeLcd::writes;
     const unsigned beforeFrame = Wire.transactions;
     Wire.error = 2;
@@ -635,6 +639,7 @@ int main()
     const int beforeRecoveredDraw = FakeLcd::writes;
     draw(lostWrite, running);
     assert(FakeLcd::writes == beforeRecoveredDraw + 80);
+    assert(lostWrite.busErrors() == 1 && lostWrite.recoveries() == 2);
     puts("PASS LCD frame NACK aborts the write, initiates recovery and redraws all 80 cells");
 
     Wire.error = 3;
@@ -651,6 +656,7 @@ int main()
     }
     draw(lostWrite, running);
     assert(!lostWrite.recovering() && FakeLcd::blinking && !lostWrite.read(action, value));
+    assert(lostWrite.busErrors() == 2 && lostWrite.recoveries() == 3);
     puts("PASS LCD cursor NACK schedules recovery and preserves the active edit");
 
     Display tuneTimeout;

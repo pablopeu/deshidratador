@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión 2.0.14](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.14).
+Esta guía corresponde a la [versión 2.0.15](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.15).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -98,10 +98,13 @@ desde la última de esas conmutaciones. La pantalla puede mostrar una pausa
 breve antes de volver a dibujarse. El aviso y los menús conservan su estado.
 La resincronización no modifica la fase, el contador ni las salidas.
 También se programa al girar o pulsar el encoder, al terminar el gesto y con al
-menos 15 segundos entre recuperaciones por uso del mando. El intervalo periódico
-es de **90 segundos** con la resistencia activada y de **5 minutos** cuando
-está apagada. Si una transmisión al LCD falla, el firmware solicita una
-resincronización de la pantalla. El LCD y el RTC comparten el bus I²C a 50 kHz.
+menos 15 segundos entre recuperaciones por uso del mando. Desde la versión
+2.0.15 no hay resincronización periódica (antes, cada 90 segundos con la
+resistencia activada o 5 minutos apagada): es una prueba de campo para ver si el
+bus a 50 kHz alcanza por sí solo. Si una transmisión al LCD falla, el firmware
+solicita una resincronización de la pantalla. Con `/debug`, `/estado` informa
+cuántos errores de I²C y cuántas resincronizaciones hubo desde el arranque.
+El LCD y el RTC comparten el bus I²C a 50 kHz.
 
 ### Cuánto tiempo queda abierto cada menú
 

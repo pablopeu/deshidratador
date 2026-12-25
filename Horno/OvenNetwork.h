@@ -158,6 +158,7 @@ struct Snapshot
     bool stoppedCycle = false;
     bool ota = false;  // Actualizacion OTA en curso al armar la respuesta.
     uint32_t preheatMs = 0;  // Tiempo en Preheat sin contar el ciclo.
+    uint32_t lcdErrors = 0, lcdRecoveries = 0;  // Diagnostico del bus del LCD desde el arranque.
 };
 // Respuesta de la tarea de control al bot, con estado actualizado.
 struct Reply

@@ -387,12 +387,16 @@ El LCD se resincroniza después del primer ON del ventilador y de la resistencia
 por ciclo/ensayo, al detener/finalizar y al apagar el ventilador del enfriamiento.
 Agrupar conmutaciones en 650 ms, sin tratar los pulsos SSR como paradas. También
 resincronizar al terminar un gesto del encoder, con un mínimo de 15 s entre
-recuperaciones por el mando. En forma periódica, esperar 90 s con resistencia
-activa o 5 min con resistencia apagada. El bus I2C compartido opera a 50 kHz.
+recuperaciones por el mando. Desde 2.0.15 no hay resincronización periódica: es
+una prueba de campo de si el bus a 50 kHz alcanza por sí solo (antes 90 s con
+resistencia activa y 5 min apagada); si reaparecen caracteres mezclados,
+restaurarla. El bus I2C compartido opera a 50 kHz.
 Las escrituras de texto, CGRAM y cursor verifican el resultado de la transmisión.
 Un error solicita resincronización y, si el error persiste, reintenta con
 500 ms de espera. La secuencia restaura CGRAM y redibuja en transacciones
-acotadas. Preservar Wire, RTC, ESP32, ajustes, fase y salidas.
+acotadas. Preservar Wire, RTC, ESP32, ajustes, fase y salidas. Display cuenta en
+RAM las transmisiones fallidas y las resincronizaciones completadas desde el
+arranque; solo /debug las informa.
 
 Telegram /pantalla autorizado y fresco solicita la recuperación en el loop
 propietario. Se admite en ciclo, falla o autotune y se rechaza durante OTA.
