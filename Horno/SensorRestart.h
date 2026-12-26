@@ -83,14 +83,16 @@ SensorRestartResult recoverSensorAutomatically(Oven& oven, uint32_t now, bool ha
 }
 
 // Falla de sensor sin ciclo suspendido: al confirmar lecturas estables vuelve a Idle.
-// No inicia nada, conserva una parada guardada y verifica NVS y reserva antes de guardar.
-template <typename Reserve, typename Save>
+// No inicia nada ni habilita calor, asi que no toma la reserva de control: durante el
+// enfriamiento ya es del control y exigirla demoraba la recuperacion hasta que terminara.
+// Solo exige que no haya OTA en curso; conserva una parada guardada y verifica el guardado.
+template <typename Clear, typename Save>
 SensorRestartResult recoverIdleSensorAutomatically(Oven& oven, uint32_t now, bool hardwareOK,
-                                                   Reserve reserve, Save save)
+                                                   Clear clear, Save save)
 {
     if (oven.sensorObserving() || !oven.sensorRestartReady(now))
         return SensorRestartResult::SensorNotReady;
-    if (!hardwareOK || !reserve())
+    if (!hardwareOK || !clear())
         return SensorRestartResult::Interlocked;
     if (!oven.recoverIdleSensor(now))
         return SensorRestartResult::SensorNotReady;
@@ -101,6 +103,46 @@ SensorRestartResult recoverIdleSensorAutomatically(Oven& oven, uint32_t now, boo
     }
     return SensorRestartResult::Reset;
 }
+
+// Falla de sensor sin ciclo: se recupera sola, asi que sin /debug solo merece aviso si
+// persiste. Con /debug se informa al entrar. Si la falla se aviso, la recuperacion tambien.
+class IdleFaultNotice
+{
+    static constexpr uint32_t GraceMs = 60000;
+    uint32_t since = 0;
+    bool pending = false, reported = false;
+
+   public:
+    void enter(uint32_t now)
+    {
+        since = now;
+        pending = true;
+        reported = false;
+    }
+    bool active() const
+    {
+        return pending;
+    }
+    bool due(uint32_t now, bool debug)
+    {
+        if (!pending || reported || (!debug && now - since < GraceMs))
+            return false;
+        reported = true;
+        return true;
+    }
+    bool reportedAlready() const
+    {
+        return reported;
+    }
+    // Cerrar al salir de SensorFault: devuelve si la falla llego a avisarse.
+    bool leave()
+    {
+        pending = false;
+        const bool wasReported = reported;
+        reported = false;
+        return wasReported;
+    }
+};
 
 // Una notificacion por enclavamiento/arranque; lecturas repetidas no generan una tormenta.
 class SensorRecoveryNotice

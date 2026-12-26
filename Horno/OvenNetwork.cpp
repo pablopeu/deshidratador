@@ -36,6 +36,8 @@ std::atomic<unsigned> otaProgress{0};
 std::atomic<uint32_t> stationIP{0};
 std::atomic<uint32_t> cycleStatus{0};
 std::atomic<int> disconnectReason{-1};
+// /debug activo: decide desde el control si un episodio de sensor sin ciclo se informa.
+static std::atomic<bool> debugReports{false};
 OtaGate otaGate;
 // Buffers propios de red: evitar sumar varios KB al stack mientras TLS esta activo.
 Reply controlReply;
@@ -72,7 +74,8 @@ constexpr char telegramHelp[] =
     "aunque la espera sea larga o haya un reinicio normal. LCD: REVISANDO / ESPERE. "
     "Las fallas recuperadas se cuentan en /estado y el aviso periodico.\n"
     "Sin un ciclo suspendido (parado, finalizado o cooldown), sigue monitoreando; al confirmar "
-    "3 lecturas frescas <83 C durante 2 s vuelve solo a PARADO, sin iniciar.\n"
+    "3 lecturas frescas <83 C durante 2 s vuelve solo a PARADO, sin iniciar. Sin /debug solo se "
+    "avisa si la falla dura mas de 1 min.\n"
     "/reanudar (alias /reiniciar): retoma el ciclo interrumpido guardado, con su tiempo y "
     "paso. Si llevaba 7 de 8 h, queda 1 h. No suma la espera ni el apagon.\n"
     "Sin ciclo a retomar: no quedo identificado un ciclo interrumpido; puede ser una falla "
@@ -474,6 +477,7 @@ void task(void*)
     // /debug alterna el detalle tecnico de los informes; solo cambia su texto.
     constexpr char debugKey[] = "debug-report";
     bool debugOn = netStorageOK && p.getBool(debugKey, false);
+    debugReports = debugOn;
     auto beaconStatus = [&]()
     {
         const unsigned hours = beacon.interval();
@@ -958,7 +962,10 @@ void task(void*)
                                     p.getBool(debugKey, !wanted) != wanted)
                                     debugToggle = -1;
                                 else
+                                {
                                     debugOn = wanted;
+                                    debugReports = wanted;
+                                }
                             }
                             if (text == "Ayuda" || text == "/ayuda" || text == "/help")
                                 sendReply(telegramHelp, true, recipeKeyboard(programKeys));
@@ -1243,6 +1250,11 @@ bool networkBotReady()
 }
 
 // Interfaz del bloqueo OTA: reserva desde control antes de iniciar el horno.
+bool networkDebugReports()
+{
+    return debugReports.load();
+}
+
 bool networkReserveStart()
 {
     return otaGate.takeControl();

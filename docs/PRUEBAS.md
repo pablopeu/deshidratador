@@ -1769,3 +1769,26 @@ normales del SSR quedan fuera del disparo.
   decodificación de escapadas del literal sin imprimir el valor.
 - Se retiró el registro de un worktree temporal varado de una corrida anterior
   interrumpida.
+
+## 2026-12-26 — 2.0.16: avisos de sensor sin ciclo solo con `/debug`
+
+- 189 bloques nativos y 39 pruebas JavaScript aprobados. Nuevo bloque
+  `IdleFaultNotice`: sin `/debug` no avisa si la falla se recupera antes de 60 s; si
+  persiste, avisa una vez al cumplirse el minuto y otra al volver; con `/debug` avisa
+  al entrar y al volver; cierre al salir de SensorFault; desborde de millis dentro
+  del plazo.
+- Corrección de la recuperación sin ciclo (defecto de 2.0.13): exigía tomar la
+  reserva de control, que durante el enfriamiento ya es del control, y por eso
+  esperaba a que terminara el enfriamiento. Ahora solo exige que no haya OTA en
+  curso. Se comprobó que recupera con la reserva en poder del control y que la OTA
+  en curso la bloquea sin limpiar la falla.
+- Se replicó con las funciones reales el registro del usuario: falla de sonda durante
+  el enfriamiento sin `/debug` vuelve a PARADO en segundos con 0 mensajes y el
+  ventilador sigue; con `/debug`, 2 mensajes; falla breve en parado, 0 mensajes;
+  falla persistente, aviso al minuto y aviso al volver; OTA en curso con `/debug`,
+  aviso de que volverá solo y luego el de recuperación.
+- Compilación ESP32: 1.340.176 / 1.966.080 bytes (68,16 %) y RAM global de 61.920
+  bytes. Dos slots OTA verificados. Chromium comprobó el sitio exportado con
+  `v2.0.16`.
+- Sin cambios en el control térmico, la persistencia ni las protecciones. Sigue
+  pendiente la prueba de campo del LCD de la 2.0.15.

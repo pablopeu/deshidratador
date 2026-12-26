@@ -1,4 +1,4 @@
-// Horno de deshidratacion ESP32 - v2.0.15
+// Horno de deshidratacion ESP32 - v2.0.16
 
 #include <Arduino.h>  // https://github.com/espressif/arduino-esp32
 #include <Wire.h>  // https://github.com/espressif/arduino-esp32/tree/master/libraries/Wire
@@ -54,6 +54,7 @@ uint32_t conversionStart = 0, lastRequest = 0, lastSave = 0, lastRTC = 0, lastSt
 Phase announced = Phase::Idle;
 uint32_t announcedStep = 0, announcedSerial = 0;
 SensorRecoveryNotice sensorRecoveryNotice;
+IdleFaultNotice idleFaultNotice;
 Outputs physical;
 bool announcedCooling = false;
 TuneState announcedTune = TuneState::None;
@@ -274,21 +275,32 @@ void reconcile(uint32_t now)
     else if (!networkOTAUpdating() && oven.phase == Phase::SensorFault && !oven.sensorObserving())
     {
         // Sin ciclo suspendido (parado, finalizado o cooldown): vuelve solo a PARADO.
+        // No habilita calor: solo exige que no haya OTA, para no esperar el fin del enfriamiento.
         const auto result = recoverIdleSensorAutomatically(
             oven, now, storageOK && watchdogOK,
-            []() { return networkReserveStart(); }, [now]() { return persist(now); });
+            []() { return !networkOTAUpdating(); }, [now]() { return persist(now); });
         if (result == SensorRestartResult::Reset)
         {
             announced = oven.phase;
             announcedStep = oven.program.index;
             announcedSerial = oven.program.serial;
-            const char* notice = active(oven.stoppedPhase)
-                ? "Sensor recuperado automaticamente. El horno vuelve a PARADO; /resumir retoma el ciclo detenido."
-                : "Sensor recuperado automaticamente. El horno vuelve a PARADO; /iniciar arranca un ciclo nuevo.";
-            networkNotice(notice);
-            Serial.println(notice);
+            Serial.println("Sensor recuperado automaticamente. El horno vuelve a PARADO.");
+            // Sin /debug solo se avisa la recuperacion si la falla llego a avisarse.
+            if (idleFaultNotice.leave() || networkDebugReports())
+            {
+                const char* notice =
+                    active(oven.stoppedPhase)
+                        ? "Sensor recuperado automaticamente. El horno vuelve a PARADO; "
+                          "/resumir retoma el ciclo detenido."
+                        : "Sensor recuperado automaticamente. El horno vuelve a PARADO; "
+                          "/iniciar arranca un ciclo nuevo.";
+                networkNotice(notice);
+            }
         }
     }
+    // Cualquier otra salida de SensorFault (RESET local o remoto) cierra el aviso de falla ociosa.
+    if (oven.phase != Phase::SensorFault)
+        idleFaultNotice.leave();
     applyOutputs();
     networkCycleStatus(oven.program.serial, active(oven.phase));
     if (mayReleaseControl(oven, physical))
@@ -371,10 +383,33 @@ void reconcile(uint32_t now)
                      oven.phase == Phase::Preheat ? "ESPERA TEMPERATURA" : phaseName(announced));
         else
             snprintf(b, sizeof(b), "Horno: %s", phaseName(announced));
-        networkNotice(b);
-        Serial.println(b);
+        if (oven.phase == Phase::SensorFault)
+            Serial.println(b);  // Sin ciclo: avisa abajo solo si persiste o con /debug.
+        else
+        {
+            networkNotice(b);
+            Serial.println(b);
+        }
     }
-    if (sensorRecoveryNotice.poll(oven, now))
+    // Falla de sensor sin ciclo suspendido: se recupera sola y no cambia nada para el usuario.
+    // Con /debug se informa al entrar; sin /debug solo si pasa un minuto sin recuperarse,
+    // y en ese caso tambien se informa cuando vuelve.
+    if (oven.phase == Phase::SensorFault && !oven.sensorObserving())
+    {
+        if (!idleFaultNotice.active())
+            idleFaultNotice.enter(now);
+        if (idleFaultNotice.due(now, networkDebugReports()))
+        {
+            char b[sizeof(Notice::text)];
+            describeFault(b, sizeof(b), oven.phase, faultCause, bootReason, oven.fresh(now),
+                          oven.actual, oven.sensorFaultIssue, oven.overheatAt);
+            snprintf(b + strlen(b), sizeof(b) - strlen(b),
+                     " Sin ciclo activo; /iniciar no disponible hasta que responda.");
+            networkNotice(b);
+            Serial.println(b);
+        }
+    }
+    if (networkDebugReports() && sensorRecoveryNotice.poll(oven, now))
     {
         const char* b = active(oven.stoppedPhase)
                             ? "Sensor recuperado. El horno vuelve a PARADO automaticamente; "
@@ -928,7 +963,8 @@ void setup()
             snprintf(b, sizeof(b), "Alimentacion recuperada. Ciclo retomado sin contar el corte.");
         networkNotice(b);
     }
-    else if (fault(oven.phase) && !oven.sensorObserving())
+    // Una falla de sensor sin ciclo arranca sin aviso: reconcile la informa si persiste.
+    else if (fault(oven.phase) && !oven.sensorObserving() && oven.phase != Phase::SensorFault)
         networkNotice(snapshot().diagnostic);
     lastSave = millis();
     oven.lastTick = millis();

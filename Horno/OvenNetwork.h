@@ -185,6 +185,8 @@ uint32_t networkStationIP();
 bool networkAP();
 bool networkBotReady();
 
+// Informes con el detalle tecnico (/debug): decide si un episodio de sensor sin ciclo se avisa.
+bool networkDebugReports();
 // Reservar antes de iniciar; liberar tras ciclo/cooldown y ambas salidas OFF.
 bool networkReserveStart();
 void networkReleaseStart();

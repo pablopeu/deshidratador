@@ -51,10 +51,9 @@ int main()
     Oven idle = idleOven();
     sample(idle, 1000, NAN);
     assert(idle.phase == Phase::SensorFault && !idle.sensorObserving() && !idle.relay);
-    OtaGate gate;
+    OtaGate gate;  // Arranca reservado por Control, igual que durante el enfriamiento.
     Memory memory;
-    bool outputsOffDuringSave = false;
-    const auto reserve = [&]() { return gate.takeControl(); };
+    bool outputsOffDuringSave = false, clear = true;  // clear: sin OTA en curso.
     const auto save = [&]() {
         const Outputs out = requestedOutputs(idle, 2000, true, true, false);
         outputsOffDuringSave = !out.heater && !out.fan;
@@ -63,19 +62,18 @@ int main()
     sample(idle, 2000, 40);
     sample(idle, 3000, 40);
     assert(!idle.sensorRestartReady(3000) && !idle.recoverIdleSensor(3000));
-    assert(recoverIdleSensorAutomatically(idle, 3000, true, reserve, save) ==
+    assert(recoverIdleSensorAutomatically(idle, 3000, true, [&]() { return clear; }, save) ==
            SensorRestartResult::SensorNotReady);
     // OTA en curso: no recupera y conserva la falla.
-    gate.giveControl();
-    assert(gate.takeOta());
     sample(idle, 4000, 40);
     assert(idle.sensorRestartReady(4000) && idle.phase == Phase::SensorFault);
-    assert(recoverIdleSensorAutomatically(idle, 4000, true, reserve, save) ==
+    clear = false;
+    assert(recoverIdleSensorAutomatically(idle, 4000, true, [&]() { return clear; }, save) ==
            SensorRestartResult::Interlocked);
     assert(idle.phase == Phase::SensorFault);
-    gate.giveOta();
+    clear = true;
     // Hardware no sano tampoco.
-    assert(recoverIdleSensorAutomatically(idle, 4000, false, reserve, save) ==
+    assert(recoverIdleSensorAutomatically(idle, 4000, false, [&]() { return clear; }, save) ==
            SensorRestartResult::Interlocked);
     assert(idle.phase == Phase::SensorFault && memory.length == 0);
     // Una invalidacion reinicia la confirmacion.
@@ -85,7 +83,8 @@ int main()
     assert(!idle.sensorRestartReady(6000));
     sample(idle, 7000, 40);
     assert(idle.sensorRestartReady(7000));
-    assert(recoverIdleSensorAutomatically(idle, 7000, true, reserve, save) ==
+    // La reserva sigue en poder del control: no hace falta tomarla para volver a PARADO.
+    assert(recoverIdleSensorAutomatically(idle, 7000, true, [&]() { return clear; }, save) ==
            SensorRestartResult::Reset);
     assert(idle.phase == Phase::Idle && outputsOffDuringSave && memory.length == RUN_BYTES);
     RunRecord stored;
@@ -103,14 +102,11 @@ int main()
     sample(badSave, 2000, 40);
     sample(badSave, 3000, 40);
     sample(badSave, 4000, 40);
-    OtaGate gate2;
-    gate2.giveControl();  // El control libera la reserva antes de cada operacion.
     Memory broken;
     broken.fail = true;
-    const auto reserve2 = [&]() { return gate2.takeControl(); };
-    const auto save2 = [&]() { return writeRun(broken, runRecord(badSave, 0)); };
-    assert(recoverIdleSensorAutomatically(badSave, 4000, true, reserve2, save2) ==
-           SensorRestartResult::StorageFailed);
+    const auto saveBroken = [&]() { return writeRun(broken, runRecord(badSave, 0)); };
+    assert(recoverIdleSensorAutomatically(badSave, 4000, true, []() { return true; },
+                                          saveBroken) == SensorRestartResult::StorageFailed);
     assert(badSave.phase == Phase::StorageFault && !badSave.relay);
     puts("PASS failed verified save keeps outputs off and blocks with StorageFault");
 
@@ -130,12 +126,9 @@ int main()
     sample(stopped, 6000, 60);
     sample(stopped, 7000, 60);
     Memory savedStop;
-    OtaGate gate3;
-    gate3.giveControl();  // El control libera la reserva antes de cada operacion.
-    const auto reserve3 = [&]() { return gate3.takeControl(); };
-    const auto save3 = [&]() { return writeRun(savedStop, runRecord(stopped, 0)); };
-    assert(recoverIdleSensorAutomatically(stopped, 7000, true, reserve3, save3) ==
-           SensorRestartResult::Reset);
+    const auto saveStop = [&]() { return writeRun(savedStop, runRecord(stopped, 0)); };
+    assert(recoverIdleSensorAutomatically(stopped, 7000, true, []() { return true; },
+                                          saveStop) == SensorRestartResult::Reset);
     assert(stopped.phase == Phase::Idle && stopped.stoppedPhase == Phase::Running &&
            stopped.elapsedMs == 3600000);
     unsigned formatOffset = 4;
@@ -162,11 +155,12 @@ int main()
     sample(done, 5000, 30);
     sample(done, 6000, 30);
     sample(done, 7000, 30);
+    // El control conserva la reserva durante el enfriamiento: aun asi recupera de inmediato.
     OtaGate gate4;
-    gate4.giveControl();  // El control libera la reserva antes de cada operacion.
-    assert(recoverIdleSensorAutomatically(done, 7000, true, [&]() { return gate4.takeControl(); },
+    assert(recoverIdleSensorAutomatically(done, 7000, true, []() { return true; },
                                           []() { return true; }) == SensorRestartResult::Reset);
     assert(done.phase == Phase::Idle && done.ventilation.cooling());
+    assert(!gate4.takeOta());
     const Outputs keeping = requestedOutputs(done, 7000, true, true, false);
     assert(keeping.fan && !keeping.heater);
     assert(done.elapsedMs == done.duration());
@@ -185,10 +179,7 @@ int main()
     sample(running, 5000, 60);
     sample(running, 6000, 60);
     assert(running.sensorRestartReady(6000) && !running.recoverIdleSensor(6000));
-    OtaGate gate5;
-    gate5.giveControl();  // El control libera la reserva antes de cada operacion.
-    assert(recoverIdleSensorAutomatically(running, 6000, true,
-                                          [&]() { return gate5.takeControl(); },
+    assert(recoverIdleSensorAutomatically(running, 6000, true, []() { return true; },
                                           []() { return true; }) ==
            SensorRestartResult::SensorNotReady);
     assert(running.phase == Phase::SensorFault && running.suspendedPhase == Phase::Running);
@@ -218,11 +209,34 @@ int main()
     assert(!reboot.sensorRestartReady(7000));
     sample(reboot, 8000, 30);
     assert(reboot.sensorRestartReady(8000));
-    OtaGate gate6;
-    gate6.giveControl();  // El control libera la reserva antes de cada operacion.
-    assert(recoverIdleSensorAutomatically(reboot, 8000, true, [&]() { return gate6.takeControl(); },
+    assert(recoverIdleSensorAutomatically(reboot, 8000, true, []() { return true; },
                                           []() { return true; }) == SensorRestartResult::Reset);
     assert(reboot.phase == Phase::Idle && !reboot.relay);
     puts("PASS restored idle SensorFault recovers automatically after fresh stable readings");
+
+    // Aviso de falla de sensor sin ciclo: silencioso si se recupera pronto, salvo con /debug.
+    IdleFaultNotice notice;
+    assert(!notice.active() && !notice.due(1000, false) && !notice.due(1000, true));
+    notice.enter(1000);
+    assert(notice.active() && !notice.due(60999, false));
+    // Recupera antes del minuto: no se aviso y la recuperacion tampoco se anuncia.
+    assert(!notice.leave() && !notice.active());
+    notice.enter(1000);
+    assert(notice.due(61000, false) && !notice.due(61001, false) && notice.reportedAlready());
+    assert(notice.leave() && !notice.reportedAlready());  // Si se aviso, tambien al volver.
+    // Con /debug se informa al entrar, y por lo tanto tambien al volver.
+    notice.enter(5000);
+    assert(notice.due(5000, true) && !notice.due(5001, true));
+    assert(notice.leave());
+    // Una falla larga: se informa recien al cumplirse el minuto y solo una vez.
+    notice.enter(2000);
+    assert(!notice.due(61999, false) && notice.due(62000, false) && !notice.due(3600000, false));
+    assert(notice.leave());
+    // Desborde de millis dentro del plazo de gracia.
+    notice.enter(0xffffff00u);
+    assert(!notice.due(59743u, false) && notice.due(59744u, false));
+    assert(notice.leave());
+    puts("PASS idle sensor fault notice stays silent under a minute without /debug and is "
+         "announced once otherwise");
     return 0;
 }

@@ -118,10 +118,13 @@ vencimiento. Tres conversiones frescas <83 C, separadas >=800 ms y durante
 congelada. Tambien tras un reinicio normal con fase suspendida valida.
 OFF->ON conserva bloqueo de 10 s. Invalida/stale/83 C reinician confirmacion.
 Sin ciclo suspendido (Idle, Done o cooldown), monitorea y con la misma confirmacion
-vuelve solo a Idle (PARADO) sin iniciar; comprueba NVS/watchdog y reserva OTA,
+vuelve solo a Idle (PARADO) sin iniciar; comprueba NVS/watchdog y que no haya OTA en
+curso (no toma la reserva: no habilita calor y durante el cooldown ya es del control),
 guarda/relee el registro y, si falla el guardado, bloquea StorageFault. Conserva
-parada voluntaria y cooldown. Notifica una vez; el LCD no pide RESET: muestra
-ERROR SENSOR sin lectura y REVISANDO/[ESPERE] al confirmar.
+parada voluntaria y cooldown. Avisos: con /debug informa falla y recuperacion en el
+acto; sin /debug calla si se recupera antes de 60 s y, si persiste, avisa una vez y
+tambien al volver. El LCD no pide RESET: muestra ERROR SENSOR sin lectura y
+REVISANDO/[ESPERE] al confirmar.
 /reanudar (alias /reiniciar) retoma el ciclo identificado;
 /reset_sensor reconoce SOLO SensorFault recuperado estable y deja Idle sin iniciar
 (reconoce en el acto; sin ciclo la recuperacion ya es automatica). Descarta fase

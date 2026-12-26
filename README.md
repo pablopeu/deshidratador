@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión 2.0.15](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.15).
+Esta guía corresponde a la [versión 2.0.16](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.16).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -99,7 +99,7 @@ breve antes de volver a dibujarse. El aviso y los menús conservan su estado.
 La resincronización no modifica la fase, el contador ni las salidas.
 También se programa al girar o pulsar el encoder, al terminar el gesto y con al
 menos 15 segundos entre recuperaciones por uso del mando. Desde la versión
-2.0.15 no hay resincronización periódica (antes, cada 90 segundos con la
+2.0.16 no hay resincronización periódica (antes, cada 90 segundos con la
 resistencia activada o 5 minutos apagada): es una prueba de campo para ver si el
 bus a 50 kHz alcanza por sí solo. Si una transmisión al LCD falla, el firmware
 solicita una resincronización de la pantalla. Con `/debug`, `/estado` informa
@@ -686,7 +686,9 @@ Si no hay un ciclo suspendido (estaba parado, terminó o en enfriamiento), el ho
 sigue monitoreando y **vuelve solo a PARADO** al confirmar las mismas tres lecturas
 estables, sin iniciar nada. Conserva una parada voluntaria guardada para `/resumir`
 y el enfriamiento en curso. El LCD muestra **ERROR SENSOR** sin lectura válida y
-**REVISANDO / ESPERE** mientras confirma. Avisa una vez por Telegram.
+**REVISANDO / ESPERE** mientras confirma. Por Telegram no se avisa si se recupera en
+menos de un minuto; si la falla dura más, avisa una vez y otra al volver. Con
+`/debug` informa cada episodio en el acto.
 
 Desde Telegram:
 

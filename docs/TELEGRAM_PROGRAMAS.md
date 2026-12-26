@@ -158,7 +158,9 @@ en el recuento de `/estado` y del aviso periódico.
 
 Sin un ciclo suspendido (parado, finalizado o en cooldown), el horno sigue
 monitoreando y al confirmar la recuperación vuelve solo a Idle (PARADO), sin
-iniciar, con guardado verificado y reserva OTA; avisa una vez. El LCD muestra
+iniciar, con guardado verificado y siempre que no haya OTA en curso. Sin `/debug`
+solo avisa si la falla supera un minuto, y entonces también al volver; con `/debug`
+informa cada episodio en el acto. El LCD muestra
 ERROR SENSOR sin lectura y REVISANDO / ESPERE al confirmar, sin pedir RESET.
 Se mantienen los comandos del operador:
 
