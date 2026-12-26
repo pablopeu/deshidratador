@@ -99,11 +99,12 @@ breve antes de volver a dibujarse. El aviso y los menús conservan su estado.
 La resincronización no modifica la fase, el contador ni las salidas.
 También se programa al girar o pulsar el encoder, al terminar el gesto y con al
 menos 15 segundos entre recuperaciones por uso del mando. Desde la versión
-2.0.17 no hay resincronización periódica (antes, cada 90 segundos con la
-resistencia activada o 5 minutos apagada): es una prueba de campo para ver si el
-bus a 50 kHz alcanza por sí solo. Si una transmisión al LCD falla, el firmware
-solicita una resincronización de la pantalla. Con `/debug`, `/estado` informa
-cuántos errores de I²C y cuántas resincronizaciones hubo desde el arranque.
+2.0.15 no hay resincronización periódica (antes, cada 90 segundos con la
+resistencia activada o 5 minutos apagada). Se comprobó en el horno con un ciclo
+de 14 horas: sin caracteres mezclados y con cero errores de I²C. Si una
+transmisión al LCD falla, el firmware solicita una resincronización de la
+pantalla. Con `/debug`, `/estado` informa cuántos errores de I²C y cuántas
+resincronizaciones hubo desde el arranque; conviene que los errores sigan en cero.
 El LCD y el RTC comparten el bus I²C a 50 kHz.
 
 ### Cuánto tiempo queda abierto cada menú

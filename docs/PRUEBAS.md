@@ -1750,9 +1750,9 @@ normales del SSR quedan fuera del disparo.
 - Es una prueba de campo pedida por el usuario para saber si el bus a 50 kHz
   resuelve por sí solo los caracteres mezclados. Sin control, persistencia ni
   protecciones modificados.
-- Pendiente en el horno (no ejecutado): un ciclo completo mirando el LCD,
-  sobre todo con la resistencia conmutando, y leer en `/debug` los errores de
-  I²C y las resincronizaciones. Sin caracteres mezclados y cero errores:
+- Pendiente en el horno (no ejecutado; resuelto en «Prueba de campo del LCD:
+  confirmada»): un ciclo completo mirando el LCD, sobre todo con la resistencia
+  conmutando, y leer en `/debug` los errores de I²C y las resincronizaciones. Sin caracteres mezclados y cero errores:
   confirmado. Sin caracteres mezclados pero con errores: el bus sigue fallando y
   lo arregla la recuperación por error. Con caracteres mezclados: restaurar la
   resincronización periódica.
@@ -1808,3 +1808,20 @@ normales del SSR quedan fuera del disparo.
   1.340.608 / 1.966.080 bytes (68,19 %) y RAM global de 61.920 bytes; dos slots OTA
   verificados. 189 bloques nativos y 39 pruebas JavaScript aprobados. Chromium
   comprobó el sitio exportado con `v2.0.17`. Sin cambios en el control.
+
+## 2026-12-26 — Prueba de campo del LCD: confirmada
+
+- Reporte del usuario con `/debug` en el último aviso periódico del ciclo de 14 h
+  (13:50 h transcurridas), producido por el firmware 2.0.15 sin resincronización
+  periódica: `LCD: 0 errores de I2C; 12 resincronizaciones desde el arranque`, con
+  39.428 intentos de sensor, unas 11 h desde ese arranque (la 2.0.15 se cargó a
+  mitad del ciclo y se retomó). El usuario no vio caracteres mezclados.
+- Las 12 resincronizaciones son coherentes con eventos previstos y ninguna con un
+  error de transmisión: arranque, retoma del ciclo, las cuatro pausas de sensor
+  (suspensión y retoma) y gestos del mando.
+- Conclusión: el bus a 50 kHz alcanza por sí solo. La resincronización periódica
+  queda retirada de forma definitiva y los contadores de `/debug` quedan como
+  vigilancia.
+- Sensor en ese tramo: 4 fallos de presencia antes de leer en 39.428 intentos,
+  ninguno con conmutación de salidas en los 250 ms anteriores; cada pausa duró
+  3 s y el ciclo se reanudó solo.
