@@ -1,4 +1,4 @@
-/* Mapa documental del firmware 2.0.15. No ejecuta ni simula el controlador. */
+/* Mapa documental del firmware 2.0.16. No ejecuta ni simula el controlador. */
 (() => {
     'use strict';
     const node = (id, col, row, title, type, body, facts = [], extra = {}) =>
@@ -70,7 +70,7 @@
                 node('fault',1,0,'Lectura inválida\no vencida','wait','Lectura inválida/desconexión o última muestra con más de 3000 ms. DS18B20: conversión asíncrona de 800 ms, cada 1000 ms.',['No sustituye una lectura inválida por una temperatura vieja para permitir calor.'],{source:'Config.h · Oven.h · Horno.ino'}),
                 node('off',1,1,'OFF y guardar\nSensorFault + ciclo','wait','Apaga inmediatamente y guarda fase previa, contador, índice y pasos. El tiempo en falla no cuenta.',['Si falla este guardado, queda bloqueado por memoria.'],{source:'Oven.h · RunStorage.h · Horno.ino'}),
                 node('eligible',1,2,'¿Hay un ciclo\nsuspendido?','normal','Con una fase Preheat/Running guardada espera la recuperación, incluso tras un reinicio normal.',['Watchdog, excepción u otro reinicio anormal con ciclo activo o suspendido bloquean por sistema.','Sin un ciclo identificado, monitorea y vuelve solo a PARADO al confirmar lecturas estables.'],{source:'Oven.h · Config.h',decision:true}),
-                node('manual',2,2,'Sin ciclo suspendido\nvuelve solo a PARADO','wait','Mantiene SensorFault con salida OFF y monitorea. Al confirmar tres lecturas frescas <83 °C durante 2 s vuelve a Idle, guardando y releyendo con reserva OTA; no inicia.',['Conserva una parada voluntaria guardada: /resumir sigue disponible.','Si falla el guardado queda StorageFault. El LCD muestra ERROR SENSOR o REVISANDO con ESPERE.'],{jump:'sensor-operador',source:'SensorRestart.h'}),
+                node('manual',2,2,'Sin ciclo suspendido\nvuelve solo a PARADO','wait','Mantiene SensorFault con salida OFF y monitorea. Al confirmar tres lecturas frescas <83 °C durante 2 s vuelve a Idle, con guardado verificado y siempre que no haya OTA en curso; no inicia.',['Conserva una parada voluntaria guardada: /resumir sigue disponible.','Sin /debug solo avisa si la falla pasa de 1 minuto; con /debug informa cada episodio.','Si falla el guardado queda StorageFault. El LCD muestra ERROR SENSOR o REVISANDO con ESPERE.'],{jump:'sensor-operador',source:'SensorRestart.h'}),
                 node('observe',1,3,'REVISANDO / ESPERE\nhasta lectura estable','wait','La espera permanece mientras el sensor siga inestable. El LCD ofrece ESPERE durante la revisión.',['La falla recuperada se cuenta en el próximo aviso periódico y en /estado.','/detener cancela la reanudación pendiente.'],{source:'Oven.h · Display.cpp · Horno.ino'}),
                 node('hot',0,3,'Lectura ≥85 °C\nOverheat','wait','La sobretemperatura corta y enclava inmediatamente, incluso durante la observación.',['Ya no admite recuperación automática ni reconocimiento remoto.'],{jump:'fallas'}),
                 node('stable',1,4,'¿Tres lecturas\n<83 °C\ndurante 2 s?','normal','Exige tres conversiones válidas y frescas, separadas ≥800 ms, durante ≥2 s.',['Inválida, vencida o ≥83 °C reinicia la confirmación.'],{source:'Oven.h · Config.h',decision:true}),
@@ -87,7 +87,7 @@
                 node('monitor',1,1,'Sigue leyendo\nel sensor','wait','El muestreo sigue activo mientras hay falla. No hay un bucle de espera que frene el control o las entradas.',['Inválida/stale/83 °C reinicia la confirmación.','85 °C o más promueve a Overheat y exige RESET local.'],{source:'Oven.h · Horno.ino'}),
                 node('stop',0,1,'/detener\ncancela reanudación','normal','Cancela la recuperación automática y guarda el avance como parada voluntaria.',['Una recuperación posterior no vuelve a iniciar lo cancelado.','Cuando el sensor se estabilice, /resumir continúa el mismo ciclo. Para empezar de cero, /reset_sensor y luego /iniciar.'],{source:'Oven.h · OvenNetwork.cpp'}),
                 node('stable',1,2,'¿Tres lecturas\nfrescas <83 °C\ndurante 2 s?','normal','Comparte la confirmación usada por las operaciones remotas: tres conversiones, separación ≥800 ms, duración ≥2 s.',[],{decision:true}),
-                node('notice',1,3,'Aviso: sensor recuperado','wait','Notifica una vez por episodio; la recuperación automática vuelve a PARADO o retoma el ciclo según haya suspensión.',['No garantiza entrega del mensaje; /estado permite consultar la situación.','Los comandos exigen usuario/chat privado autorizado, hora válida y mensaje reciente.'],{source:'SensorRestart.h · OvenNetwork.cpp'}),
+                node('notice',1,3,'Aviso: sensor recuperado','wait','Notifica una vez por episodio; sin ciclo, la recuperación automática vuelve a PARADO y solo avisa si la falla pasó de 1 minuto o con /debug activado.',['No garantiza entrega del mensaje; /estado permite consultar la situación.','Los comandos exigen usuario/chat privado autorizado, hora válida y mensaje reciente.'],{source:'SensorRestart.h · OvenNetwork.cpp'}),
                 node('origin',1,4,'¿Hay ciclo\nguardado para retomar?','normal','La fase suspendida identifica Preheat o Running. 00:00 no permite deducirla.',['Puede faltar por una falla anterior a 1.7.6 o por ocurrir estando parado.','No se inventa la fase ni se rescatan horas que ya se borraron por un inicio nuevo.'],{source:'RunStorage.h · SensorRestart.h',decision:true}),
                 node('resume',0,4,'/reanudar\nalias /reiniciar','active','Retoma el mismo contador, fase y paso; conserva el programa congelado aunque se haya editado la biblioteca.',['Reserva OTA y guarda/relee antes de GPIO.','No suma falla, apagado ni arranque. No vuelve al primer paso.'],{source:'SensorRestart.h · Horno.ino'}),
                 node('cycle',0,5,'Continúa el ciclo','active','En Running continúa el tiempo aunque haya enfriado. En Preheat conserva la espera y su dirección.',['Sigue vigente el bloqueo OFF→ON de 10 s.'],{jump:'ciclo'}),
@@ -347,7 +347,7 @@
         if(canTry){const link=document.createElement('a');link.className='detail-demo';
             link.href=reading?(document.body.dataset.reading||'lectura.html'):(document.body.dataset.simulator||'./');
             link.textContent=reading?'Probar la temperatura grande ↗':'Abrir el simulador LCD ↗';$('detail-links').append(link);}
-        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 2.0.15.`;
+        $('detail-source').textContent=`Fuentes: ${n.source}. Versión 2.0.16.`;
         if(updateHash) history.replaceState(null,'',`#${current.id}/${n.id}`);
     }
     function applyZoom(value, reset = false) {
@@ -398,7 +398,7 @@
         const css=element('style');
         css.textContent=Array.from(document.styleSheets).flatMap(sheet=>Array.from(sheet.cssRules)).map(rule=>rule.cssText).join('\n');copy.insertBefore(css,copy.firstChild);
         const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml;charset=utf-8'})), link=document.createElement('a');
-        link.href=url;link.download=`horno-2.0.15-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        link.href=url;link.download=`horno-2.0.16-${current.id}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     });
     let drag;
     viewport.addEventListener('pointerdown',event=>{
