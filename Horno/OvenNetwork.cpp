@@ -1,4 +1,5 @@
 #include "OvenNetwork.h"
+#include "Version.h"
 #include "Secrets.h"
 #include "OtaGate.h"
 #include "TelegramPolicy.h"
@@ -20,6 +21,7 @@
 #include <atomic>  // C/C++ standard library (no Arduino library to install)
 #include <time.h>  // C/C++ standard library (no Arduino library to install)
 #include <string.h>  // C/C++ standard library
+#include <esp_timer.h>  // https://github.com/espressif/esp-idf
 #include <stdlib.h>  // C/C++ standard library (no Arduino library to install)
 
 static_assert(sizeof(cfg::AP_PASSWORD) >= 9 && sizeof(cfg::AP_PASSWORD) <= 64,
@@ -290,6 +292,21 @@ String debugReport(const Snapshot& s, bool includeCycleFaults, const SensorCount
         }
         appendSensorReport(result, s, beaconBase);
     }
+    // Los contadores de sensor y LCD son RAM: dicen desde cuando cuentan, y la version
+    // instalada queda al final para llevar registro en el chat.
+    const uint64_t up = (uint64_t)(esp_timer_get_time() / 1000000LL);
+    if (up >= 3600u)
+        snprintf(b, sizeof(b),
+                 "\nEncendido hace: %llu h %02llu min (contadores de sensor y LCD desde ese "
+                 "momento)",
+                 (unsigned long long)(up / 3600u), (unsigned long long)(up / 60u % 60u));
+    else
+        snprintf(b, sizeof(b), "\nEncendido hace: %llu min %02llu s (contadores de sensor y LCD "
+                               "desde ese momento)",
+                 (unsigned long long)(up / 60u), (unsigned long long)(up % 60u));
+    result += b;
+    snprintf(b, sizeof(b), "\nFirmware: v%s", cfg::VERSION);
+    result += b;
     return result;
 }
 

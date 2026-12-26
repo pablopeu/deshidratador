@@ -308,8 +308,9 @@ Informe de estado: lenguaje llano para el usuario final (Resistencia, Ventilador
 Reloj; ESPERANDO TEMPERATURA, ENFRIANDO; la espera se informa como Lleva
 calentando/enfriando hh:mm y no cuenta para el ciclo). El detalle tecnico solo con
 /debug: fase interna y GPIOs, regulador y calibracion, RTC/OTA, diagnostico, fallas
-por tipo y telemetria de sonda (con deltas desde el ultimo aviso en el beacon) y
-autotune. /debug alterna, se guarda y relee en horno-net/debug-report con default
+por tipo y telemetria de sonda (con deltas desde el ultimo aviso en el beacon),
+autotune, tiempo desde el arranque y, al final, la version de firmware instalada.
+/debug alterna, se guarda y relee en horno-net/debug-report con default
 OFF y solo cambia el texto de los informes, nunca control, NVS termico ni LCD.
 El resumen normal de fallas da el total y, solo con tipos mixtos, el detalle por tipo.
 

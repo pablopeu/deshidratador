@@ -1790,5 +1790,21 @@ normales del SSR quedan fuera del disparo.
 - Compilación ESP32: 1.340.176 / 1.966.080 bytes (68,16 %) y RAM global de 61.920
   bytes. Dos slots OTA verificados. Chromium comprobó el sitio exportado con
   `v2.0.16`.
-- Sin cambios en el control térmico, la persistencia ni las protecciones. Sigue
-  pendiente la prueba de campo del LCD de la 2.0.15.
+- Sin cambios en el control térmico, la persistencia ni las protecciones.
+
+## 2026-12-26 — Prueba de campo del LCD (2.0.15) y cierre del informe de debug
+
+- Ejecutado por el usuario en el horno: un ciclo de 14 h con la 2.0.15, sin
+  resincronización periódica, sin caracteres mezclados en el LCD.
+- Los contadores de ese arranque no se conservaron: el `/estado` con `/debug` llegó
+  después de un reinicio (`LCD: 0 errores; 1 resincronización`, que es la del
+  arranque, y `Sensor en el ciclo: 0 intentos`, es decir, ningún ciclo desde ese
+  arranque). La confirmación numérica queda para el próximo ciclo: leer `/estado`
+  con `/debug` antes de reiniciar o actualizar.
+- 2.0.17: el bloque de debug termina con el tiempo desde el arranque (para saber
+  desde cuándo cuentan los contadores de sensor y LCD) y la versión de firmware
+  instalada. Se comprobó el formato con el código real compilado aparte, para más
+  y menos de una hora de arranque. Compilación ESP32 aprobada: aplicación de
+  1.340.608 / 1.966.080 bytes (68,19 %) y RAM global de 61.920 bytes; dos slots OTA
+  verificados. 189 bloques nativos y 39 pruebas JavaScript aprobados. Chromium
+  comprobó el sitio exportado con `v2.0.17`. Sin cambios en el control.

@@ -6,7 +6,7 @@ Este controlador permite mantener una temperatura durante un tiempo y encadenar
 varios pasos en un mismo ciclo. Se maneja con la perilla giratoria y su botón;
 también podés consultar y controlar el ciclo desde Telegram.
 
-Esta guía corresponde a la [versión 2.0.16](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.16).
+Esta guía corresponde a la [versión 2.0.17](https://github.com/pablopeu/deshidratador/releases/tag/v2.0.17).
 La versión instalada se consulta en **CFG**, a la derecha de la segunda fila.
 
 Los mockups LCD se generan con Display.cpp de esta versión y sus caracteres CGRAM,
@@ -99,7 +99,7 @@ breve antes de volver a dibujarse. El aviso y los menús conservan su estado.
 La resincronización no modifica la fase, el contador ni las salidas.
 También se programa al girar o pulsar el encoder, al terminar el gesto y con al
 menos 15 segundos entre recuperaciones por uso del mando. Desde la versión
-2.0.16 no hay resincronización periódica (antes, cada 90 segundos con la
+2.0.17 no hay resincronización periódica (antes, cada 90 segundos con la
 resistencia activada o 5 minutos apagada): es una prueba de campo para ver si el
 bus a 50 kHz alcanza por sí solo. Si una transmisión al LCD falla, el firmware
 solicita una resincronización de la pantalla. Con `/debug`, `/estado` informa
@@ -772,7 +772,8 @@ Reloj: OK
 En marcha muestra `Duracion`, `Transcurrido` y `Restante` en horas y minutos, por
 ejemplo `11:57 h` y `02:03 h` para un ciclo de 14 horas. Las esperas de temperatura
 no cuentan para el ciclo. El detalle técnico (control, diagnóstico, fallas por tipo
-y telemetría de la sonda) aparece solo con `/debug`.
+y telemetría de la sonda) aparece solo con `/debug`, que cierra con el tiempo desde
+el arranque y la versión instalada.
 
 En modo programado, /temp y /time se rechazan para conservar los pasos
 elegidos. Los botones **Temp** también ajustan un ciclo manual en marcha, como
