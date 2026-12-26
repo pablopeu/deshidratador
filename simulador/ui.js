@@ -650,7 +650,7 @@
                 if(this.editing) cursor={row:this.focus+1,col:14,blink:true};
             } else if(this.page==='config') {
                 put(0,1,'Reloj RTC'); put(1,1,'WiFi'); put(2,1,'PID-Autotune'); put(3,1,'Tiempo');
-                const version='v2.0.16'; put(1,20-version.length,version); put(2,15,'Ayuda'); put(3,14,'Volver');
+                const version='v2.0.17'; put(1,20-version.length,version); put(2,15,'Ayuda'); put(3,14,'Volver');
                 selected=[[0,0],[1,0],[2,0],[3,0],[2,14],[3,13]][this.focus];
             } else if(this.page==='controlInfo') {
                 const calibration=this.tuner.state==='Ready'?this.tuner.result:s.control, preview={...calibration,mode:this.controlDraft};
